@@ -797,7 +797,7 @@ check("premiere_status ignores a stale (>30s) panel heartbeat",
       r.get("panel_alive") is False, str(r)[:200])
 srv._adobe_jobs_dir = _real_jobs_dir
 
-check("gateway version matches the server VERSION", srv.VERSION == "0.6.7", srv.VERSION)
+check("gateway version matches the server VERSION", srv.VERSION == "0.6.8", srv.VERSION)
 tools = srv.load_tools()
 names = [t["name"] for t in tools]
 check("tools.json has at least 197 tools", len(tools) >= 197, f"got {len(tools)}")

@@ -20,3 +20,5 @@ __pycache__/
 Thumbs.db
 .DS_Store
 /bridge/queue/.lock
+/gateway/activity.json
+/gateway/logs/

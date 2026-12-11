@@ -59,7 +59,9 @@ Test:   python3 test_billet_mcp.py
 """
 import base64
 import hashlib
+import hmac
 import importlib.util
+import ipaddress
 import threading
 import json
 import os
@@ -79,7 +81,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE / "billet_mcp_config.json"
-VERSION = "0.6.7"
+VERSION = "0.6.8"
 
 # Official download links — used whenever an app is NOT found, so the
 # installer / gateway / tray can say where to get it instead of failing
@@ -397,6 +399,105 @@ def check_path(path):
     expanded = expand_win(path)
     return {"checked": path, "expanded": expanded,
             "exists": os.path.exists(expanded)}
+
+
+# ---------------------------------------------------------------------------
+# Security helpers (v0.6.8)
+# ---------------------------------------------------------------------------
+
+# Who may connect. Tailscale (IPv4 CGNAT range + its IPv6 range) and this
+# machine only. Add networks in billet_mcp_config.json gateway.allowed_networks
+# if you really want another network to reach the gateway.
+DEFAULT_ALLOWED_NETWORKS = ("127.0.0.0/8", "::1/128", "100.64.0.0/10",
+                            "fd7a:115c:a1e0::/48")
+
+
+def client_allowed(ip_text, cfg):
+    """True when the caller's address is on an allowed network."""
+    nets = (cfg.get("gateway", {}) or {}).get("allowed_networks") \
+        or DEFAULT_ALLOWED_NETWORKS
+    try:
+        ip = ipaddress.ip_address(str(ip_text).split("%")[0])
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
+    except Exception:
+        return False
+    for n in nets:
+        try:
+            if ip in ipaddress.ip_network(str(n), strict=False):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def path_under(path, root):
+    """True only when path is root itself or inside it. A plain
+    startswith() also accepted sibling folders ('3D Library-x' passed
+    for '3D Library'); this compares whole path parts, and resolves
+    links so a shortcut inside the root cannot point outside it."""
+    try:
+        p = os.path.normcase(os.path.realpath(expand_win(str(path))))
+        r = os.path.normcase(os.path.realpath(expand_win(str(root))))
+        return bool(p) and bool(r) and os.path.commonpath([p, r]) == r
+    except Exception:
+        return False
+
+
+def _gate_on(cfg, key):
+    """A default-OFF switch, same pattern as allow_code_exec: on only
+    when Fast sets the config flag or the matching env var on the tower."""
+    g = cfg.get("gateway", {}) or {}
+    env = g.get(key + "_env", "BILLET_MCP_" + key.upper())
+    return os.environ.get(env, "") == "1" or g.get(key) is True
+
+
+# File types that run, or that change what runs. Writing one of these
+# is the same power as running code, so it needs the same switch.
+_CODE_SUFFIXES = (
+    ".py", ".pyw", ".pyc", ".pyd", ".pyscript", ".ps1", ".psm1", ".psd1",
+    ".bat", ".cmd", ".com", ".exe", ".dll", ".msi", ".scr", ".vbs", ".vbe",
+    ".js", ".jse", ".mjs", ".cjs", ".jsx", ".jsxbin", ".psjs", ".wsf",
+    ".wsh", ".hta", ".lnk", ".url", ".reg", ".inf", ".sys", ".cpl", ".jar",
+    ".sh", ".command", ".app", ".scpt", ".nsi", ".lua", ".fuse", ".setting",
+    ".comp", ".sql", ".php", ".pl", ".rb", ".node", ".so", ".dylib")
+_PROTECTED_NAMES = (".billet-mcp-token", ".mcp-token", "billet_mcp_config.json",
+                    "tools.json", "approver.json")
+
+
+def check_launch_args(cfg, extra_args):
+    """Validate caller-supplied launch arguments. Returns (args, error).
+
+    A launch argument that starts with '-' (or '/' on Windows) is a
+    switch, and switches are how an app is told to run a script
+    (blender --python-expr ...). Only plain values such as a file to
+    open are allowed unless Fast turns on allow_launch_switches."""
+    if extra_args is None:
+        return [], None
+    if isinstance(extra_args, str) or not isinstance(extra_args, (list, tuple)):
+        return None, "launch args must be a list of text values"
+    out = []
+    for a in extra_args:
+        if not isinstance(a, str) or not a or len(a) > 1024 \
+                or any(ord(c) < 32 for c in a) or '"' in a or "`" in a:
+            return None, ("launch args must be plain text values, no quotes, "
+                          "backticks or control characters")
+        is_switch = a.startswith("-") or (os.name == "nt" and a.startswith("/")
+                                          and not os.path.exists(a))
+        if is_switch and not _gate_on(cfg, "allow_launch_switches"):
+            return None, (f"launch switch {a!r} refused. Only a file to open "
+                          "may be passed. Switches are OFF by default because "
+                          "they can make an app run a script; Fast can set "
+                          "BILLET_MCP_ALLOW_LAUNCH_SWITCHES=1 on the tower "
+                          "for a task he authorised.")
+        out.append(a)
+    return out, None
+
+
+def _ps_quote(text):
+    """One PowerShell single-quoted literal. Nothing inside it is
+    expanded or run; a single quote is doubled."""
+    return "'" + str(text).replace("'", "''") + "'"
 
 
 def detect_blender(cfg):
@@ -1108,9 +1209,7 @@ def _adobe_allowlisted_script(cfg, app, script):
             if os.path.isfile(cand):
                 resolved = cand
                 break
-    if resolved is None or not any(
-            os.path.normcase(os.path.abspath(expand_win(resolved))).startswith(
-                os.path.normcase(os.path.abspath(d))) for d in allowed):
+    if resolved is None or not any(path_under(resolved, d) for d in allowed):
         return None, {"ok": False,
                       "error": f"script '{script}' is not under the allowlist. Put it in the Billet MCP scripts dir or the 3D Library — never an arbitrary path. Allowlist: {allowed}",
                       "install_step": _ADOBE_INSTALL_STEP[app]}
@@ -1238,8 +1337,7 @@ def _ffmpeg_check(cfg, *paths):
     roots = _ffmpeg_allowlist(cfg)
     for p in paths:
         if not p: continue
-        ap = os.path.normcase(os.path.abspath(expand_win(str(p))))
-        if not any(ap.startswith(r) for r in roots):
+        if not any(path_under(p, r) for r in roots):
             return {"ok": False, "error": f"path outside the FFmpeg allowlist: {p}. Allowed roots: {roots}"}
     return None
 
@@ -2124,10 +2222,15 @@ def _launch_admin(argv, log_path):
     PowerShell Start-Process -Verb RunAs). Returns (ok, detail)."""
     if os.name != "nt":
         return False, "run-as-admin is only available on the Windows tower."
-    exe = argv[0]
-    args = " ".join(f'"{a}"' for a in argv[1:])
-    ps = (f'Start-Process -FilePath "{exe}" '
-          f'-ArgumentList {args} -Verb RunAs -PassThru')
+    # Every value goes in as a single-quoted PowerShell literal, so
+    # nothing a caller sends can end the string and add a command.
+    # Each argument is wrapped in double quotes for the target app
+    # (check_launch_args has already refused any that contain one).
+    ps = "Start-Process -FilePath " + _ps_quote(argv[0])
+    if len(argv) > 1:
+        ps += " -ArgumentList @(" + ",".join(
+            _ps_quote('"' + a + '"') for a in argv[1:]) + ")"
+    ps += " -Verb RunAs -PassThru"
     try:
         proc = subprocess.run(["powershell.exe", "-NoProfile", "-Command", ps],
                               capture_output=True, text=True, timeout=120)
@@ -2157,6 +2260,10 @@ def launch_app(cfg, key, extra_args=None, wait_seconds=120, as_admin=False):
     Not installed (issue 5): a warning + official download link, never
     a failed install and never a fake launch."""
     key = (key or "").lower()
+    extra_args, _arg_err = check_launch_args(cfg, extra_args)
+    if _arg_err:
+        return {"ok": False, "app": key, "error": "launch_args_refused",
+                "message": _arg_err}
     if key not in cfg and key not in _LAUNCH_DEFAULTS:
         return {"ok": False, "error": f"unknown app: {key!r}. Known apps: "
                 f"{sorted(set(cfg) | set(_LAUNCH_DEFAULTS))}"}
@@ -2788,7 +2895,8 @@ def _file_write_roots(cfg):
         roots.append(os.path.join(local, "Billet Audio Works"))
     roots.append(os.path.join(expand_win(r"C:\Rap Tyght\AI"),
                               "Billet-Review"))
-    roots.append(str(HERE))
+    # v0.6.8: the gateway's own folder is NOT a write root. A caller
+    # that can rewrite billet_mcp_server.py owns the tower.
     out = []
     for r in roots:
         if r and r not in out:
@@ -2824,13 +2932,26 @@ def _file_write(cfg, args):
                          "install it with the installer instead."}
     roots = _file_write_roots(cfg)
     target = os.path.abspath(expand_win(path))
-    if not any(os.path.normcase(target).startswith(
-            os.path.normcase(os.path.abspath(r))) for r in roots):
+    base = os.path.basename(target).lower()
+    if base in _PROTECTED_NAMES or path_under(target, HERE) \
+            or "token" in base or base.endswith((".pem", ".key")):
+        return {"ok": False, "error": "protected_file",
+                "message": f"'{path}' is a token, key, config or gateway "
+                           "file. billet_write_file never writes those."}
+    if base.endswith(_CODE_SUFFIXES) and not _gate_on(cfg, "allow_code_write"):
+        return {"ok": False, "error": "code_write_off",
+                "message": f"'{path}' is a script or program. Writing code "
+                           "to the tower is OFF by default, because a file "
+                           "that can be run is the same as running code. "
+                           "Fast can set BILLET_MCP_ALLOW_CODE_WRITE=1 on "
+                           "the tower for a deploy he approved. Data files "
+                           "(images, models, text, JSON data) still work."}
+    if not any(path_under(target, r) for r in roots):
         return {"ok": False,
                 "error": f"path '{path}' is not under the allowlist. Write "
                          f"only into Billet dirs — 3D Library, Billet "
-                         f"scripts, Billet Audio Works data, Billet-Review, "
-                         f"or the gateway dir. Allowlist: {roots}"}
+                         f"scripts, Billet Audio Works data or "
+                         f"Billet-Review. Allowlist: {roots}"}
     existed = os.path.isfile(target)
     if existed and not overwrite:
         return {"ok": False,
@@ -3362,9 +3483,7 @@ def call_tool(cfg, name, args):
                 if os.path.isfile(cand):
                     resolved = cand
                     break
-        if resolved is None or not any(
-                os.path.normcase(os.path.abspath(expand_win(resolved))).startswith(
-                    os.path.normcase(os.path.abspath(d))) for d in allowed):
+        if resolved is None or not any(path_under(resolved, d) for d in allowed):
             return {"ok": False, "error": f"script '{script}' is not under "
                     "the allowlist. Put it in the 3D Library or the Billet "
                     f"MCP scripts dir — never an arbitrary path. "
@@ -3708,9 +3827,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def _auth(self):
         auth = self.headers.get("Authorization", "")
-        return auth == f"Bearer {self.token}"
+        if not auth.startswith("Bearer "):
+            return False
+        return hmac.compare_digest(auth[7:].strip().encode("utf-8"),
+                                   str(self.token).encode("utf-8"))
+
+    def _client_ok(self):
+        """403 unless the caller is on Tailscale or this machine."""
+        ip = self.client_address[0] if self.client_address else ""
+        if client_allowed(ip, self.cfg):
+            return True
+        sys.stderr.write("[%s] REJECTED non-Tailscale client %s %s\n"
+                         % (time.strftime("%H:%M:%S"), ip, self.path))
+        self.close_connection = True  # the request body is left unread
+        self._send(403, {"error": "Billet MCP Gateway is Tailscale only - "
+                                  "this client address is not allowed"})
+        return False
 
     def do_GET(self):
+        if not self._client_ok():
+            return
         if self.path in ("/", "/health"):
             self._send(200, {"ok": True, "server": "BilletMCPGateway",
                              "version": VERSION})
@@ -3718,18 +3854,30 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
     def do_POST(self):
+        if not self._client_ok():
+            return
         if self.path not in ("/mcp", "/mcp/"):
             self._send(404, {"error": "not found"})
             return
         if not self._auth():
+            self.close_connection = True  # the request body is left unread
             self._send(401, {"error": "unauthorized: Authorization: Bearer "
                                       "<token> required"})
             return
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0 or length > 64 * 1024 * 1024:
+            self._send(400, {"error": "bad Content-Length"})
+            return
         try:
             req = json.loads(self.rfile.read(length).decode() or "{}")
         except Exception:
             self._send(400, {"error": "invalid JSON"})
+            return
+        if not isinstance(req, dict):
+            self._send(400, {"error": "request must be a JSON object"})
             return
         method, rid = req.get("method", ""), req.get("id")
         params = req.get("params", {}) or {}

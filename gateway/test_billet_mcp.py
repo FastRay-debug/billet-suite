@@ -522,28 +522,28 @@ _wcfg["library"]["alt_root"] = ""
 _body = "print('hello from the file tool')\n"
 _sha = _hl.sha256(_body.encode()).hexdigest()
 _res = srv.call_tool(_wcfg, "billet_write_file",
-                     {"path": os.path.join(_tmp, "sub", "hello.py"),
+                     {"path": os.path.join(_tmp, "sub", "hello.txt"),
                       "content": _body, "sha256": _sha})
 check("billet_write_file writes text under the allowlist + SHA-256 ok",
       _res.get("ok") is True and _res.get("bytes") == len(_body)
       and Path(_res.get("path", "")).read_text() == _body, str(_res)[:200])
 _res2 = srv.call_tool(_wcfg, "billet_write_file",
-                      {"path": os.path.join(_tmp, "sub", "hello.py"),
+                      {"path": os.path.join(_tmp, "sub", "hello.txt"),
                        "content": "different\n"})
 check("billet_write_file refuses to overwrite without overwrite=true",
       _res2.get("ok") is False and "already exists" in _res2.get("error", ""),
       str(_res2)[:200])
 _res3 = srv.call_tool(_wcfg, "billet_write_file",
-                      {"path": os.path.join(_tmp, "sub", "hello.py"),
+                      {"path": os.path.join(_tmp, "sub", "hello.txt"),
                        "content_b64": _b64.b64encode(b"v2\n").decode(),
                        "overwrite": True})
 check("billet_write_file overwrites with overwrite=true + backs up",
       _res3.get("ok") is True and _res3.get("overwritten") is True
-      and Path(_tmp, "sub", "hello.py").read_text() == "v2\n"
-      and Path(_tmp, "sub", "hello.py.bak").read_text() == _body,
+      and Path(_tmp, "sub", "hello.txt").read_text() == "v2\n"
+      and Path(_tmp, "sub", "hello.txt.bak").read_text() == _body,
       str(_res3)[:200])
 _res4 = srv.call_tool(_wcfg, "billet_write_file",
-                      {"path": os.path.join(_tmp, "x.py"),
+                      {"path": os.path.join(_tmp, "x.txt"),
                        "content": "x\n",
                        "sha256": "0" * 64})
 check("billet_write_file refuses on SHA-256 mismatch",
@@ -555,7 +555,7 @@ check("billet_write_file refuses a path outside the allowlist",
       _res5.get("ok") is False and "allowlist" in _res5.get("error", ""),
       str(_res5)[:200])
 _res6 = srv.call_tool(_wcfg, "billet_write_file",
-                      {"path": os.path.join(_tmp, "..", "escape.py"),
+                      {"path": os.path.join(_tmp, "..", "escape.txt"),
                        "content": "x\n"})
 check("billet_write_file refuses a .. traversal out of the allowlist",
       _res6.get("ok") is False and "allowlist" in _res6.get("error", ""),
@@ -563,7 +563,7 @@ check("billet_write_file refuses a .. traversal out of the allowlist",
 _res7 = srv.call_tool(_wcfg, "billet_activity", {})
 check("billet_activity returns busy/jobs/recent structure",
       _res7.get("ok") is True and "busy" in _res7 and "jobs" in _res7
-      and "recent" in _res7 and _res7.get("version") == "0.6.7",
+      and "recent" in _res7 and _res7.get("version") == "0.6.8",
       str(_res7)[:200])
 _jid = srv._activity_start("ollama_chat", "Asking local AI (test)")
 _snap = srv._activity_snapshot()
