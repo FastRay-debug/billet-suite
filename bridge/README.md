@@ -1,4 +1,4 @@
-# Billet Muse-Claude Bridge v1.1.0
+# Billet Muse-Claude Bridge v1.2.0
 
 A messenger between Muse and Claude, with Fast as the only approver.
 One Python file, standard library only. No EXE, no server, no port, no
@@ -8,7 +8,7 @@ network calls. Nothing in a message is ever run.
 
 - `bridge.py` the whole tool
 - `schema.json` the message format
-- `test_bridge.py` the tests (`python3 test_bridge.py`, expect `22 passed, 0 failed`)
+- `test_bridge.py` the tests (`python3 test_bridge.py`, expect `24 passed, 0 failed`)
 - `queue/` created on first use: `inbox/`, `outbox/`, `done/`, `tasks.json`,
   `reviews.jsonl`, `approvals.json`, `pitstop.jsonl`
 - `version-guard.log` created on the first guarded write
@@ -22,6 +22,7 @@ talks to GitHub itself.
 | --- | --- |
 | Post a message | `bridge.py send --from muse --to claude --kind note --subject "..." --body "..." --file src/a.py` |
 | Bring in a message file from the other side | `bridge.py import path/to/message.json` |
+| List / show / counts | `bridge.py list --to claude --status unread`, `bridge.py show ID`, `bridge.py status` |
 | What is new for me | `bridge.py sync --for claude` |
 | Mark read / done | `bridge.py read --id ID --by claude` / `bridge.py ack --id ID --by claude` |
 | Auto-sync event | `bridge.py notify --from muse --event build-done --detail "..."` |

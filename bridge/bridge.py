@@ -22,7 +22,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 AGENTS = ("muse", "claude")
 KINDS = ("review", "task", "note", "reply")
 MSG_STATUSES = ("unread", "read", "done")
@@ -243,7 +243,7 @@ class Bridge:
             "id": self._new_id(sender), "from": sender, "to": to,
             "timestamp": fmt_ts(self.now()), "kind": kind, "subject": subject,
             "body": body, "files": [clean_rel_path(f) for f in files],
-            "requires_approval": bool(requires_approval), "status": "unread",
+            "requires_approval": bool(requires_approval or kind == "task"), "status": "unread",
         })
         with self._lock():
             self._write_json(self.paths["outbox"] / (msg["id"] + ".json"), msg)
@@ -350,8 +350,13 @@ class Bridge:
     # ---- tasks ----
     def _load_tasks(self):
         data = self._read_json(self.paths["tasks"], {"rev": 0, "tasks": []})
+        if isinstance(data, list):  # board written by Muse's bridge v1.1.0
+            data = {"rev": 0, "tasks": data}
         if not isinstance(data, dict) or not isinstance(data.get("tasks"), list) \
-                or not isinstance(data.get("rev"), int):
+                or not isinstance(data.get("rev"), int) \
+                or not all(isinstance(t, dict) and isinstance(t.get("id"), str)
+                           and isinstance(t.get("title"), str)
+                           and t.get("status") in TASK_STATUSES for t in data["tasks"]):
             raise BridgeError("tasks.json has the wrong shape. Fix it by hand.")
         return data
 
@@ -405,8 +410,8 @@ class Bridge:
             t = self._find_task(data, task_id)
             if t["status"] in ("done", "approved"):
                 raise BridgeError("refused: task is already %s" % t["status"])
-            if t["owner"] not in (None, owner) and t["status"] == "in-progress":
-                raise BridgeError("refused: %s is already working on this task" % t["owner"])
+            if t.get("owner") not in (None, owner) and t["status"] == "in-progress":
+                raise BridgeError("refused: %s is already working on this task" % t.get("owner"))
             t.update(owner=owner, status="in-progress", updated=fmt_ts(self.now()), updated_by=owner)
             self._save_tasks(data)
         return t
@@ -422,8 +427,8 @@ class Bridge:
             data = self._load_tasks()
             self._check_rev(data, expected_rev)
             t = self._find_task(data, task_id)
-            if by in AGENTS and t["owner"] not in (None, by) and t["status"] == "in-progress":
-                raise BridgeError("refused: %s owns this task and is working on it" % t["owner"])
+            if by in AGENTS and t.get("owner") not in (None, by) and t["status"] == "in-progress":
+                raise BridgeError("refused: %s owns this task and is working on it" % t.get("owner"))
             t.update(status=status, updated=fmt_ts(self.now()), updated_by=by)
             self._save_tasks(data)
         return t
@@ -631,7 +636,7 @@ class Bridge:
             open_tasks = []
         lines.append("Open tasks (%d):" % len(open_tasks))
         for t in open_tasks:
-            lines.append("- [%s] %s (owner: %s, id %s)" % (t["status"], t["title"], t["owner"] or "nobody", t["id"]))
+            lines.append("- [%s] %s (owner: %s, id %s)" % (t["status"], t["title"], t.get("owner") or "nobody", t["id"]))
         for agent in AGENTS:
             unread = self.sync(agent)
             lines += ["", "Unread for %s (%d):" % (agent, len(unread))]
@@ -663,7 +668,7 @@ def build_parser():
     p.add_argument("--version", action="version", version=VERSION)
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    s = sub.add_parser("send", help="post a message")
+    s = sub.add_parser("send", aliases=["post"], help="post a message")
     s.add_argument("--from", dest="sender", required=True, choices=AGENTS)
     s.add_argument("--to", required=True, choices=AGENTS)
     s.add_argument("--kind", required=True, choices=KINDS)
@@ -677,6 +682,13 @@ def build_parser():
 
     s = sub.add_parser("sync", help="show what is new for an agent")
     s.add_argument("--for", dest="agent", required=True, choices=AGENTS)
+
+    s = sub.add_parser("list", help="list messages")
+    s.add_argument("--to", choices=AGENTS)
+    s.add_argument("--status", choices=MSG_STATUSES)
+    s = sub.add_parser("show", help="print one message")
+    s.add_argument("id")
+    sub.add_parser("status", help="queue counts")
 
     for name, hlp in (("read", "mark a message read"), ("ack", "mark a message done")):
         s = sub.add_parser(name, help=hlp)
@@ -740,11 +752,23 @@ def main(argv=None):
     b = Bridge(root=args.root)
     try:
         c = args.cmd
-        if c == "send":
+        if c in ("send", "post"):
             m = b.send(args.sender, args.to, args.kind, args.subject, args.body, args.file, args.requires_approval)
             print("sent %s" % m["id"])
         elif c == "import":
             print("imported %s" % b.import_message(args.path)["id"])
+        elif c == "list":
+            for m in b.messages(args.to, args.status):
+                print("%s [%s] %s %s->%s | %s" % (m["id"], m["status"], m["kind"], m["from"], m["to"], m["subject"]))
+        elif c == "show":
+            m = b._all_messages()[0].get(args.id)
+            if not m:
+                raise BridgeError("no message with id %s" % args.id)
+            print(json.dumps(m, indent=2, ensure_ascii=False))
+        elif c == "status":
+            print("bridge v%s, %d message(s)" % (VERSION, len(b.messages())))
+            for a in AGENTS:
+                print("unread for %s: %d" % (a, len(b.sync(a))))
         elif c == "sync":
             new = b.sync(args.agent)
             print("%d new for %s" % (len(new), args.agent))
@@ -768,7 +792,7 @@ def main(argv=None):
                 data = b.task_list()
                 print("task board rev %d" % data["rev"])
                 for t in data["tasks"]:
-                    print("- %s [%s] %s (owner: %s)" % (t["id"], t["status"], t["title"], t["owner"] or "nobody"))
+                    print("- %s [%s] %s (owner: %s)" % (t["id"], t["status"], t["title"], t.get("owner") or "nobody"))
             elif tc == "claim":
                 t = b.task_claim(args.id, args.owner, args.expected_rev)
                 print("%s claimed by %s" % (t["id"], t["owner"]))

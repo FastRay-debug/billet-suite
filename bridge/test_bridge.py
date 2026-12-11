@@ -257,6 +257,25 @@ def test_review_loop(e):
     assert not (e.repo / "src").exists()  # a review writes nothing but its own records
 
 
+def test_reads_v110_task_board(e):
+    old = [{"id": "T-001", "title": "Review v1.3.11 venv repair", "owner": "claude", "status": "open",
+            "files": [], "created": "2026-12-11T17:24:55Z", "updated": "2026-12-11T17:24:55Z", "notes": []}]
+    e.b.paths["queue"].mkdir(parents=True, exist_ok=True)
+    e.b.paths["tasks"].write_text(json.dumps(old))
+    assert e.b.task_list()["tasks"][0]["id"] == "T-001"
+    assert "already exists" in refused(e.b.task_add, "review v1.3.11 venv repair")
+    e.b.task_claim("T-001", "claude")
+    data = json.loads(e.b.paths["tasks"].read_text())
+    assert data["rev"] == 1 and data["tasks"][0]["status"] == "in-progress"
+    e.b.paths["tasks"].write_text(json.dumps([{"id": 5}]))
+    assert "wrong shape" in refused(e.b.task_list)
+
+
+def test_task_message_needs_approval(e):
+    assert e.b.send("claude", "muse", "task", "Fix X")["requires_approval"] is True
+    assert e.b.send("claude", "muse", "note", "FYI")["requires_approval"] is False
+
+
 def test_notify(e):
     m = e.b.notify("muse", "build-done", "v1.3.11 built")
     assert m["to"] == "claude" and m["subject"] == "[auto-sync] build-done"
@@ -333,6 +352,12 @@ def test_cli_end_to_end(e):
         assert run("send", "--from", "muse", "--to", "claude", "--kind", "note",
                    "--subject", "x", "--body", "ghp_" + "z" * 36)[0] == 2
         assert run("health")[0] == 0 and "Open tasks (1)" in run("digest")[1]
+        code, out = run("post", "--from", "muse", "--to", "claude", "--kind", "note", "--subject", "old name")
+        assert code == 0 and out.startswith("sent ")
+        mid = out.split()[1]
+        assert mid in run("list", "--to", "claude", "--status", "unread")[1]
+        assert '"subject": "old name"' in run("show", mid)[1]
+        assert "unread for claude: 2" in run("status")[1]
     finally:
         del os.environ["BRIDGE_PIN_FILE"]
 
