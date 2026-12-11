@@ -1,0 +1,37 @@
+Billet Suite update 2 started Fri 12/11/2026 17:12:35.19 
+Setup finished with exit code 0 
+ 
+=== BILLET SUITE CHECK === 
+Windows: 11 10.0.26300, Python 3.12.10
+Installed at: C:\Users\Dell\AppData\Local\Billet Audio Works\Billet Suite
+PASS  installer put every file in place - 12 files present, 2 Start Menu shortcuts, desktop shortcut yes
+PASS  app starts with no window - answering on port 8010, version 0.4.0
+PASS  page and 3D script load - page 8262 bytes, three.js 691648 bytes
+      cpu=7.1 ram={"pct": 60.0, "total_gb": 63.9} gpu={"pct": 100.0, "vram_pct": 92.1, "vram_gb": 12.0, "name": "NVIDIA GeForce RTX 3060"}
+      services up: Gateway, Remote Control, Blender add-on, ComfyUI
+      agent control level: FULL CONTROL for the token holder (script writing, launch switches ON)
+PASS  gauges and service status - CPU and RAM read, GPU read
+PASS  drive and folder listing - home C:\Users\Dell, drives C:\ D:\ E:\ F:\ G:\
+PASS  bridge board opens - 0 tasks, 0 messages, PIN set: False (nothing was added)
+PASS  real edit: beat found, video rendered and streamed - tempo 100.0 BPM, 4 clips, 9.6 s, Goku look, rendered on the graphics card (NVENC), MP4 205 KB in 2.1 s
+PASS  app quits when asked - closed cleanly; test render removed
+RESULT: 8 of 8 checks passed
+ 
+=== GATEWAY AND REMOTE CONTROL UPDATE === 
+This PC's settings (C:\Users\Dell\AppData\Local\Billet Audio Works\MCP\billet_mcp_local.json): whole-screen Remote Control ON, as Fast chose (full control for the agent).
+--- Gateway ---
+Before: answering, version 0.6.8
+PASS  Gateway is now 0.6.9 and answering; no-token request refused (401)
+      Agent control level: FULL CONTROL for the token holder (script writing, launch switches, whole-screen Remote Control ON)
+      Allowed networks: 127.0.0.0/8, ::1/128, 100.64.0.0/10, fd7a:115c:a1e0::/48
+      Token source: env (never printed in full)
+      backup: C:\Users\Dell\AppData\Local\Billet Audio Works\Billet Pro\mcp\backup-0.6.8-20261211-171426
+--- Remote Control ---
+Before: answering, version 0.6.0
+PASS  Remote Control is now 0.6.3 and answering; no-token request refused (401)
+      Token source: env BILLET_MCP_TOKEN (never printed in full)
+      Scope: WHOLE SCREEN (owner turned on allow_remote_anywhere)
+      backup: C:\Users\Dell\AppData\Local\Billet Audio Works\Billet Pro\mcp\remote\backup-0.6.2-20261211-171428
+Scope check on this PC (looked, did not click): window lookup works: True, front-window lookup works: True, whole screen allowed: True
+Update step finished with exit code 0 
+DONE 
