@@ -1,0 +1,91 @@
+{
+  "_comment": "Billet Parts \u2014 ComfyUI workflow. ZImageTurbo ADDED 2026-12-09 per Fast. MODEL NAMES CONFIRMED 2026-12-09 from Fast's screenshots (do NOT guess others): diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors (Qwen image model), diffusion_models/z_image_turbo_int8_convrot.safetensors (ZImageTurbo render model), checkpoints/hunyuan_3d_v2.1.safetensors (Hunyuan3D v2.1). flux-2-klein-4b.safetensors.part is INCOMPLETE \u2014 do NOT use. Also present in diffusion_models: acestep_v1.5_turbo, longcat-avatar-1.6, ltx-2.5-22b, pixal3d, pixal3d_multiview, trellis_2, wan2.2_s2v_14b, wan2.2_ti2v_5B, Wan2.1-12V-14B-480p, plus folder 'on D drive'. ComfyUI CONFIRMED on tower: Comfy Desktop at C:\\Users\\Dell\\AppData\\Local\\Comfy-Desktop, user data at C:\\Users\\Dell\\Documents\\ComfyUI (models/ with checkpoints, diffusion_models, diffusers/TripoSG, loras, vae, etc.).",
+  "categories": [
+    "Dials",
+    "Knobs",
+    "Meters",
+    "Panels",
+    "Effects",
+    "Engine"
+  ],
+  "comfyui": {
+    "install": "C:\\Users\\Dell\\AppData\\Local\\Comfy-Desktop",
+    "models_dir": "C:\\Users\\Dell\\Documents\\ComfyUI\\models",
+    "user_data": "C:\\Users\\Dell\\Documents\\ComfyUI"
+  },
+  "library": "C:\\Rap Tyght\\AI\\3D Library",
+  "nodes": [
+    {
+      "id": 1,
+      "note": "Reference image: an existing library part render, or a new sketch. Reuse first.",
+      "type": "LoadImage"
+    },
+    {
+      "id": 2,
+      "model": "qwen_image_2512_fp8_e4m3fn.safetensors",
+      "note": "Qwen image-to-3D \u2014 GEOMETRY. Turns a reference image into 3D mesh. CONFIRMED 2026-12-09 from Fast's screenshot. Only if the part does not already exist in C:\\Rap Tyght\\AI\\3D Library. Evidence: Qwen 2.1 used before (Billet 3D\\old - made with qwen 2.1 (do not sell) \u2014 those old parts must NOT be sold). Diffusers folder also has TripoSG (image-to-3D). Hunyuan3D v2.1 checkpoint also present: checkpoints/hunyuan_3d_v2.1.safetensors.",
+      "type": "QwenImageTo3D",
+      "model_path": "C:\\Users\\Dell\\Documents\\ComfyUI\\models\\diffusion_models\\qwen_image_2512_fp8_e4m3fn.safetensors"
+    },
+    {
+      "id": 3,
+      "model": "z_image_turbo_int8_convrot.safetensors",
+      "note": "ZImageTurbo \u2014 FAST HIGH-QUALITY RENDERS. CONFIRMED 2026-12-09 from Fast's screenshot. Fast got really good renders out of ZImage. Use for: hero images, part renders, skin previews, product shots. Turbo = few steps, fast, high quality. Evidence on tower: ZImageTurbo_Parts_Batch (logs + output_assets), ZImageTurbo_OneClick_Test, ZImage_Parts_Renders in the 3D Library. Run AFTER Qwen geometry (render the mesh) OR standalone for 2D hero/skin renders from a prompt.",
+      "type": "ZImageTurboRender",
+      "model_path": "C:\\Users\\Dell\\Documents\\ComfyUI\\models\\diffusion_models\\z_image_turbo_int8_convrot.safetensors"
+    },
+    {
+      "id": 4,
+      "negative": "flat, cartoon, text, watermark, giant letter B, low detail",
+      "positive": "brushed gunmetal 3D part, burnt orange glowing ring, carbon fiber texture, clean technical hardware plugin, Look A Gunmetal Orange, studio product render, dark background",
+      "type": "BilletStylePrompt"
+    },
+    {
+      "id": 5,
+      "note": "Save CATEGORIZED: Dials / Knobs / Meters / Panels / Effects / Engine \u2014 never a dump. ZImage renders go to the matching category folder (or ZImage_Parts_Renders first, then sorted). Then clean in Blender (see Billet-Parts-Blender.py) into '2 clean (Blender)' / '3 plugin and game ready'.",
+      "output_dir": "C:\\Rap Tyght\\AI\\3D Library",
+      "type": "SaveImage"
+    }
+  ],
+  "rule": "Reuse a library part first. Only generate when no library part will do.",
+  "workflow_name": "Billet-Parts-ComfyUI",
+  "zimage_vs_qwen": {
+    "Qwen": "image-to-3D GEOMETRY \u2014 makes the mesh from an image. Slower, structural. Use when a new 3D part is needed.",
+    "ZImageTurbo": "fast HIGH-QUALITY RENDERS \u2014 hero images, part renders, skin previews, product shots. Fast, few steps, great quality. Use for renders of parts (including Qwen meshes) and for skin/hero images.",
+    "use_both": "Yes \u2014 Qwen builds the part, ZImage renders it beautifully. That is the pipeline."
+  },
+  "models_confirmed_2026_12_09": {
+    "qwen_image": {
+      "file": "qwen_image_2512_fp8_e4m3fn.safetensors",
+      "subdir": "diffusion_models",
+      "path": "C:\\Users\\Dell\\Documents\\ComfyUI\\models\\diffusion_models\\qwen_image_2512_fp8_e4m3fn.safetensors",
+      "role": "Qwen image model \u2014 image-to-3D geometry"
+    },
+    "zimage_turbo": {
+      "file": "z_image_turbo_int8_convrot.safetensors",
+      "subdir": "diffusion_models",
+      "path": "C:\\Users\\Dell\\Documents\\ComfyUI\\models\\diffusion_models\\z_image_turbo_int8_convrot.safetensors",
+      "role": "ZImageTurbo render model \u2014 fast high-quality renders"
+    },
+    "hunyuan_3d_v2_1": {
+      "file": "hunyuan_3d_v2.1.safetensors",
+      "subdir": "checkpoints",
+      "path": "C:\\Users\\Dell\\Documents\\ComfyUI\\models\\checkpoints\\hunyuan_3d_v2.1.safetensors",
+      "role": "Hunyuan3D v2.1 checkpoint \u2014 3D model"
+    },
+    "do_not_use": [
+      "flux-2-klein-4b.safetensors.part (incomplete download, .part file)"
+    ],
+    "also_present_diffusion_models": [
+      "acestep_v1.5_turbo.safetensors",
+      "longcat-avatar-1.6_int8_convrot.safetensors",
+      "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+      "pixal3d_int8_convrot.safetensors",
+      "pixal3d_multiview_int8_convrot.safetensors",
+      "trellis_2_int8_convrot.safetensors",
+      "wan2.2_s2v_14b_fp8_scaled.safetensors",
+      "wan2.2_ti2v_5B_fp16.safetensors",
+      "Wan2.1-12V-14B-480p_fp8_e4m3fn_scaled_KJ.safetensors"
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+# Stop-Billet-MCP-Remote.ps1 - Billet MCP Pro Remote Control stopper (tower)
+# Stops the Billet MCP Pro Remote Control server (port 8002) only.
+# It never touches Billet MCP Pro (port 8000), the Billet MCP Gateway
+# (port 8001), Studio, or any project. For a full stop of everything,
+# use the Billet Kill Switch instead.
+
+$ErrorActionPreference = 'Continue'
+$LogDir = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\MCP\logs'
+$pidFile = Join-Path $LogDir 'remote.pid'
+$stopped = @()
+if (Test-Path $pidFile) {
+    $pid = (Get-Content $pidFile -Raw).Trim()
+    if ($pid -match '^\d+$') {
+        $p = Get-Process -Id ([int]$pid) -ErrorAction SilentlyContinue
+        if ($p) { Stop-Process -Id $p.Id -Force; $stopped += $p.Id }
+    }
+    Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
+}
+# Fallback: any python running billet_remote_server.py
+foreach ($p in (Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*billet_remote_server.py*' })) {
+    Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+    $stopped += $p.ProcessId
+}
+if ($stopped) {
+    try {
+        $state = @{ product = 'Billet MCP Pro Remote Control'; status = 'off'; by = 'Fast'; via = 'stop-script'; at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json -Compress
+        Set-Content -Path (Join-Path $LogDir 'remote-state.json') -Value $state -Encoding ascii
+    } catch { }
+    Write-Host "Billet MCP Pro Remote Control stopped (PID $($stopped -join ', ')). Billet MCP Pro and the gateway were NOT touched."
+}
+else { Write-Host 'Billet MCP Pro Remote Control was not running.' }

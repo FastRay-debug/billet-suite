@@ -1,0 +1,36 @@
+-- Billet Audio Works — Animated Zoom Push-In (Fusion)
+-- Slow push-in: Size 1.00 -> 1.15 over 24 frames (~1 second at 23.976 fps).
+-- Smooth (Bezier) ramp, not linear — eases in, good for a hold / build-up
+-- before a drop, or for a clean professional social clip.
+-- Built from the same verified Fusion path as Billet-Zoom-Punch-Animated:
+--   Transform node wired MediaIn -> Transform -> MediaOut, Size keyframed
+--   with fusion_comp add_keyframe on Studio 21.2.1.7 +
+--   MCP 5.14.34 (live-verified 2026-12-09, read back via get_keyframes).
+--   NOTE: pass the clip as params timeline_item = {track_type, track_index,
+--   item_index} — flat scope fields do NOT reach fusion_comp.
+--   Keyframe times are comp-relative frames (clip start = 0).
+-- How to use by hand: in Fusion, drag this .setting onto a clip's comp,
+--   or use timeline_item_fusion import_comp with this file.
+-- Installs to Fusion/Templates/Edit/Billet Audio Works.
+-- Render proof: keyframes are verified by readback. A rendered frame /
+--   gallery still is still the final proof a comp actually renders.
+Tools = ordered() {
+    Billet-Zoom-Push-In = Transform {
+        CtrlWZoom = false,
+        Inputs = {
+            Size = Input {
+                SourceOp = "BilletZoomPushInSize",
+                Source = "Value",
+            },
+        },
+        ViewInfo = OperatorInfo { Pos = { 550, 100 } },
+    },
+    BilletZoomPushInSize = BezierSpline {
+        SplineColor = { Red = 255, Green = 128, Blue = 0 },
+        NameSet = true,
+        KeyFrames = {
+            [0] = { 1, RH = { 8, 1.02 } },
+            [24] = { 1.15, LH = { 16, 1.13 } },
+        },
+    },
+}

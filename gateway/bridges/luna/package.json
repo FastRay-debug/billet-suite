@@ -1,0 +1,21 @@
+{
+  "description": "Billet LUNA Bridge Add On for LUNA 3.1.2+, built with @uaudio/luna-builder-sdk",
+  "devDependencies": {
+    "@uaudio/luna-builder-sdk": "file:__BUILDER_PATH__",
+    "vite": "^8.4.2",
+    "vitest": "5.0.1"
+  },
+  "name": "billet-luna-bridge",
+  "private": true,
+  "scripts": {
+    "bridge": "node server/luna-bridge-server.mjs",
+    "bridge:mock": "node server/luna-bridge-server.mjs --mock",
+    "install-addon": "ua-builder install",
+    "pack": "ua-builder pack",
+    "serve": "ua-builder serve",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

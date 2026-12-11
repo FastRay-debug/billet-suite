@@ -1,0 +1,24 @@
+Tools = ordered() {
+    Billet-Goku = Transform {
+        CtrlWZoom = false,
+        Inputs = {
+            -- GOKU -- Dragon Ball style (Billet original preset, style-inspired only).
+            -- Effect stack: Power-up HOLD (slow push-in, scale 1.00 -> 1.05, hold 8-12 frames) then SNAP
+            --   back to fast cuts + Aura Glow (soft bloom / glow node, gold -> blue -> silver as the form
+            --   rises) + Motion Blur on the snap + Flash frame on the transformation beat + big text
+            --   overlays ("ULTRA INSTINCT", "KAMEHAMEHA") in heavy condensed type with a glow edge.
+            --   Cut on the phonk beat: hold through the build, snap on the drop.
+            --   Pair with LUT Billet-Goku.cube and CDL Billet-Goku.json.
+            -- STATIC STARTING POINT ONLY: this .setting holds the node layout and starting values.
+            --   Animated motion (hold ramp, glow pulse, snap zoom, text slam-in) needs keyframes, which
+            --   must be added by hand in Fusion. On Studio 21.0.2.4 the MCP bridge cannot set keyframes,
+            --   transitions, fades or speed ramps (requires Studio 21.1+).
+            --   Use cut-pattern + static punch on this version; add keyframes in Fusion for the full look.
+            -- Billet Audio Works Quick Editor v1.0.0. Installs to Fusion/Templates/Edit/Billet Audio Works.
+            Center = Input { Value = { 0.5, 0.5 }, },
+            Size = Input { Value = 1.05, },
+            Angle = Input { Value = 0, },
+        },
+        ViewInfo = OperatorInfo { Pos = { 550, 100 } },
+    }
+}

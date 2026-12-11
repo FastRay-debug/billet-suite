@@ -1,0 +1,56 @@
+-- Billet Audio Works — Animated Zoom Punch (Fusion)
+-- Zoom punch 1.00 -> 1.18 -> 1.00 in 8 frames. On a beat hit.
+-- Size AND Center are both keyframed (Center held at [0.5, 0.5]).
+-- VERIFIED LIVE 2026-12-09 on Studio 21.2.1.7 + MCP 5.14.34:
+--   a Transform node ("BilletZoom") wired MediaIn -> Transform -> MediaOut,
+--   Size keyframed at comp frames 0 / 4 / 8, read back as
+--   [{time 0, value 1.0}, {time 4, value 1.18}, {time 8, value 1.0}],
+--   and get_input(Size, time=4) returned 1.18.
+--   (Test clip: Bay 8 Anime Clips, last clip fx30.20250927_0583.MP4.)
+-- How Muse applies it: fusion_animated_zoom preset "punch", or by hand:
+--   fusion_comp add_tool Transform, connect it in, then fusion_comp
+--   add_keyframe on inputs "Size" and "Center" at those times.
+--   NOTE: pass the clip as params timeline_item = {track_type, track_index,
+--   item_index} — flat scope fields do NOT reach fusion_comp (it errors
+--   "No active Fusion composition"). Item index counts transitions on 21.1+,
+--   so re-list items after adding a transition.
+-- How to use by hand: in Fusion, drag this .setting onto a clip's comp,
+--   or use fusion_apply_setting (timeline_item_fusion import_comp) with
+--   this file. Installs to Fusion/Templates/Edit/Billet Audio Works.
+-- Render proof: keyframes are verified by readback. A rendered frame /
+--   gallery still is still the final proof a comp actually renders —
+--   check it before calling an effect done.
+-- NOTE: this is a Fusion .setting file (Lua-syntax Tools table), not JSON.
+Tools = ordered() {
+    BilletZoomPunch = Transform {
+        CtrlWZoom = false,
+        Inputs = {
+            Size = Input {
+                SourceOp = "BilletZoomPunchSize",
+                Source = "Value",
+            },
+            Center = Input {
+                SourceOp = "BilletZoomPunchCenter",
+                Source = "Value",
+            },
+        },
+        ViewInfo = OperatorInfo { Pos = { 550, 100 } },
+    },
+    BilletZoomPunchSize = BezierSpline {
+        SplineColor = { Red = 255, Green = 128, Blue = 0 },
+        NameSet = true,
+        KeyFrames = {
+            [0] = { 1, RH = { 2, 1.06 }, Flags = { Linear = true } },
+            [4] = { 1.18, LH = { 2, 1.12 }, RH = { 6, 1.12 }, Flags = { Linear = true } },
+            [8] = { 1, LH = { 6, 1.06 }, Flags = { Linear = true } },
+        },
+    },
+    BilletZoomPunchCenter = BezierSpline {
+        SplineColor = { Red = 255, Green = 128, Blue = 0 },
+        NameSet = true,
+        KeyFrames = {
+            [0] = { 0.5, 0.5, Flags = { Linear = true } },
+            [8] = { 0.5, 0.5, Flags = { Linear = true } },
+        },
+    },
+}

@@ -1,0 +1,8 @@
+{
+  "action": "aerender",
+  "params": {
+    "project": "C:\\Rap Tyght\\test.aep",
+    "comp": "Test",
+    "output": "C:\\Rap Tyght\\out.mov"
+  }
+}

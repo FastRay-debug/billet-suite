@@ -1,0 +1,7 @@
+{
+  "action": "batch_export",
+  "params": {
+    "folder": "C:\\Rap Tyght\\psds",
+    "output_dir": "C:\\Rap Tyght\\out"
+  }
+}

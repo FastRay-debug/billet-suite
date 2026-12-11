@@ -1,0 +1,4125 @@
+{
+ "tools": [
+  {
+   "description": "One call: Studio + Blender + ComfyUI + LUNA status, versions, what was checked, what is missing.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "billet_status"
+  },
+  {
+   "name": "passwords_status",
+   "description": "Passwords / Connections: for OBS, Spotify, Pro Tools, LUNA, Blender, ComfyUI, Studio and the gateway \u2014 what each secret is for, whether it is set, and how to set it. Statuses only, never a secret value. OBS auth is never silently disabled.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "passwords_set_obs",
+   "description": "Set the OBS WebSocket password in the tower-only credentials file (fallback \u2014 the gateway reads OBS's own config first). Params: password (string). The value is never returned, logged, or echoed. Set the SAME password in OBS: Tools > WebSocket Server Settings, then restart OBS.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "password": {
+      "type": "string",
+      "description": "The OBS WebSocket password. Stored on the tower only."
+     }
+    },
+    "required": [
+     "password"
+    ]
+   }
+  },
+  {
+   "description": "Re-run general detection (Blender, ComfyUI, models, library, Studio) and return the full checked list.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "billet_detect"
+  },
+  {
+   "description": "Forward a call to the existing Billet MCP Pro server on port 8000. Params: tool (string), arguments (object).",
+   "inputSchema": {
+    "properties": {
+     "arguments": {
+      "type": "object"
+     },
+     "tool": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tool"
+    ],
+    "type": "object"
+   },
+   "name": "resolve_passthrough"
+  },
+  {
+   "description": "Blender found? version? live add-on connected on 127.0.0.1:9877? headless available? What was checked.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "blender_status"
+  },
+  {
+   "name": "blender_fix_addon",
+   "description": "One-click Blender fix: install + enable the Billet MCP Gateway add-on for every Blender found on the tower and verify it. No manual steps in Blender - after this, opening Blender auto-starts its 127.0.0.1:9877 server. Returns the installer log tail. Use it whenever blender_status says the add-on is not installed or not live.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "description": "Objects, collections, active object, render settings from the live Blender session.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "blender_scene_info"
+  },
+  {
+   "description": "Run a script file from the allowlist in Blender (live session, or headless batch if no live session). Params: script (path or name under allowlist), args (array of strings).",
+   "inputSchema": {
+    "properties": {
+     "args": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "script": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "script"
+    ],
+    "type": "object"
+   },
+   "name": "blender_run_script"
+  },
+  {
+   "description": "Run inline bpy code. GATED OFF by default \u2014 only when BILLET_MCP_ALLOW_CODE_EXEC=1 on the tower. Params: code (string).",
+   "inputSchema": {
+    "properties": {
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "type": "object"
+   },
+   "name": "blender_exec_code"
+  },
+  {
+   "description": "Render current scene or a .blend file. Params: blend_file (optional), engine (BLENDER_EEVEE_NEXT|CYCLES|BLENDER_WORKBENCH), resolution_x, resolution_y, output (path).",
+   "inputSchema": {
+    "properties": {
+     "blend_file": {
+      "type": "string"
+     },
+     "engine": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "resolution_x": {
+      "type": "integer"
+     },
+     "resolution_y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "blender_render"
+  },
+  {
+   "description": "Export .blend to .fbx / .obj / .gltf, categorised into the library. Params: blend_file, format (fbx|obj|gltf), category.",
+   "inputSchema": {
+    "properties": {
+     "blend_file": {
+      "type": "string"
+     },
+     "category": {
+      "type": "string"
+     },
+     "format": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "blend_file",
+     "format"
+    ],
+    "type": "object"
+   },
+   "name": "blender_export"
+  },
+  {
+   "description": "List library parts by category (Dials/Knobs/Meters/Panels/Effects/Engine). Reuse first \u2014 only generate when no part will do. Params: category (optional).",
+   "inputSchema": {
+    "properties": {
+     "category": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "blender_list_parts"
+  },
+  {
+   "description": "ComfyUI up? version? GPU/VRAM from /system_stats? What was checked.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "comfyui_status"
+  },
+  {
+   "description": "Queue a ComfyUI workflow JSON (API format). Params: workflow (object), prompt_text (optional override), model (optional override). Returns prompt_id.",
+   "inputSchema": {
+    "properties": {
+     "model": {
+      "type": "string"
+     },
+     "prompt_text": {
+      "type": "string"
+     },
+     "workflow": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "workflow"
+    ],
+    "type": "object"
+   },
+   "name": "comfyui_queue_prompt"
+  },
+  {
+   "description": "Poll /history/{prompt_id}, download via /view, save categorised into the 3D Library. Params: prompt_id, category (optional).",
+   "inputSchema": {
+    "properties": {
+     "category": {
+      "type": "string"
+     },
+     "prompt_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "prompt_id"
+    ],
+    "type": "object"
+   },
+   "name": "comfyui_get_output"
+  },
+  {
+   "description": "List checkpoints / diffusion models / loras / VAE from the models dir on disk \u2014 this confirms Fast's exact checkpoint filenames, no guessing.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "comfyui_list_models"
+  },
+  {
+   "description": "Stop the currently running ComfyUI prompt.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "comfyui_interrupt"
+  },
+  {
+   "description": "RAM / VRAM / versions from ComfyUI /system_stats.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "comfyui_system_stats"
+  },
+  {
+   "description": "Ollama up? version? which local models are installed / loaded? Local only (127.0.0.1:11434) \u2014 no cloud, no API key. Honest ok:false + setup step when Ollama is down.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "ollama_status"
+  },
+  {
+   "description": "List the Ollama models already downloaded on the tower. Check this before pulling anything \u2014 qwen3-coder:30b and qwen2.5-coder:14b are already there, do not pull them again.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "ollama_list_models"
+  },
+  {
+   "description": "Talk to the local Ollama model silently (no terminal window, no typing on Fast's screen) via Ollama's HTTP API. Params: prompt (required), model (default qwen3-coder:30b), system (optional), temperature (optional), timeout in seconds (default 600 \u2014 first reply after idle can take minutes while the 17 GB model loads). Returns the model's reply plus timing.",
+   "inputSchema": {
+    "properties": {
+     "model": {
+      "type": "string"
+     },
+     "prompt": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "temperature": {
+      "type": "number"
+     },
+     "timeout": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "prompt"
+    ],
+    "type": "object"
+   },
+   "name": "ollama_chat"
+  },
+  {
+   "description": "Plain completion from the local Ollama model via /api/generate (no chat history). Params: prompt (required), model (default qwen3-coder:30b), system (optional), temperature (optional), timeout in seconds (default 600).",
+   "inputSchema": {
+    "properties": {
+     "model": {
+      "type": "string"
+     },
+     "prompt": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "temperature": {
+      "type": "number"
+     },
+     "timeout": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "prompt"
+    ],
+    "type": "object"
+   },
+   "name": "ollama_generate"
+  },
+  {
+   "description": "Ask the local Ollama model to review Billet code and report real bugs, pitfalls, and concrete improvements. Params: file (path under the allowlist \u2014 3D Library / Billet scripts / gateway dir) or code (inline, capped at 12,000 chars), model (default qwen3-coder:30b), timeout in seconds (default 600). Returns the model's findings plus timing. Findings are a second opinion \u2014 verify before acting on them.",
+   "inputSchema": {
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "file": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "timeout": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "ollama_review_code"
+  },
+  {
+   "name": "luna_status",
+   "description": "LUNA found? version >= 3.1.2? Bridge Add On installed? Session open? What was checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "luna_session_brief",
+   "description": "Tracks, inserts, free slots, markers, tempo, loop for the open session (Spark MCP shape).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "luna_transport",
+   "description": "Transport: play/stop/record/loop. Params: action (play|stop|record|loop_on|loop_off), marker (optional name).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "marker": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  {
+   "name": "luna_track_list",
+   "description": "Track names, type, level, pan, mute, solo, colour.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "luna_set_track",
+   "description": "Set fader/pan/mute/solo on a track. Params: track (name or index), fader (0-1, optional), pan (-1..1, optional), mute (bool, optional), solo (bool, optional).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "fader": {
+      "type": "number"
+     },
+     "mute": {
+      "type": "boolean"
+     },
+     "pan": {
+      "type": "number"
+     },
+     "solo": {
+      "type": "boolean"
+     },
+     "track": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "track"
+    ]
+   }
+  },
+  {
+   "name": "luna_render",
+   "description": "Bounce the mix (or a selection) to audio in the exports folder. Params: selection (optional), format (wav|mp3, optional).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "selection": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "luna_export_stems",
+   "description": "Export all versions at once: mix, instrumental, acapella, TV mix, stems. Params: versions (array, optional).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "versions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "luna_list_sessions",
+   "description": "List .luna sessions on disk with tempo/track count where readable. Params: folder (optional, default C:\\Rap Tyght).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "folder": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "luna_open_session",
+   "description": "Open a .luna session in LUNA. Params: path.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ]
+   }
+  },
+  {
+   "name": "luna_plugin_shootout",
+   "description": "Spark-style: load up to 3 UADx plug-in candidates on a track, print each, let Fast pick by ear. Params: track, candidates (array of plugin names, max 3).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "candidates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "track": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "track",
+     "candidates"
+    ]
+   }
+  },
+  {
+   "name": "luna_midi_edit",
+   "description": "Edit MIDI notes on a track via the SDK (live MIDI, not audio). Params: track, notes (array).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "notes": {
+      "type": "array"
+     },
+     "track": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "track",
+     "notes"
+    ]
+   }
+  },
+  {
+   "name": "aftereffects_status",
+   "description": "After Effects found? version? scripting enabled? aerender present? What was checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "aftereffects_project_info",
+   "description": "Open project: comps, layers, footage, render queue. Requires AE open with scripting allowed.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "aftereffects_run_script",
+   "description": "Run a .jsx script file from the allowlist in After Effects (COM on Windows). Inline code gated OFF by default.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "script": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "script"
+    ]
+   }
+  },
+  {
+   "name": "aftereffects_create_comp",
+   "description": "Create a comp with text/shape/solid layers and keyframes from a description. Params: name, width, height, duration.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "width": {
+      "type": "integer"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "duration": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  {
+   "name": "aftereffects_render",
+   "description": "Render a comp via the render queue or aerender CLI (headless). Params: comp, output.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "aftereffects_preview_frame",
+   "description": "Render one frame of a comp so Muse can see what it did. Params: comp, time.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "time": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  {
+   "name": "premiere_status",
+   "description": "Premiere Pro found? version? CEP bridge panel loaded? What was checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "premiere_project_info",
+   "description": "Open project: sequences, bins, clips, active sequence. Via the Billet Premiere CEP panel \u2014 requires Premiere open with the panel loaded.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "premiere_import_media",
+   "description": "Import media files into the project/bin. Params: files (array), bin (optional). Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "premiere_timeline_edit",
+   "description": "Insert/overwrite/append/trim/move/remove a clip on the active sequence. Params: action, clip, track, in, out. Via the Billet Premiere CEP panel \u2014 Premiere must be open with the panel loaded.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "clip": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "premiere_add_marker",
+   "description": "Add a marker / chapter at a time on the active sequence. Params: seconds, name. Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "seconds": {
+      "type": "number"
+     },
+     "name": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "premiere_export",
+   "description": "Export the active sequence via Media Encoder / render queue. Params: preset, output. Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "preset": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "premiere_run_script",
+   "description": "Run a .jsx script file from the allowlist (ExtendScript/QE). Inline code gated OFF by default. Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "script": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "script"
+    ]
+   }
+  },
+  {
+   "name": "photoshop_status",
+   "description": "Photoshop found? version? UXP/COM bridge reachable? What was checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "photoshop_document_info",
+   "description": "Active document: size, layers, artboards. Requires Photoshop open.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "photoshop_run_script",
+   "description": "Run a .psjs (UXP) or .jsx (ExtendScript) script file from the allowlist. Inline code gated OFF by default.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "script": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "script"
+    ]
+   }
+  },
+  {
+   "name": "photoshop_export",
+   "description": "Export the active document / artboards as PNG/JPG. Params: format, output.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "photoshop_batch_export",
+   "description": "Batch-export every PSD in a folder (thumbnails / covers). Params: folder, format, output_dir.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "folder": {
+      "type": "string"
+     },
+     "format": {
+      "type": "string"
+     },
+     "output_dir": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "protools_status",
+   "description": "Pro Tools found? version? PTSL gRPC server reachable on 127.0.0.1:31416? Certificate present? What was checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "protools_session_info",
+   "description": "Open session: tracks, clips, tempo, sample rate, playback state. Via PTSL get commands.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "protools_open_session",
+   "description": "Open a .ptx session. Params: path.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ]
+   }
+  },
+  {
+   "name": "protools_create_track",
+   "description": "Create a track. Params: name, type (audio/midi/aux/master), count.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "protools_import_audio",
+   "description": "Import audio files into the session. Params: files (array).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "protools_transport",
+   "description": "Transport: play / stop / record / return to start. Params: action.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  {
+   "name": "protools_export_stems",
+   "description": "Bounce / export stems in a format. Params: format, output_dir.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "output_dir": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "luna_session_info",
+   "description": "Open session: tracks, clips, tempo, transport state. Via Builder SDK Add On.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "ableton_status",
+   "description": "Ableton Live found? edition? Billet Remote Script loaded? Socket reachable? What was checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "ableton_ping",
+   "description": "Liveness check for the Billet Remote Script in Ableton Live (127.0.0.1:9878). Returns alive:true when the script is loaded \u2014 no Live Set needed. Use before any other ableton_* tool.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "ableton_set_info",
+   "description": "Open Live Set: tracks, clips, tempo, devices.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "ableton_transport",
+   "description": "Transport: play / stop / record. Params: action.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  {
+   "name": "ableton_fire_clip",
+   "description": "Fire a Session View clip. Params: track, clip.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "track": {
+      "type": "integer"
+     },
+     "clip": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "ableton_set_tempo",
+   "description": "Set the tempo. Params: bpm.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "bpm": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "bpm"
+    ]
+   }
+  },
+  {
+   "name": "ableton_create_midi_clip",
+   "description": "Create a MIDI clip with notes. Params: track, clip, notes (array).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "track": {
+      "type": "integer"
+     },
+     "clip": {
+      "type": "integer"
+     },
+     "notes": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "flstudio_status",
+   "description": "FL Studio found? version? FL MCP device script loaded? loopMIDI port present? What was checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "flstudio_project_info",
+   "description": "Open project: channels, patterns, playlist, mixer, tempo. Via the Billet FL device script (JSON mailbox) \u2014 answers only when FL is open with the script loaded.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "flstudio_transport",
+   "description": "Transport: play / stop / record. Params: action. Via the Billet FL device script (JSON mailbox).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  {
+   "name": "flstudio_set_tempo",
+   "description": "Set the tempo. Params: bpm. Via the Billet FL device script (JSON mailbox).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "bpm": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "bpm"
+    ]
+   }
+  },
+  {
+   "name": "flstudio_mixer_set",
+   "description": "Set a mixer track volume/pan/mute/solo. Params: track, volume, pan, mute, solo. Via the Billet FL device script (JSON mailbox).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "track": {
+      "type": "integer"
+     },
+     "volume": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  {
+   "name": "flstudio_program_pattern",
+   "description": "Stage a drum pattern / chord progression into the piano roll (staged into Billet_PianoRoll.pyscript \u2014 applied with ONE click in FL: Tools > Scripts > Billet PianoRoll). Params: pattern, notes [{pitch 0-127, start (beats), duration (beats), velocity 0-127, pan 0.0-1.0}]. Notes are NOT in the pattern until Fast clicks.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "pattern": {
+      "type": "string"
+     },
+     "notes": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "obs_status",
+   "description": "OBS Studio found? version? obs-websocket v5 reachable on 127.0.0.1:4455? Auth set? What was checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "obs_scene_list",
+   "description": "List scenes and sources.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "obs_set_scene",
+   "description": "Switch the program scene. Params: scene.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "scene": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "scene"
+    ]
+   }
+  },
+  {
+   "name": "obs_record",
+   "description": "Start / stop / toggle recording. Params: action.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  {
+   "name": "obs_stream",
+   "description": "Start / stop / toggle streaming. Params: action.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  {
+   "name": "obs_stats",
+   "description": "Stream/record status, bitrate, FPS, dropped frames.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "spotify_status",
+   "description": "Spotify app authorised? OAuth refresh token present on the tower? Premium? What was checked \u2014 no token value ever returned.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "spotify_search",
+   "description": "Search the Spotify catalogue. Params: query, type.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  },
+  {
+   "name": "spotify_playback",
+   "description": "Playback: play / pause / skip / previous / seek / volume. Premium + active device required. Params: action, uri (optional).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "uri": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  {
+   "name": "spotify_queue",
+   "description": "Add a track to the queue / get the queue. Params: uri.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "uri": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "spotify_playlist_create",
+   "description": "Create a playlist and add tracks. Params: name, uris (array).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "uris": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "name"
+    ]
+   }
+  },
+  {
+   "name": "fusion_add_comp",
+   "description": "Add a Fusion composition to a timeline clip (flat clip identity). Verified live 2026-12-09: returns success; comp appears as 'Composition 1' in get_comp_names. Skip if the clip already has a comp \u2014 check fusion_list_comps first.",
+   "inputSchema": {
+    "properties": {
+     "item_index": {
+      "description": "0-based item index on that track. Re-list items after adding a transition \u2014 transitions are items too.",
+      "type": "integer"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id (from timeline get_items) \u2014 prefer this over item_index after any transition was added.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index (V1 = 1).",
+      "type": "integer"
+     },
+     "track_type": {
+      "description": "Track type. Usually 'video'.",
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_list_comps",
+   "description": "List the Fusion compositions on a clip: count + names (flat clip identity). Verified live 2026-12-09: count 1 after add_comp. Note: the list name ('Composition 1') and the probe name ('Composition2') can differ \u2014 use comp_index / clip scope, not the name.",
+   "inputSchema": {
+    "properties": {
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_add_transform",
+   "description": "Add a Transform node to a clip's Fusion comp and wire it MediaIn -> Transform -> MediaOut (nested clip scope). Verified live 2026-12-09: Transform 'BilletZoom' added and both connects returned success. This is step 1 of every animated zoom \u2014 keyframes go on this node's Size/Center afterwards (fusion_add_keyframe).",
+   "inputSchema": {
+    "properties": {
+     "comp_index": {
+      "description": "Optional comp index (0-based) when a clip has more than one comp. Default: first comp.",
+      "type": "integer"
+     },
+     "comp_name": {
+      "description": "Optional comp name. Prefer comp_index \u2014 names can differ between list and probe.",
+      "type": "string"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "tool_name": {
+      "description": "Name for the Transform node. Default 'BilletZoom'.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     },
+     "x": {
+      "description": "Node graph X position. Default 550.",
+      "type": "number"
+     },
+     "y": {
+      "description": "Node graph Y position. Default 100.",
+      "type": "number"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_set_node",
+   "description": "Set a static (non-keyframed) value on a Fusion node input, e.g. Transform Size 1.25 or a Blur value. For animated values use fusion_add_keyframe instead. NOT live-tested in the 2026-12-09 runs \u2014 confirm the action with resolve_control describe_api before first use.",
+   "inputSchema": {
+    "properties": {
+     "comp_index": {
+      "description": "Optional comp index (0-based).",
+      "type": "integer"
+     },
+     "input_name": {
+      "description": "Input id, e.g. 'Size', 'Center', 'Angle', 'Blend'.",
+      "type": "string"
+     },
+     "inputs": {
+      "description": "Optional bulk form: {input_name: value, ...} \u2014 maps to safe_set_inputs instead of a single set_input.",
+      "type": "object"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "tool_name": {
+      "description": "Node name, e.g. 'BilletZoom'.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     },
+     "value": {
+      "description": "Value to set (number, or [x, y] for Center)."
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "tool_name",
+     "input_name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_add_keyframe",
+   "description": "Keyframe a Fusion node input at a comp-relative frame (clip start = frame 0). This is THE animated-zoom path \u2014 Inspector keyframes are closed, Fusion keyframes are open. Verified live 2026-12-09: Size 1.0 @0, 1.18 @4, 1.0 @8 read back exactly. Trap: attaching the first keyframe can leave a stray key at the comp's current time holding the old value \u2014 set the comp time to your first keyframe time first, or delete the stray key afterwards and re-read with fusion_get_keyframes. Never keyframe a NestControl group header (e.g. TextPlus Softness1) \u2014 keyframe its folded members instead.",
+   "inputSchema": {
+    "properties": {
+     "comp_index": {
+      "description": "Optional comp index (0-based).",
+      "type": "integer"
+     },
+     "input_name": {
+      "description": "Input id, e.g. 'Size' (zoom), 'Center' (pan), 'Angle' (rotation).",
+      "type": "string"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "time": {
+      "description": "Comp-relative frame number (clip start = 0).",
+      "type": "number"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "tool_name": {
+      "description": "Node name, e.g. 'BilletZoom'.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     },
+     "value": {
+      "description": "Value at that frame (number, or [x, y] for Center)."
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "tool_name",
+     "input_name",
+     "time",
+     "value"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_get_keyframes",
+   "description": "Read back all keyframes on a Fusion node input. Always call this after adding keyframes \u2014 it is the proof the values are really in the comp. Verified live 2026-12-09.",
+   "inputSchema": {
+    "properties": {
+     "comp_index": {
+      "description": "Optional comp index (0-based).",
+      "type": "integer"
+     },
+     "input_name": {
+      "description": "Input id, e.g. 'Size'.",
+      "type": "string"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "tool_name": {
+      "description": "Node name, e.g. 'BilletZoom'.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "tool_name",
+     "input_name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_delete_keyframe",
+   "description": "Delete one keyframe from a Fusion node input at a given comp-relative frame. Use it to remove a stray key left when a BezierSpline was first attached. Listed as available; not used in the 2026-12-09 live runs \u2014 confirm with describe_api before first use, then re-read with fusion_get_keyframes.",
+   "inputSchema": {
+    "properties": {
+     "comp_index": {
+      "description": "Optional comp index (0-based).",
+      "type": "integer"
+     },
+     "input_name": {
+      "description": "Input id, e.g. 'Size'.",
+      "type": "string"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "time": {
+      "description": "Comp-relative frame of the keyframe to delete.",
+      "type": "number"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "tool_name": {
+      "description": "Node name, e.g. 'BilletZoom'.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "tool_name",
+     "input_name",
+     "time"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_probe_comp",
+   "description": "Look inside a clip's Fusion comp: comp name, tool count, frame range, tool list (MediaIn/MediaOut/nodes), attributes. Read-only \u2014 run this before adding nodes so you know the real MediaIn/MediaOut names and the comp's frame range. Verified live 2026-12-09 (nested clip scope required).",
+   "inputSchema": {
+    "properties": {
+     "comp_index": {
+      "description": "Optional comp index (0-based).",
+      "type": "integer"
+     },
+     "comp_name": {
+      "description": "Optional comp name. Prefer comp_index.",
+      "type": "string"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_render_frame",
+   "description": "Render one frame of a clip's Fusion comp so Muse can see what the effect actually looks like. NOT YET PROVEN: keyframes are verified by readback, but a Fusion comp rendering on 21.2.1.7 has not been proven \u2014 on Studio 21.0.4 an API-made comp rendered bit-identical to the no-comp baseline. Never call a Fusion effect done until this (or a gallery still) proves it. Confirm the render action + params with resolve_control describe_api before first use.",
+   "inputSchema": {
+    "properties": {
+     "comp_index": {
+      "description": "Optional comp index (0-based).",
+      "type": "integer"
+     },
+     "frame": {
+      "description": "Comp-relative frame to render. Default: the comp's current time.",
+      "type": "number"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "output": {
+      "description": "Optional output path for the rendered frame image.",
+      "type": "string"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_animated_zoom",
+   "description": "One-call animated zoom preset on a clip, via Fusion (the only animated-zoom path \u2014 Inspector keyframes are closed). Adds a comp if needed, adds a Transform node ('BilletZoom' unless tool_name is given), wires MediaIn -> Transform -> MediaOut, keyframes Size (and Center for pan), then reads the keyframes back as proof. Presets: punch (Size 1.00 @0 -> 1.18 @4 -> 1.00 @8, ~4-frame hit on the beat \u2014 VERIFIED live 2026-12-09), slow_push_in (1.00 @0 -> 1.15 @24, smooth), zoom_out (1.15 @0 -> 1.00 @24, reveal), pan (Size holds 1.0, Center moves across the frame). Times are comp-relative frames; pass duration_frames to stretch a preset to a longer clip.",
+   "inputSchema": {
+    "properties": {
+     "duration_frames": {
+      "description": "Optional: stretch the preset's keyframe times to this many frames (e.g. punch over 12 frames instead of 8). Default: the preset's own frames.",
+      "type": "integer"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "pan_from": {
+      "description": "Pan preset only: Center [x, y] at the start (0-1). Default [0.42, 0.5].",
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "pan_to": {
+      "description": "Pan preset only: Center [x, y] at the end (0-1). Default [0.58, 0.5].",
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "peak": {
+      "description": "Optional: override the peak Size (punch default 1.18, push-in/out default 1.15).",
+      "type": "number"
+     },
+     "preset": {
+      "description": "Zoom preset. Default 'punch'.",
+      "enum": [
+       "punch",
+       "slow_push_in",
+       "zoom_out",
+       "pan"
+      ],
+      "type": "string"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "tool_name": {
+      "description": "Transform node name. Default 'BilletZoom'.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "preset"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_apply_setting",
+   "description": "Import a Fusion .setting file (a preset, e.g. mcp/bridges/fusion/Animated_Zoom_Punch.setting) into a clip's Fusion comp. The .setting file is Fusion Lua-syntax text, not JSON. Listed as available; not live-tested in the 2026-12-09 runs \u2014 confirm with describe_api before first use, then verify with fusion_probe_comp + fusion_get_keyframes.",
+   "inputSchema": {
+    "properties": {
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "setting_file": {
+      "description": "Full path to the .setting file on the tower, e.g. C:\\...\\Animated_Zoom_Punch.setting. Must already exist \u2014 Muse never invents a preset path.",
+      "type": "string"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "setting_file"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "fusion_export_setting",
+   "description": "Export a clip's Fusion comp to a .setting file on the tower, so Fast can reuse it or send it to his son. Listed as available; not live-tested in the 2026-12-09 runs \u2014 confirm with describe_api before first use.",
+   "inputSchema": {
+    "properties": {
+     "comp_index": {
+      "description": "Optional comp index (0-based).",
+      "type": "integer"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "output": {
+      "description": "Full output path on the tower, ending in .setting.",
+      "type": "string"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "output"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "studio_speed",
+   "description": "Set or get a clip's playback speed (Studio 21.1+, verified on 21.2.1.7). CORRECT SHAPE \u2014 the trap: pass speed as a TOP-LEVEL number (1.5 = 150%). The options-wrapped form {options: {speed: 1.5}} FAILS with 'Unknown options: speed'. get_speed returns {speed: {Percentage: 150.0, PitchCorrection: true}}. Honest limit: this sets ONE flat speed for the whole clip. A multi-point speed ramp (different speeds at different frames) has no verified shape \u2014 do not claim it until describe_api on TimelineItem.SetSpeed shows ramp keys.",
+   "inputSchema": {
+    "properties": {
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "mode": {
+      "description": "'set' writes the speed; 'get' reads it back. Always 'get' after a 'set'.",
+      "enum": [
+       "get",
+       "set"
+      ],
+      "type": "string"
+     },
+     "pitch_correction": {
+      "description": "Set mode only: keep audio pitch when changing speed. Default true (matches the live readback).",
+      "type": "boolean"
+     },
+     "speed": {
+      "description": "Set mode only: speed multiplier, e.g. 1.5 = 150%, 0.5 = 50% slow motion. Required when mode is 'set'.",
+      "type": "number"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "mode"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "studio_transition",
+   "description": "Add a transition to the start/end of a clip, or list the transitions on a timeline. CORRECT SHAPE: pass transition + duration as TOP-LEVEL params. The options-wrapped form FAILS with 'Unknown transition options: transition'. Add returns the created transition {id, name, start, end, duration}. List is timeline get_items filtered to kind 'transition'. TRANSITION-INDEX TRAP: on 21.1+ a transition BECOMES a timeline item, so every clip after it shifts by one item_index \u2014 ALWAYS re-list items (timeline get_items) after adding a transition and never reuse a stale item_index. There is no verified remove-transition action \u2014 an added transition cannot be undone through MCP; remove it by hand in Studio or restore from a snapshot.",
+   "inputSchema": {
+    "properties": {
+     "duration": {
+      "description": "Add mode: transition duration in frames (12 = half a second at 23.976 fps). Required when mode is 'add'.",
+      "type": "integer"
+     },
+     "item_index": {
+      "description": "Add mode: 0-based item index of the clip the transition attaches to. Re-list after adding \u2014 indices shift.",
+      "type": "integer"
+     },
+     "mode": {
+      "description": "'add' creates a transition; 'list' lists the transitions on the timeline.",
+      "enum": [
+       "add",
+       "list"
+      ],
+      "type": "string"
+     },
+     "position": {
+      "description": "Add mode, optional: 'start' (default \u2014 transition at the clip's head, overlapping the previous clip) or 'end'. Only 'start' was live-tested; 'end' is unconfirmed \u2014 confirm with describe_api before using it.",
+      "enum": [
+       "start",
+       "end"
+      ],
+      "type": "string"
+     },
+     "timeline_name": {
+      "description": "List mode: timeline to list. Default: the current timeline.",
+      "type": "string"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id (add mode).",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "Add mode: 1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "description": "Add mode: track type.",
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     },
+     "transition": {
+      "description": "Add mode: transition name, e.g. 'Cross Dissolve'. Required when mode is 'add'.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mode"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "studio_fades",
+   "description": "Set or get a clip's fade in / fade out (video or audio fader), in frames. CORRECT SHAPE \u2014 the trap: fades go INSIDE options with CAPITALISED keys: {options: {FadeIn: 12, FadeOut: 12}}. The flat form {fade_in: 12, fade_out: 12} FAILS with 'options must be a non-empty dictionary'. get_fades returns {fades: {FadeIn: 12.0, FadeOut: 12.0}}. Always read the fades first and restore them after a test.",
+   "inputSchema": {
+    "properties": {
+     "fade_in": {
+      "description": "Set mode: fade-in duration in frames. 0 = no fade.",
+      "type": "number"
+     },
+     "fade_out": {
+      "description": "Set mode: fade-out duration in frames. 0 = no fade.",
+      "type": "number"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "mode": {
+      "description": "'set' writes the fades; 'get' reads them back.",
+      "enum": [
+       "get",
+       "set"
+      ],
+      "type": "string"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "mode"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "studio_cdl",
+   "description": "Set a CDL grade (slope / offset / power / saturation) on a clip's colour node, then read it back. CORRECT SHAPE: pass ONE cdl object \u2014 {cdl: {NodeIndex: 1, Slope: [r,g,b], Offset: [r,g,b], Power: [r,g,b], Saturation: n}}. Flat top-level slope/offset/power params FAIL with 'cdl must be an object'. THERE IS NO get_cdl \u2014 readback is probe_grade_item (+ get_node_graph): node count, versions, and whether the node graph exists. If probe says 'item has no node graph', safe_set_cdl refuses \u2014 the clip needs a colour node first (open it in the Colour page). NodeIndex 1 is the first (and usually only) node; check probe_grade_item before using any other index.",
+   "inputSchema": {
+    "properties": {
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "mode": {
+      "description": "'set' writes the CDL; 'probe' reads the grade back (node graph, versions). Always 'probe' after a 'set'.",
+      "enum": [
+       "set",
+       "probe"
+      ],
+      "type": "string"
+     },
+     "node_index": {
+      "description": "Colour node index. Default 1.",
+      "type": "integer"
+     },
+     "offset": {
+      "description": "Set mode: [r, g, b] offset, e.g. [0.01, 0.0, -0.01].",
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "power": {
+      "description": "Set mode: [r, g, b] power, e.g. [1.0, 1.0, 1.02].",
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "saturation": {
+      "description": "Set mode: saturation multiplier, e.g. 1.35.",
+      "type": "number"
+     },
+     "slope": {
+      "description": "Set mode: [r, g, b] slope, e.g. [1.08, 1.02, 0.96].",
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "mode"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "studio_transform",
+   "description": "Set or get a clip's static transform (Inspector values, not keyframes): zoom, pan, tilt, rotation, anchor point, pitch/yaw, flip. Verified live 2026-12-09. A keyframed property IGNORES set_transform at render time \u2014 if a clip already carries Inspector keyframes (e.g. an AAF import), run studio_keyframe_check first; the fix is to remove the keyframes by hand or rebuild the clip, then use Fusion for motion (fusion_animated_zoom).",
+   "inputSchema": {
+    "properties": {
+     "anchor_point_x": {
+      "description": "Set mode: anchor point X.",
+      "type": "number"
+     },
+     "anchor_point_y": {
+      "description": "Set mode: anchor point Y.",
+      "type": "number"
+     },
+     "flip_x": {
+      "description": "Set mode: flip horizontally.",
+      "type": "boolean"
+     },
+     "flip_y": {
+      "description": "Set mode: flip vertically.",
+      "type": "boolean"
+     },
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "mode": {
+      "description": "'set' writes the transform; 'get' reads it back.",
+      "enum": [
+       "get",
+       "set"
+      ],
+      "type": "string"
+     },
+     "pan": {
+      "description": "Set mode: horizontal position.",
+      "type": "number"
+     },
+     "pitch": {
+      "description": "Set mode: pitch.",
+      "type": "number"
+     },
+     "rotation_angle": {
+      "description": "Set mode: rotation in degrees.",
+      "type": "number"
+     },
+     "tilt": {
+      "description": "Set mode: vertical position.",
+      "type": "number"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     },
+     "yaw": {
+      "description": "Set mode: yaw.",
+      "type": "number"
+     },
+     "zoom_x": {
+      "description": "Set mode: horizontal zoom, e.g. 1.25.",
+      "type": "number"
+     },
+     "zoom_y": {
+      "description": "Set mode: vertical zoom, e.g. 1.25. Send both ZoomX and ZoomY together unless you want a stretch.",
+      "type": "number"
+     },
+     "zoom_gang": {
+      "description": "Set mode: gang ZoomX/ZoomY together.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index",
+     "mode"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "studio_keyframe_check",
+   "description": "HONEST keyframe check \u2014 the tool that says no. Edit-page (Inspector) keyframes are NOT available through the scripting API on Studio 21.2.1.7: timeline_item get_keyframes / add_keyframe / delete_keyframe all return KEYFRAME_API_UNAVAILABLE, and GetKeyframeCount is not in the scripting API at all (check_version_support returns status 'unknown' for it). This tool runs that check, plus probe_keyframe_override (which nudges a property, checks the rendered frame actually changed, and restores it \u2014 verdict 'writes_render' means a static set_transform WILL reach the render; if a clip has Inspector keyframes the write is ignored at render time). It never claims Inspector keyframes work. Animated zoom must use fusion_animated_zoom instead.",
+   "inputSchema": {
+    "properties": {
+     "item_index": {
+      "description": "0-based item index. Re-list after adding a transition.",
+      "type": "integer"
+     },
+     "property": {
+      "description": "Inspector property to check, e.g. 'ZoomX', 'ZoomY', 'Pan', 'Tilt', 'Opacity'. Default 'ZoomX'.",
+      "type": "string"
+     },
+     "timeline_item_id": {
+      "description": "Optional stable clip id.",
+      "type": "string"
+     },
+     "track_index": {
+      "description": "1-based track index.",
+      "type": "integer"
+     },
+     "track_type": {
+      "enum": [
+       "video",
+       "audio"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "track_type",
+     "track_index",
+     "item_index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "studio_render_job",
+   "description": "Queue a render job for a timeline and start the render. UNVERIFIED \u2014 do not call yet. The 'render' tool exists in the davinci-resolve-mcp 5.14.34 tools/list, but no render action name was ever probed in the 2026-12-09 runs (every check script deliberately started no render). Confirm the action + params live first: tools/list, then resolve_control describe_api / search_api for the render tool's actions (e.g. add job, set preset/output, start). The schema below is provisional and will be corrected after that live check.",
+   "inputSchema": {
+    "properties": {
+     "output": {
+      "description": "Provisional: output file path for the render.",
+      "type": "string"
+     },
+     "preset": {
+      "description": "Provisional: render preset name.",
+      "type": "string"
+     },
+     "timeline_name": {
+      "description": "Timeline to render. Default: the current timeline.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "timeline_name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "studio_verify_output",
+   "description": "Verify a finished render: the output file exists on disk, has a non-zero size, and matches the timeline's expected duration / frame count. PARTLY UNVERIFIED \u2014 the file check itself is a gateway filesystem check (not an MCP call) and is straightforward; the timeline-side readback (frame count / duration) needs timeline_frame / timeline actions whose names were not probed in the 2026-12-09 runs. Confirm those live before relying on this tool, and never call a render done on a file-exists check alone \u2014 spot-check the picture.",
+   "inputSchema": {
+    "properties": {
+     "expected_duration_frames": {
+      "description": "Optional: expected frame count to compare against.",
+      "type": "integer"
+     },
+     "output": {
+      "description": "Full output file path on the tower to verify.",
+      "type": "string"
+     },
+     "timeline_name": {
+      "description": "Timeline the render came from. Default: the current timeline.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "output"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "studio_snapshot",
+   "description": "Snapshot the current timeline/project state before destructive edits (transitions, speed changes, Fusion comps), so work can be rolled back. UNVERIFIED \u2014 do not call yet. Candidate tool is timeline_versioning (it exists in the 5.14.34 tools/list), but no versioning action name was ever probed in the 2026-12-09 runs. Confirm live first: tools/list, then resolve_control describe_api / search_api on timeline_versioning for the snapshot/archive action and its params. Until then, the safe manual equivalent is Timeline > Take Snapshot / duplicate the timeline by hand in Resolve.",
+   "inputSchema": {
+    "properties": {
+     "note": {
+      "description": "Provisional: label for the snapshot.",
+      "type": "string"
+     },
+     "timeline_name": {
+      "description": "Timeline to snapshot. Default: the current timeline.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "timeline_name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "studio_lint",
+   "description": "Read-only lint / health check over the current project and timeline. This one is fully mappable \u2014 it is a sequence of VERIFIED read-only calls, no new action needed. Reports: Resolve + MCP versions and any version-gated features (resolve_control get_version + check_version_support, all 68 known gates clear on 21.2.1.7), the colour pipeline (project_settings get_setting \u2014 flags the known mismatch: input Rec.709, timeline S-Log3, output HLG; never apply a blind log-to-Rec.709 conversion), Inspector-keyframe status (studio_keyframe_check \u2014 expected: unavailable), Fusion comp counts per clip, and per-clip speed/fades/transform readback. It changes nothing.",
+   "inputSchema": {
+    "properties": {
+     "timeline_name": {
+      "description": "Timeline to lint. Default: the current timeline.",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   }
+  },
+  {
+   "name": "protools_close_session",
+   "description": "Close the open Pro Tools session. Params: save_first (bool, optional). Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "save_first": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "protools_save_session",
+   "description": "Save the open Pro Tools session. Via PTSL.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "protools_delete_track",
+   "description": "Delete track(s) by name. Params: tracks (array of names). Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "tracks": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "tracks"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "protools_set_track",
+   "description": "Set volume / pan / mute / solo / record-arm on a track. Params: track (name), volume (0-1), pan (-1..1), mute, solo, record_arm. Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "mute": {
+      "type": "boolean"
+     },
+     "pan": {
+      "type": "number"
+     },
+     "record_arm": {
+      "type": "boolean"
+     },
+     "solo": {
+      "type": "boolean"
+     },
+     "track": {
+      "type": "string"
+     },
+     "volume": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "track"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "protools_get_playback_state",
+   "description": "Is Pro Tools playing? Recording? Where is the playhead? Via PTSL.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "protools_add_memory_location",
+   "description": "Add a marker / memory location at a timecode. Params: name, timecode, comment. Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "comment": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "timecode": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "protools_timeline_edit",
+   "description": "Cut / copy / paste at a timecode. Params: action (cut|copy|paste), timecode, track. Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "timecode": {
+      "type": "string"
+     },
+     "track": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "protools_bounce_mix",
+   "description": "Bounce the mix to a file. Params: format (wav|mp3|aiff), output_path. Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "output_path": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "luna_close_session",
+   "description": "Close the open LUNA session. Params: save_first (bool, optional). Via the Billet LUNA Bridge Add On (127.0.0.1:8790).",
+   "inputSchema": {
+    "properties": {
+     "save_first": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "luna_save_session",
+   "description": "Save the open LUNA session. Via the Billet LUNA Bridge Add On.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "luna_create_track",
+   "description": "Create a track in LUNA. Params: name, type (audio|midi|instrument|bus), count. Via the Billet LUNA Bridge Add On.",
+   "inputSchema": {
+    "properties": {
+     "count": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "luna_set_tempo",
+   "description": "Set the LUNA session tempo. Params: bpm (20-300). Via the Billet LUNA Bridge Add On.",
+   "inputSchema": {
+    "properties": {
+     "bpm": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "bpm"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "luna_add_clip",
+   "description": "Add an audio or MIDI clip to a track at a position. Params: track, type (audio|midi), position (beats), file (audio clips), notes (MIDI clips), length. Via the Billet LUNA Bridge Add On.",
+   "inputSchema": {
+    "properties": {
+     "file": {
+      "type": "string"
+     },
+     "length": {
+      "type": "number"
+     },
+     "notes": {
+      "type": "array"
+     },
+     "position": {
+      "type": "number"
+     },
+     "track": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "track",
+     "type"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "luna_automation",
+   "description": "Write or read automation (volume / pan / plug-in parameter) on a LUNA track. Params: track, parameter, points (array of {time, value}), mode (read|write). Via the Billet LUNA Bridge Add On.",
+   "inputSchema": {
+    "properties": {
+     "mode": {
+      "type": "string"
+     },
+     "parameter": {
+      "type": "string"
+     },
+     "points": {
+      "type": "array"
+     },
+     "track": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "track",
+     "parameter"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "ableton_set_device_param",
+   "description": "Set a device parameter on a track. Params: track (index), device (index) or device_name, param (index) or param_name, value. Via the Billet Remote Script (127.0.0.1:9878).",
+   "inputSchema": {
+    "properties": {
+     "device": {
+      "type": "integer"
+     },
+     "device_name": {
+      "type": "string"
+     },
+     "param": {
+      "type": "integer"
+     },
+     "param_name": {
+      "type": "string"
+     },
+     "track": {
+      "type": "integer"
+     },
+     "value": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "track",
+     "value"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "ableton_set_track_volume_pan",
+   "description": "Set a track's volume (0-1), pan (-1..1), mute, solo. Params: track (index), volume, pan, mute, solo. Via the Billet Remote Script.",
+   "inputSchema": {
+    "properties": {
+     "mute": {
+      "type": "boolean"
+     },
+     "pan": {
+      "type": "number"
+     },
+     "solo": {
+      "type": "boolean"
+     },
+     "track": {
+      "type": "integer"
+     },
+     "volume": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "track"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "ableton_add_track",
+   "description": "Add an audio or MIDI track. Params: type (audio|midi), index, name. Via the Billet Remote Script.",
+   "inputSchema": {
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "ableton_get_session_info",
+   "description": "Open Live Set: tracks, clips, tempo, devices, scenes, playback state. Via the Billet Remote Script (127.0.0.1:9878).",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "flstudio_create_pattern",
+   "description": "Create a pattern: jump to the next empty pattern, name it, set its length (beats; needs very new FL \u2014 older FL leaves the length default and says so). Params: name, length. Via the Billet FL device script (JSON mailbox).",
+   "inputSchema": {
+    "properties": {
+     "length": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "flstudio_add_channel",
+   "description": "Add a channel (instrument) to the Channel Rack \u2014 only if this FL build exposes it (not in the public FL scripting API as of FL 2026); otherwise returns the manual step instead of pretending. A preset path cannot be loaded from a script \u2014 pick the instrument in FL. Params: name, preset (optional, advisory only). Via the Billet FL device script.",
+   "inputSchema": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "preset": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "flstudio_set_mixer",
+   "description": "Set a mixer track volume / pan / mute / solo. Params: track (index), volume, pan, mute, solo. Via the Billet FL device script (JSON mailbox).",
+   "inputSchema": {
+    "properties": {
+     "mute": {
+      "type": "boolean"
+     },
+     "pan": {
+      "type": "number"
+     },
+     "solo": {
+      "type": "boolean"
+     },
+     "track": {
+      "type": "integer"
+     },
+     "volume": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "track"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "flstudio_export",
+   "description": "Render the saved FL Studio project to audio with FL's command-line render (FL64.exe /R). FL Studio must be CLOSED for the render \u2014 an open FL swallows the command and writes nothing. Params: project (saved .flp path, required), output (required), format (wav/mp3/flac/ogg).",
+   "inputSchema": {
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "project": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "obs_get_version",
+   "description": "OBS Studio + obs-websocket versions, supported RPC version. Via obs-websocket v5 (127.0.0.1:4455).",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "obs_get_source_list",
+   "description": "List sources (scene items) in a scene. Params: scene (optional, default current program scene). Via obs-websocket v5.",
+   "inputSchema": {
+    "properties": {
+     "scene": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "obs_set_source_filter_enabled",
+   "description": "Enable or disable a filter on a source. Params: source, filter, enabled. Via obs-websocket v5.",
+   "inputSchema": {
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "filter": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "filter",
+     "enabled"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "obs_set_current_transition",
+   "description": "Set the current scene transition. Params: transition (name, e.g. Fade, Cut, Stinger). Via obs-websocket v5.",
+   "inputSchema": {
+    "properties": {
+     "transition": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "transition"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "obs_replay_buffer",
+   "description": "Replay buffer: start / stop / save. Params: action (start|stop|save). Via obs-websocket v5.",
+   "inputSchema": {
+    "properties": {
+     "action": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "spotify_devices",
+   "description": "List available Spotify playback devices. OAuth on the tower only.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "spotify_currently_playing",
+   "description": "What's playing now: track, artist, progress, device, is_playing. OAuth on the tower only.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "spotify_set_volume",
+   "description": "Set volume (0-100) on the active device. Premium + active device required. Params: volume, device_id (optional).",
+   "inputSchema": {
+    "properties": {
+     "device_id": {
+      "type": "string"
+     },
+     "volume": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "volume"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "spotify_seek",
+   "description": "Seek to a position in the current track. Premium + active device required. Params: position_ms.",
+   "inputSchema": {
+    "properties": {
+     "position_ms": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "position_ms"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "spotify_playlist_add",
+   "description": "Add tracks to an existing playlist. Params: playlist_id, uris (array).",
+   "inputSchema": {
+    "properties": {
+     "playlist_id": {
+      "type": "string"
+     },
+     "uris": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "playlist_id",
+     "uris"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "spotify_library",
+   "description": "Saved library: list saved tracks/albums, or save a track. Params: action (list|save), uri (for save), type (tracks|albums).",
+   "inputSchema": {
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "uri": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "comfyui_get_image",
+   "description": "Download a ComfyUI output image by filename via /view and save it categorised into the 3D Library. Params: filename, subfolder, type (output|input|temp), category.",
+   "inputSchema": {
+    "properties": {
+     "category": {
+      "type": "string"
+     },
+     "filename": {
+      "type": "string"
+     },
+     "subfolder": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "filename"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "comfyui_queue_zimage",
+   "description": "Queue a ZImageTurbo render workflow (fast high-quality renders: hero images, part renders, skins). Params: prompt_text, model (checkpoint name \u2014 must be confirmed via comfyui_list_models, never guessed), seed, width, height. Returns prompt_id.",
+   "inputSchema": {
+    "properties": {
+     "height": {
+      "type": "integer"
+     },
+     "model": {
+      "type": "string"
+     },
+     "prompt_text": {
+      "type": "string"
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "prompt_text"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "comfyui_queue_qwen",
+   "description": "Queue a Qwen / TripoSG image-to-3D workflow (geometry from a reference image). Params: image (input image filename or path), model (Qwen/TripoSG checkpoint \u2014 must be confirmed via comfyui_list_models, never guessed), prompt_text. Returns prompt_id.",
+   "inputSchema": {
+    "properties": {
+     "image": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "prompt_text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "image"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "comfyui_list_queue",
+   "description": "List the ComfyUI queue: running prompt and pending prompts. GET /queue.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "comfyui_get_history",
+   "description": "Get ComfyUI history: all prompts, or one prompt_id. Params: prompt_id (optional). GET /history and /history/{prompt_id}.",
+   "inputSchema": {
+    "properties": {
+     "prompt_id": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "comfyui_upload_image",
+   "description": "Upload an image into ComfyUI (input folder) so a workflow can use it. Params: path (local image path), filename (optional override). POST /upload/image.",
+   "inputSchema": {
+    "properties": {
+     "filename": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "aftereffects_add_text_layer",
+   "description": "Add a text layer to a comp in After Effects. Params: comp (name or id, optional if a comp is active), text, font, size, color [r,g,b 0-255 or 0-1], position [x,y], layerName, startTime, inPoint, outPoint.",
+   "inputSchema": {
+    "properties": {
+     "color": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "comp": {
+      "type": "string"
+     },
+     "font": {
+      "type": "string"
+     },
+     "inPoint": {
+      "type": "number"
+     },
+     "layerName": {
+      "type": "string"
+     },
+     "outPoint": {
+      "type": "number"
+     },
+     "position": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "size": {
+      "type": "number"
+     },
+     "startTime": {
+      "type": "number"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "aftereffects_add_shape_layer",
+   "description": "Add a shape layer (rect, ellipse, star/polygon) to a comp. Params: comp, shape (rect|ellipse|star), width, height, fillColor [r,g,b], fillOpacity, strokeColor, strokeWidth, position [x,y], roundness, points, radius, layerName, startTime, outPoint.",
+   "inputSchema": {
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "fillColor": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "fillOpacity": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "layerName": {
+      "type": "string"
+     },
+     "outPoint": {
+      "type": "number"
+     },
+     "points": {
+      "type": "integer"
+     },
+     "position": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "radius": {
+      "type": "number"
+     },
+     "roundness": {
+      "type": "number"
+     },
+     "shape": {
+      "type": "string"
+     },
+     "startTime": {
+      "type": "number"
+     },
+     "strokeColor": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "strokeWidth": {
+      "type": "number"
+     },
+     "width": {
+      "type": "number"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "aftereffects_add_solid",
+   "description": "Add a solid layer to a comp. Params: comp, color [r,g,b], layerName, width, height, duration, position [x,y], startTime.",
+   "inputSchema": {
+    "properties": {
+     "color": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "comp": {
+      "type": "string"
+     },
+     "duration": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "layerName": {
+      "type": "string"
+     },
+     "position": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "startTime": {
+      "type": "number"
+     },
+     "width": {
+      "type": "number"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "aftereffects_add_keyframe",
+   "description": "Add (or set) a keyframe on a layer property. Params: comp, layer (name or index), property (name or Group/Sub/Property path, e.g. 'Position', 'Opacity', 'Transform/Scale'), time (seconds), value (number or array).",
+   "inputSchema": {
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "property": {
+      "type": "string"
+     },
+     "time": {
+      "type": "number"
+     },
+     "value": {}
+    },
+    "required": [
+     "layer",
+     "property",
+     "time",
+     "value"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "aftereffects_set_effect",
+   "description": "Add an effect to a layer by match name or display name (e.g. 'ADBE Gaussian Blur 2' or 'Gaussian Blur') and set its parameters. Params: comp, layer, effect, values (object of parameter name to value).",
+   "inputSchema": {
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "effect": {
+      "type": "string"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "values": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "layer",
+     "effect"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "aftereffects_set_expression",
+   "description": "Set (or replace) an expression on a layer property. Params: comp, layer, property (name or path), expression (JavaScript string, e.g. 'wiggle(2, 20)').",
+   "inputSchema": {
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "expression": {
+      "type": "string"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "property": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "layer",
+     "property",
+     "expression"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "aftereffects_import_media",
+   "description": "Import media files into the After Effects project, optionally into a named folder (created if missing). Params: files (array of paths), folder (optional).",
+   "inputSchema": {
+    "properties": {
+     "files": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "folder": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "files"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "aftereffects_add_to_render_queue",
+   "description": "Add a comp to the render queue, optionally with an output path and templates. Params: comp, output (optional), renderTemplate (optional), outputTemplate (optional).",
+   "inputSchema": {
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "outputTemplate": {
+      "type": "string"
+     },
+     "renderTemplate": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "comp"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "aftereffects_render_queue_start",
+   "description": "Start rendering everything in the After Effects render queue (blocks until done) and report each item's status. Queue must not be empty.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "premiere_create_sequence",
+   "description": "Create a sequence from a preset. Params: name, preset (preset name, e.g. 'DSLR 1080p30') or presetPath (full path to a .sqpreset file). Premiere cannot create a sequence without a preset. Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "preset": {
+      "type": "string"
+     },
+     "presetPath": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "premiere_insert_clip",
+   "description": "Insert or overwrite a project clip on a track of the active sequence. Params: clip (project item name) or mediaPath, track (index, default 0), time (seconds, default 0), mode (insert|overwrite), audio. Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "audio": {
+      "type": "boolean"
+     },
+     "clip": {
+      "type": "string"
+     },
+     "mediaPath": {
+      "type": "string"
+     },
+     "mode": {
+      "type": "string"
+     },
+     "time": {
+      "type": "number"
+     },
+     "track": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "premiere_trim_clip",
+   "description": "Trim a clip on a track of the active sequence. Params: track (index, default 0), clipIndex (default 0), inPoint (seconds, optional), outPoint (seconds, optional), audio (bool). Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "audio": {
+      "type": "boolean"
+     },
+     "clipIndex": {
+      "type": "integer"
+     },
+     "inPoint": {
+      "type": "number"
+     },
+     "outPoint": {
+      "type": "number"
+     },
+     "track": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "premiere_move_clip",
+   "description": "Move a clip on a track of the active sequence to a new start time. Params: track (index, default 0), clipIndex (default 0), time (seconds, required), audio (bool). Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "audio": {
+      "type": "boolean"
+     },
+     "clipIndex": {
+      "type": "integer"
+     },
+     "time": {
+      "type": "number"
+     },
+     "track": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "time"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "premiere_add_effect",
+   "description": "Add a video or audio effect to a clip on the active sequence by exact Effects-panel name, and set parameters where reachable. Params: track, clipIndex, effect (name), values (object, optional), audio (bool). Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "audio": {
+      "type": "boolean"
+     },
+     "clipIndex": {
+      "type": "integer"
+     },
+     "effect": {
+      "type": "string"
+     },
+     "track": {
+      "type": "integer"
+     },
+     "values": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "effect"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "premiere_add_captions",
+   "description": "Add a caption track to the active sequence from a caption file. Params: file (path to a .srt or .vtt file, required). Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "file": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "photoshop_new_document",
+   "description": "Create a new Photoshop document. Params: name, width, height (pixels), resolution (ppi, default 72), mode (rgb|grayscale|cmyk), fill (white|transparent|black|background).",
+   "inputSchema": {
+    "properties": {
+     "fill": {
+      "type": "string"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "mode": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "resolution": {
+      "type": "number"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "photoshop_open_document",
+   "description": "Open a document in Photoshop. Params: path (required).",
+   "inputSchema": {
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "photoshop_add_text_layer",
+   "description": "Add a text layer to the active document. Params: text (required), font, size (px), color [r,g,b], position [x,y], layerName, justification (left|center|right), tracking, leading.",
+   "inputSchema": {
+    "properties": {
+     "color": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "font": {
+      "type": "string"
+     },
+     "justification": {
+      "type": "string"
+     },
+     "layerName": {
+      "type": "string"
+     },
+     "leading": {
+      "type": "number"
+     },
+     "position": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "size": {
+      "type": "number"
+     },
+     "text": {
+      "type": "string"
+     },
+     "tracking": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "photoshop_add_adjustment_layer",
+   "description": "Add an adjustment layer to the active document. Params: type (levels|curves|brightness_contrast|hue_saturation|color_balance|black_and_white|photo_filter|channel_mixer|gradient_map|invert|threshold|posterize|selective_color|vibrance|solid_fill|gradient_fill|pattern_fill), layerName, values (levels: inputBlack/inputWhite/gamma/outputBlack/outputWhite; hue_saturation: hue/saturation/lightness).",
+   "inputSchema": {
+    "properties": {
+     "layerName": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "values": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "type"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "photoshop_apply_filter",
+   "description": "Apply a filter to a layer's pixels (destructive \u2014 use a Smart Object or adjustment layer to stay non-destructive). Params: filter (gaussian_blur|unsharp_mask|sharpen|sharpen_edges|sharpen_more|high_pass|median|add_noise|motion_blur|blur|blur_more|despeckle|dust_and_scratches|average), layer (name or index, default active), values (radius/amount/threshold/angle/distance/monochromatic).",
+   "inputSchema": {
+    "properties": {
+     "filter": {
+      "type": "string"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "values": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "filter"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "photoshop_resize",
+   "description": "Resize the canvas of the active document (not the image content). Params: width, height (pixels, required), anchor (top_left|top_center|top_right|middle_left|middle_center|middle_right|bottom_left|bottom_center|bottom_right, default middle_center).",
+   "inputSchema": {
+    "properties": {
+     "anchor": {
+      "type": "string"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "photoshop_generative_fill",
+   "description": "Generative Fill on the active selection (UXP bridge only). NEEDS: Photoshop 24+, Creative Cloud sign-in, an active selection, and Firefly generative credits \u2014 it spends credits and returns ok:false with the reason if any of those is missing. Params: prompt (required).",
+   "inputSchema": {
+    "properties": {
+     "prompt": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "prompt"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "ffmpeg_probe",
+   "description": "Probe a media file with ffprobe (duration, streams, codec, resolution, bitrate). Params: input (required). Only paths under the allowlist (3D Library / Rap Tyght / project folders) are accepted.",
+   "inputSchema": {
+    "properties": {
+     "input": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "input"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "ffmpeg_transcode",
+   "description": "Transcode a video with ffmpeg. Params: input (required), output (required), codec (h264|h265|vp9|av1|prores), crf, preset (ultrafast|fast|medium|slow), width, height. No shell \u2014 argv only, allowlisted paths only.",
+   "inputSchema": {
+    "properties": {
+     "codec": {
+      "type": "string"
+     },
+     "crf": {
+      "type": "integer"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "input": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "preset": {
+      "type": "string"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "input",
+     "output"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "ffmpeg_extract_audio",
+   "description": "Extract the audio from a video file. Params: input (required), output (required), format (mp3|wav|aac|flac, default mp3).",
+   "inputSchema": {
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "input": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "input",
+     "output"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "ffmpeg_thumbnail",
+   "description": "Grab one frame as a thumbnail image. Params: input (required), output (required), time (seconds, default 1), width (pixels, optional).",
+   "inputSchema": {
+    "properties": {
+     "input": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "time": {
+      "type": "number"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "input",
+     "output"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "ffmpeg_concat",
+   "description": "Concatenate video files end to end. Params: inputs (array of paths, required), output (required), method (demuxer|reencode, default demuxer \u2014 demuxer needs matching codecs, reencode is slower but works for mixed files).",
+   "inputSchema": {
+    "properties": {
+     "inputs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "method": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "inputs",
+     "output"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "ffmpeg_trim",
+   "description": "Trim a clip to a time range. Params: input (required), output (required), start (seconds, required), end (seconds, optional) or duration (seconds, optional).",
+   "inputSchema": {
+    "properties": {
+     "duration": {
+      "type": "number"
+     },
+     "end": {
+      "type": "number"
+     },
+     "input": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "start": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "input",
+     "output",
+     "start"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "ffmpeg_convert",
+   "description": "Convert a media file to another container/format (mp4, mov, webm, gif, mp3, wav, png, jpg). Params: input (required), output (required), format (optional, inferred from the output extension).",
+   "inputSchema": {
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "input": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "input",
+     "output"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "blender_create_object",
+   "description": "Create a primitive object (cube/sphere/cylinder/cone/torus/plane/monkey/ico_sphere) with name, location, scale, rotation in the live Blender session.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "object_type": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "location": {
+      "type": "array"
+     },
+     "scale": {
+      "type": "array"
+     },
+     "rotation": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_delete_object",
+   "description": "Delete a named object from the Blender scene.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_duplicate_object",
+   "description": "Duplicate a named object, optionally under a new name.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "new_name": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_set_object_transform",
+   "description": "Set location / rotation (degrees) / scale of a named Blender object.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "location": {
+      "type": "array"
+     },
+     "rotation": {
+      "type": "array"
+     },
+     "scale": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_set_material",
+   "description": "Set a Principled material (colour, metallic, roughness, emission) on a named object; creates the material if missing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "material": {
+      "type": "string"
+     },
+     "color": {
+      "type": "array"
+     },
+     "metallic": {
+      "type": "number"
+     },
+     "roughness": {
+      "type": "number"
+     },
+     "emission": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_add_modifier",
+   "description": "Add a modifier (type + settings dict) to a named object; reports applied vs skipped.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "modifier_type": {
+      "type": "string"
+     },
+     "settings": {
+      "type": "object"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_set_render_settings",
+   "description": "Set render engine (EEVEE_NEXT/CYCLES/WORKBENCH), samples, resolution, output filepath and format.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "engine": {
+      "type": "string"
+     },
+     "samples": {
+      "type": "integer"
+     },
+     "resolution_x": {
+      "type": "integer"
+     },
+     "resolution_y": {
+      "type": "integer"
+     },
+     "output": {
+      "type": "string"
+     },
+     "format": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_render_animation",
+   "description": "Render the animation of the current scene / a .blend file to the output path.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "blend_file": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "frame_start": {
+      "type": "integer"
+     },
+     "frame_end": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_import_file",
+   "description": "Import a file (fbx/obj/gltf/glb/stl) into the live Blender scene.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "format": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_list_materials",
+   "description": "List materials in the current Blender scene.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "blender_set_camera",
+   "description": "Create/select a camera, set lens, and make it the scene camera.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "lens": {
+      "type": "number"
+     },
+     "location": {
+      "type": "array"
+     },
+     "rotation": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_set_light",
+   "description": "Create/set a light (SUN/POINT/SPOT/AREA) with energy and colour.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "light_type": {
+      "type": "string"
+     },
+     "energy": {
+      "type": "number"
+     },
+     "color": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_save_blend",
+   "description": "Save the current Blender scene to a .blend path.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_open_blend",
+   "description": "Open a .blend file in the live Blender session.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_list_collections",
+   "description": "List collections in the current Blender scene.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "blender_append_from_library",
+   "description": "Reuse-first: search the 3D Library categories for a matching .blend and append its objects. Never generates a part when one exists.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "category": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "comfyui_launch",
+   "description": "Launch ComfyUI (Comfy Desktop) on the tower if it is not already running. Checks port 8188 / the ComfyUI process first and never starts a second copy. Returns pid + log + whether 8188 is answering. If ComfyUI is not installed, returns ok:false + everything checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "wait_seconds": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "blender_launch",
+   "description": "Launch Blender (5.3, else 4.3, by general detection) on the tower if it is not already running. Checks port 9877 / the Blender process first and never starts a second copy. Returns pid + log. The Billet add-on socket auto-starts when Blender opens (add-on v0.3.0) - no Start Server click needed; if the add-on is not installed, use blender_fix_addon first.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "wait_seconds": {
+      "type": "integer"
+     },
+     "args": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "luna_launch",
+   "description": "Launch LUNA on the tower if it is not already running. Checks port 8790 / the LUNA process first and never starts a second copy. LUNA 3.1.2+ required for the Billet Add On; the Add On only answers once LUNA is open with a session.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "wait_seconds": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "app_launch",
+   "description": "Launch any app by key if it is not already running: blender, comfyui, luna, protools, ableton, flstudio, aftereffects, premiere, photoshop, obs, spotify, studio. General detection (config paths, every drive C:-G:, registry both views, Start Menu shortcuts, PATH, older versions), already-running check first (bridge port, then process), detached launch, health check polling up to wait_seconds (default 120s - slow apps like Photoshop/OBS take longer than 30s and are reported still_starting, never failed, while the process is alive). WinError 740 is reported plainly as elevation_required with the admin retry path. If the app is not installed, returns a warning + its official download_url + setup_step, never a failed install and never a fake launch. args.admin=true retries as admin (UAC prompt).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "app": {
+      "type": "string"
+     },
+     "wait_seconds": {
+      "type": "integer"
+     },
+     "args": {
+      "type": "array"
+     },
+     "admin": {
+      "type": "boolean",
+      "description": "Retry the launch as administrator (UAC prompt). Use when launch returns elevation_required, e.g. Pro Tools."
+     }
+    }
+   }
+  },
+  {
+   "name": "app_open",
+   "description": "Open a file/session in an app: launches the app with the file if it is not running (Blender .blend, LUNA .luna, Pro Tools session, etc.). If the app is already running, Blender opens via the live add-on; other apps need their bridge. args.app + args.path required.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "app": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "wait_seconds": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "remote_status",
+   "description": "Billet MCP Pro Remote Control status (port 8002): is it running, can it screenshot, what windows are in scope. Remote Control is part of Billet MCP Pro, not the Studio bridge on port 8000 - it is the click + live-screen part of Billet MCP Pro, and it only runs when Fast turns it on. Returns ok:false when it is not running.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "remote_start",
+   "description": "Turn Billet MCP Pro Remote Control ON from Muse (port 8002, click agent + live screen). Works only while the Billet MCP Gateway is up - if the gateway is down too, Muse cannot turn it on from nothing and Fast must turn it on locally (tray / Start Menu). Default is OFF. Returns already_on:true if it is already running.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "remote_stop",
+   "description": "Turn Billet MCP Pro Remote Control OFF from Muse, any time it is running (POST /api/shutdown). Fast can also turn it off locally (tray, Stop script, Kill Switch). Returns already_off:true when it is not running.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "remote_screenshot",
+   "description": "Take one screenshot of the tower screen through Billet MCP Pro Remote Control and save it on the tower (remote-screen-<time>.jpg in the MCP logs folder). Near-live still, not video. Returns ok:false when Remote Control is not running.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "remote_click",
+   "description": "Click at screen coordinates on the tower through Billet MCP Pro Remote Control. Params: x, y (integers, screen pixels - use coordinates from a remote_screenshot you just took of an installer window or Studio). Returns ok:false when Remote Control is not running.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ]
+   }
+  },
+  {
+   "name": "remote_click_button",
+   "description": "Click a button by its Windows name on the tower through Billet MCP Pro Remote Control. Params: name (button text, e.g. Retry), window (optional title, e.g. Billet MCP Pro Setup), timeout (seconds, default 5). Only installer windows and Studio are in scope. Returns ok:false when Remote Control is not running or the button is not found.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "window": {
+      "type": "string"
+     },
+     "timeout": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name"
+    ]
+   }
+  },
+  {
+   "name": "remote_key",
+   "description": "Press a key on the tower through Billet MCP Pro Remote Control. Params: key (ENTER, ESC, TAB, F1-F12, arrows, or a single letter/digit), modifiers (optional array: CTRL, ALT, SHIFT - WIN is not supported). Returns ok:false when Remote Control is not running.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "modifiers": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "key"
+    ]
+   }
+  },
+  {
+   "name": "remote_type",
+   "description": "Type text on the tower through Billet MCP Pro Remote Control. Params: text (1-2000 chars). Typed text is never logged. Returns ok:false when Remote Control is not running.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  },
+  {
+   "name": "app_launch_admin",
+   "description": "Launch any app as administrator (UAC prompt, Windows tower only). Use when app_launch returns elevation_required (WinError 740), e.g. Pro Tools. Same general detection, already-running check, and 120s polling as app_launch; the process is handed to Windows so the result is launched + still_starting - re-check with <app>_status.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "app": {
+      "type": "string",
+      "description": "App key: protools, blender, comfyui, luna, ableton, flstudio, aftereffects, premiere, photoshop, obs, spotify, studio."
+     },
+     "args": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "wait_seconds": {
+      "type": "integer",
+      "default": 120
+     }
+    },
+    "required": [
+     "app"
+    ]
+   }
+  },
+  {
+   "name": "virtual_display_status",
+   "description": "Is a virtual display driver present on the Windows tower (Virtual Display Driver, ge9 IddSampleDriver, Parsec VDD, USBMMIdd)? Lists display adapters + monitors, and says plainly whether Remote Control screenshots will go black when the monitor is off. What was checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "virtual_display_fix",
+   "description": "One-click virtual display fix: download the official free Virtual Display Driver (VirtualDrivers, MIT, SignPath-signed), verify its signature, install it and verify the virtual display reports OK. Use it whenever virtual_display_status says no virtual display driver is present. Returns the installer log tail. Never fails the whole install - a failed fix is a warning with the manual link.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "billet_write_file",
+   "description": "Copy a file onto the tower silently through the gateway \u2014 no PowerShell window, no typing on Fast's screen. Params: path (required, where to write it), content (text) or content_b64 (base64), sha256 (optional \u2014 the write is verified against it), overwrite (default false \u2014 existing files are refused unless overwrite=true, and the old file is backed up first). Only writes into allowlisted Billet dirs (3D Library, Billet scripts, Billet Audio Works data, Billet-Review, gateway dir) \u2014 any other path is refused. Every copy is logged to logs/file-copies.log. Max 10 MB per file.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "content": {
+      "type": "string"
+     },
+     "content_b64": {
+      "type": "string"
+     },
+     "sha256": {
+      "type": "string"
+     },
+     "overwrite": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "path"
+    ]
+   }
+  },
+  {
+   "name": "billet_activity",
+   "description": "What background work is running on the tower right now. Returns busy (true/false), the running jobs (tool, plain-language summary, started time), and the last 10 finished jobs with how long they took. The tray icon lights up while busy and the floating tachometer shows the first job's summary. Same data is also written to activity.json next to the gateway, so the tray can poll it without a tool call.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ ]
+}

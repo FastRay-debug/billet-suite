@@ -1,0 +1,12 @@
+Tools = ordered() {
+    Billet-Flash-Frame = BrightnessContrast {
+        CtrlWZoom = false,
+        Inputs = {
+            -- Gain 1.30 for 1-2 frames - white flash on a cut. Apply to a 2-frame duplicate clip.
+            -- Billet Audio Works Quick Editor v1.0.0. Installs to Fusion/Templates/Edit/Billet Audio Works.
+            -- On Studio 21.0.2.4 MCP cannot set keyframes/transitions/speed (requires 21.1+).
+            -- Use this as a starting point in Fusion and add keyframes manually for motion.
+        },
+        ViewInfo = OperatorInfo { Pos = { 550, 100 } },
+    }
+}

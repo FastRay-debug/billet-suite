@@ -1,0 +1,18 @@
+Tools = ordered() {
+    Billet-Reggie-Star = Transform {
+        CtrlWZoom = false,
+        Inputs = {
+            -- REGGIE STAR -- Jujutsu Kaisen character, Contractual Re-Creation / Paper Trick (Billet original preset, style-inspired only).
+            -- Fast confirmed 2026-12-09: Reggie is the JJK character, NOT the TikTok editor.
+            -- The TikTok-editor format preset was dropped. Paper Trick: paper-cream / sepia /
+            --   ink-black, receipt typewriter text pop, object fly-in (Zoom punch 1.15), heal flash,
+            --   calm 1-2s then a 0.3s burst. Trickster, bait-and-switch.
+            -- Pair with LUT Billet-Reggie-Star.cube and CDL Billet-Reggie-Star.json.
+            -- Billet Audio Works Quick Editor v1.0.0. Installs to Fusion/Templates/Edit/Billet Audio Works.
+            Center = Input { Value = { 0.5, 0.5 }, },
+            Size = Input { Value = 1.07, },
+            Angle = Input { Value = 0, },
+        },
+        ViewInfo = OperatorInfo { Pos = { 550, 100 } },
+    }
+}

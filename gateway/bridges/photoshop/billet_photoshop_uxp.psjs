@@ -1,0 +1,625 @@
+// billet_photoshop_uxp.psjs
+// ============================================================================
+// Billet Audio Works — Photoshop UXP bridge (modern JS, batchPlay).
+//
+// WHAT IT IS
+//   The modern twin of billet_photoshop_bridge.jsx. Same JSON job/result
+//   protocol, same actions, but written for Photoshop's UXP engine
+//   (Photoshop 22.0+) using batchPlay descriptors — the only route to
+//   Neural Filters and Generative Fill, which ExtendScript cannot reach.
+//
+//   UXP is the current API. ExtendScript is legacy but still works; this
+//   file is where new Photoshop work should go.
+//
+// HOW IT RUNS
+//   Load it with the UXP Developer Tool (File > Load, or install as a
+//   plugin) — a .psjs does NOT run from File > Scripts. The Billet UXP
+//   bridge panel (optional, localhost 127.0.0.1:38452) loads this file and
+//   hands it jobs; without the panel, load it in the UXP Developer Tool
+//   and it reads the job file itself (see JOB PROTOCOL).
+//
+// JOB PROTOCOL (same as the .jsx bridge)
+//   Job file    : %LOCALAPPDATA%\Billet Audio Works\MCP\jobs\photoshop_uxp_job.json
+//                 (override with env BILLET_PHOTOSHOP_UXP_JOB — UXP reads
+//                 env through the host only when the panel passes it; the
+//                 default path is used otherwise)
+//   Result file : %LOCALAPPDATA%\Billet Audio Works\MCP\jobs\photoshop_uxp_result.json
+//   Job shape   : {"action": "<name>", "params": {...}}
+//   Result shape: {"ok": true|false, "action": "<name>",
+//                  "result": {...}, "error": "<message or null>"}
+//
+//   File access: UXP scripts read/write local files through
+//   localFileSystem.getEntryWithUrl("file:///C:/..."). That needs the
+//   plugin to have file access (UXP Developer Tool load grants it; an
+//   installed plugin needs the right manifest permissions). If file access
+//   is denied, the script reports that honestly instead of pretending.
+//
+// ACTIONS
+//   document_info, new_document, open_document, add_text_layer,
+//   add_adjustment_layer, apply_filter, resize_canvas, export,
+//   batch_export, generative_fill
+//
+// GENERATIVE FILL — READ THIS
+//   Generative Fill needs ALL of: Photoshop 24.0+ with the Generative Fill
+//   feature available, Fast signed in to Creative Cloud in Photoshop, an
+//   active selection on the layer, and Firefly generative credits left.
+//   It spends credits on every use. If any of those is missing, the
+//   generative_fill action returns ok:false and says which one — it never
+//   pretends a fill happened. There is no offline / free way around this.
+//
+// CANNOT BE CONTROLLED (honest limits)
+//   * Anything without Photoshop open and the UXP panel / Developer Tool
+//     load active.
+//   * Generative features without sign-in + credits (see above).
+//   * Neural Filters need the filter's model downloaded in Photoshop.
+// ============================================================================
+
+const { app, core, action } = require("photoshop");
+const batchPlay = action.batchPlay;
+const fs = require("uxp").storage.localFileSystem;
+
+// ---------------------------------------------------------------------------
+// Job/result file paths.
+//
+// UXP has no access to environment variables, so the paths come from the
+// Billet UXP bridge panel (127.0.0.1:38452), which sets
+// globalThis.BILLET_PHOTOSHOP_UXP_JOB / BILLET_PHOTOSHOP_UXP_RESULT to the
+// real %LOCALAPPDATA% jobs dir for whoever is logged in. The defaults
+// below are the fallback for Fast's tower user (Dell) when the file is
+// loaded directly in the UXP Developer Tool with no panel — if the tower
+// username is not "Dell", the panel MUST pass the real paths; this file
+// never guesses a username.
+const JOB_PATH =
+    globalThis.BILLET_PHOTOSHOP_UXP_JOB ||
+    "C:/Users/Dell/AppData/Local/Billet Audio Works/MCP/jobs/photoshop_uxp_job.json";
+const RESULT_PATH =
+    globalThis.BILLET_PHOTOSHOP_UXP_RESULT ||
+    "C:/Users/Dell/AppData/Local/Billet Audio Works/MCP/jobs/photoshop_uxp_result.json";
+
+async function readJobFile(path) {
+    const entry = await fs.getEntryWithUrl("file:///" + path.replace(/\\/g, "/"));
+    return await entry.read();
+}
+
+async function writeResultFile(path, text) {
+    const url = "file:///" + path.replace(/\\/g, "/");
+    let entry;
+    try {
+        entry = await fs.getEntryWithUrl(url);
+    } catch (e) {
+        // File does not exist yet — create it in its parent folder.
+        const dirUrl = url.slice(0, url.lastIndexOf("/"));
+        const name = url.slice(url.lastIndexOf("/") + 1);
+        const dir = await fs.getEntryWithUrl(dirUrl);
+        entry = await dir.createFile(name, { overwrite: true });
+    }
+    await entry.write(text);
+}
+
+// ---------------------------------------------------------------------------
+// Helpers.
+// ---------------------------------------------------------------------------
+function normColor(c) {
+    // Accept [r,g,b] 0-255 or 0-1; Photoshop descriptors want 0-255.
+    if (!Array.isArray(c) || c.length < 3) return [255, 255, 255];
+    return c.map((v) => {
+        let n = Number(v);
+        if (isNaN(n)) n = 255;
+        if (n <= 1) n = n * 255;
+        return Math.max(0, Math.min(255, Math.round(n)));
+    });
+}
+
+function docSummary(doc) {
+    const layers = [];
+    for (const layer of doc.layers) {
+        layers.push({
+            name: layer.name,
+            kind: layer.kind ? String(layer.kind) : "unknown",
+            visible: layer.visible,
+            opacity: layer.opacity,
+        });
+    }
+    return {
+        name: doc.name,
+        path: doc.path || null,
+        width: doc.width,
+        height: doc.height,
+        resolution: doc.resolution,
+        mode: String(doc.mode),
+        numLayers: doc.layers.length,
+        layers,
+    };
+}
+
+function requireDoc() {
+    if (!app.activeDocument) {
+        throw new Error("no document open in Photoshop");
+    }
+    return app.activeDocument;
+}
+
+function findLayer(doc, ref) {
+    if (typeof ref === "number") {
+        if (ref < 0 || ref >= doc.layers.length) {
+            throw new Error("no layer index " + ref);
+        }
+        return doc.layers[ref];
+    }
+    for (const layer of doc.layers) {
+        if (layer.name === ref) return layer;
+    }
+    throw new Error("no layer named '" + ref + "'");
+}
+
+// ---------------------------------------------------------------------------
+// Actions.
+// ---------------------------------------------------------------------------
+async function document_info(params) {
+    return docSummary(requireDoc());
+}
+
+async function new_document(params) {
+    const doc = await app.documents.add({
+        width: params.width || 1920,
+        height: params.height || 1080,
+        resolution: params.resolution || 72,
+        name: params.name || "Billet Document",
+        mode: params.mode === "grayscale" ? "GrayscaleColorMode"
+            : params.mode === "cmyk" ? "CMYKColorMode" : "RGBColorMode",
+        fill: params.fill === "transparent" ? "transparent"
+            : params.fill === "black" ? "black" : "white",
+    });
+    return docSummary(doc);
+}
+
+async function open_document(params) {
+    if (!params.path) throw new Error("open_document needs path");
+    const entry = await fs.getEntryWithUrl(
+        "file:///" + params.path.replace(/\\/g, "/"));
+    const doc = await app.open(entry);
+    return docSummary(doc);
+}
+
+async function add_text_layer(params) {
+    const doc = requireDoc();
+    const [r, g, b] = normColor(params.color || [255, 255, 255]);
+    const result = await batchPlay(
+        [
+            {
+                _obj: "make",
+                _target: [{ _ref: "layer" }],
+                using: {
+                    _obj: "textLayer",
+                    text: {
+                        _obj: "textLayer",
+                        textKey: params.text || "",
+                        font: params.font || "Arial",
+                        size: { _unit: "pixelsUnit", _value: params.size || 72 },
+                        color: {
+                            _obj: "RGBColor",
+                            red: r,
+                            green: g,
+                            blue: b,
+                        },
+                        orientation: { _enum: "orientation", _value: "horizontal" },
+                    },
+                    name: params.layerName || params.text || "Text",
+                },
+                _options: { dialogOptions: "dontDisplay" },
+            },
+        ],
+        { synchronousExecution: true }
+    );
+    if (params.position) {
+        const layer = doc.activeLayers[0];
+        if (layer) {
+            // Move the text layer so its top-left sits at position.
+            const bounds = layer.bounds;
+            await batchPlay(
+                [
+                    {
+                        _obj: "move",
+                        _target: [{ _ref: "layer", _enum: "ordinal", _value: "targetEnum" }],
+                        to: {
+                            _obj: "offset",
+                            horizontal: {
+                                _unit: "pixelsUnit",
+                                _value: params.position[0] - bounds.left,
+                            },
+                            vertical: {
+                                _unit: "pixelsUnit",
+                                _value: params.position[1] - bounds.top,
+                            },
+                        },
+                        _options: { dialogOptions: "dontDisplay" },
+                    },
+                ],
+                { synchronousExecution: true }
+            );
+        }
+    }
+    return { document: doc.name, layer: doc.activeLayers[0].name, batchPlay: result };
+}
+
+const ADJ_TYPES = {
+    levels: "levels",
+    curves: "curves",
+    brightness_contrast: "brightnessContrast",
+    hue_saturation: "hueSaturation",
+    color_balance: "colorBalance",
+    black_and_white: "blackAndWhite",
+    photo_filter: "photoFilter",
+    channel_mixer: "channelMixer",
+    gradient_map: "gradientMap",
+    invert: "invert",
+    threshold: "threshold",
+    posterize: "posterize",
+    selective_color: "selectiveColor",
+    vibrance: "vibrance",
+};
+
+async function add_adjustment_layer(params) {
+    const doc = requireDoc();
+    const type = ADJ_TYPES[(params.type || "levels").toLowerCase()];
+    if (!type) {
+        throw new Error(
+            "unknown adjustment type '" + params.type + "'. Known: " +
+            Object.keys(ADJ_TYPES).join(", "));
+    }
+    const using = { _obj: "adjustmentLayer", type: { _obj: type } };
+    // Values for the two most common adjustments.
+    if (type === "levels" && params.values) {
+        using.type = {
+            _obj: "levels",
+            adjustment: [
+                {
+                    _obj: "levels",
+                    input: [
+                        params.values.inputBlack !== undefined ? params.values.inputBlack : 0,
+                        params.values.inputWhite !== undefined ? params.values.inputWhite : 255,
+                    ],
+                    output: [
+                        params.values.outputBlack !== undefined ? params.values.outputBlack : 0,
+                        params.values.outputWhite !== undefined ? params.values.outputWhite : 255,
+                    ],
+                    gamma: params.values.gamma !== undefined ? params.values.gamma : 1.0,
+                },
+            ],
+        };
+    }
+    if (type === "hueSaturation" && params.values) {
+        using.type = {
+            _obj: "hueSaturation",
+            adjustment: [
+                {
+                    _obj: "hueSaturation",
+                    hue: params.values.hue !== undefined ? params.values.hue : 0,
+                    saturation: params.values.saturation !== undefined ? params.values.saturation : 0,
+                    lightness: params.values.lightness !== undefined ? params.values.lightness : 0,
+                },
+            ],
+        };
+    }
+    await batchPlay(
+        [
+            {
+                _obj: "make",
+                _target: [{ _ref: "layer" }],
+                using,
+                _options: { dialogOptions: "dontDisplay" },
+            },
+        ],
+        { synchronousExecution: true }
+    );
+    const layer = doc.activeLayers[0];
+    if (params.layerName && layer) {
+        await core.executeAsModal(async () => {
+            layer.name = params.layerName;
+        });
+    }
+    return {
+        document: doc.name,
+        layer: layer ? layer.name : null,
+        type: params.type || "levels",
+    };
+}
+
+async function apply_filter(params) {
+    const doc = requireDoc();
+    const filter = (params.filter || "").toLowerCase();
+    const v = params.values || {};
+    let descriptor;
+    switch (filter) {
+        case "gaussian_blur":
+            descriptor = {
+                _obj: "gaussianBlur",
+                radius: { _unit: "pixelsUnit", _value: v.radius !== undefined ? v.radius : 5 },
+            };
+            break;
+        case "unsharp_mask":
+            descriptor = {
+                _obj: "unSharpMask",
+                amount: { _unit: "percentUnit", _value: v.amount !== undefined ? v.amount : 100 },
+                radius: { _unit: "pixelsUnit", _value: v.radius !== undefined ? v.radius : 1 },
+                threshold: { _unit: "pixelsUnit", _value: v.threshold !== undefined ? v.threshold : 0 },
+            };
+            break;
+        case "high_pass":
+            descriptor = {
+                _obj: "highPass",
+                radius: { _unit: "pixelsUnit", _value: v.radius !== undefined ? v.radius : 10 },
+            };
+            break;
+        case "median":
+            descriptor = {
+                _obj: "median",
+                radius: { _unit: "pixelsUnit", _value: v.radius !== undefined ? v.radius : 2 },
+            };
+            break;
+        case "add_noise":
+            descriptor = {
+                _obj: "addNoise",
+                amount: { _unit: "percentUnit", _value: v.amount !== undefined ? v.amount : 5 },
+                distribution: { _enum: "distribution", _value: "gaussian" },
+                monochromatic: !!v.monochromatic,
+            };
+            break;
+        case "motion_blur":
+            descriptor = {
+                _obj: "motionBlur",
+                angle: v.angle !== undefined ? v.angle : 0,
+                distance: { _unit: "pixelsUnit", _value: v.distance !== undefined ? v.distance : 10 },
+            };
+            break;
+        case "sharpen":
+            descriptor = { _obj: "sharpen" };
+            break;
+        case "blur":
+            descriptor = { _obj: "blur" };
+            break;
+        default:
+            throw new Error(
+                "unknown filter '" + params.filter + "' for the UXP bridge. Known: " +
+                "gaussian_blur, unsharp_mask, high_pass, median, add_noise, " +
+                "motion_blur, sharpen, blur. Other filters need their own " +
+                "batchPlay descriptor — add it here, do not guess one.");
+    }
+    descriptor._options = { dialogOptions: "dontDisplay" };
+    await batchPlay([descriptor], { synchronousExecution: true });
+    return {
+        document: doc.name,
+        layer: doc.activeLayers[0] ? doc.activeLayers[0].name : null,
+        filter,
+    };
+}
+
+async function resize_canvas(params) {
+    const doc = requireDoc();
+    if (params.width === undefined || params.height === undefined) {
+        throw new Error("resize_canvas needs width and height (pixels)");
+    }
+    await batchPlay(
+        [
+            {
+                _obj: "canvasSize",
+                width: { _unit: "pixelsUnit", _value: params.width },
+                height: { _unit: "pixelsUnit", _value: params.height },
+                horizontal: { _enum: "horizontalLocation", _value: "center" },
+                vertical: { _enum: "verticalLocation", _value: "center" },
+                _options: { dialogOptions: "dontDisplay" },
+            },
+        ],
+        { synchronousExecution: true }
+    );
+    return { document: doc.name, width: doc.width, height: doc.height };
+}
+
+async function export_doc(params) {
+    const doc = requireDoc();
+    if (!params.output) throw new Error("export needs output (full file path)");
+    const format = (params.format || "png").toLowerCase();
+    const outUrl = "file:///" + params.output.replace(/\\/g, "/");
+    const entry = await fs.getEntryWithUrl(outUrl).catch(async () => {
+        const dirUrl = outUrl.slice(0, outUrl.lastIndexOf("/"));
+        const name = outUrl.slice(outUrl.lastIndexOf("/") + 1);
+        const dir = await fs.getEntryWithUrl(dirUrl);
+        return await dir.createFile(name, { overwrite: true });
+    });
+    if (format === "png") {
+        await doc.saveAs.png(entry, { compression: 6 });
+    } else if (format === "jpg" || format === "jpeg") {
+        await doc.saveAs.jpg(entry, { quality: params.quality !== undefined ? params.quality : 10 });
+    } else if (format === "psd") {
+        await doc.saveAs.psd(entry);
+    } else {
+        throw new Error("unknown export format '" + format + "' — use png, jpg or psd");
+    }
+    return { document: doc.name, output: params.output, format };
+}
+
+async function batch_export(params) {
+    if (!params.folder) throw new Error("batch_export needs folder (PSD folder)");
+    if (!params.output_dir) throw new Error("batch_export needs output_dir");
+    const format = (params.format || "png").toLowerCase();
+    const folder = await fs.getEntryWithUrl(
+        "file:///" + params.folder.replace(/\\/g, "/"));
+    const outFolder = await fs.getEntryWithUrl(
+        "file:///" + params.output_dir.replace(/\\/g, "/")).catch(async () => {
+        // Create the output folder if it does not exist.
+        const parentUrl = "file:///" + params.output_dir.replace(/\\/g, "/");
+        const parent = parentUrl.slice(0, parentUrl.lastIndexOf("/"));
+        const name = parentUrl.slice(parentUrl.lastIndexOf("/") + 1);
+        const parentEntry = await fs.getEntryWithUrl(parent);
+        return await parentEntry.createFolder(name);
+    });
+    const entries = await folder.getEntries();
+    const done = [];
+    const failed = [];
+    for (const entry of entries) {
+        if (!entry.name.toLowerCase().endsWith(".psd")) continue;
+        const base = entry.name.replace(/\.psd$/i, "");
+        const outName = base + "." + format;
+        try {
+            const doc = await app.open(entry);
+            try {
+                const outEntry = await outFolder.createFile(outName, { overwrite: true });
+                if (format === "png") {
+                    await doc.saveAs.png(outEntry, { compression: 6 });
+                } else if (format === "jpg" || format === "jpeg") {
+                    await doc.saveAs.jpg(outEntry, {
+                        quality: params.quality !== undefined ? params.quality : 10,
+                    });
+                } else {
+                    await doc.saveAs.psd(outEntry);
+                }
+                done.push({ source: entry.name, output: outName });
+            } finally {
+                await doc.closeWithoutSaving();
+            }
+        } catch (e) {
+            failed.push({ source: entry.name, error: String(e && e.message ? e.message : e) });
+        }
+    }
+    return {
+        folder: params.folder,
+        output_dir: params.output_dir,
+        format,
+        exported: done,
+        failed,
+        total: done.length + failed.length,
+    };
+}
+
+async function generative_fill(params) {
+    // Generative Fill spends Firefly credits and needs: Photoshop 24+,
+    // Creative Cloud sign-in, an active selection, and the Generative Fill
+    // feature available in this install. This action attempts the batchPlay
+    // descriptor and reports the real outcome — it never pretends a fill
+    // happened.
+    const doc = requireDoc();
+    if (!params.prompt) {
+        throw new Error("generative_fill needs prompt (what to generate in the selection)");
+    }
+    const hasSelection = await core.executeAsModal(async () => {
+        try {
+            const sel = await batchPlay(
+                [{ _obj: "get", _target: [{ _ref: "selection", _property: "selection" }] }],
+                { synchronousExecution: true }
+            );
+            return !!(sel && sel[0] && sel[0].selection);
+        } catch (e) {
+            return false;
+        }
+    });
+    if (!hasSelection) {
+        return {
+            ok: false,
+            attempted: false,
+            reason:
+                "Generative Fill needs an active selection first — select the area " +
+                "in Photoshop (any selection tool), then call generative_fill again. " +
+                "It also needs Creative Cloud sign-in and Firefly credits.",
+        };
+    }
+    try {
+        const result = await batchPlay(
+            [
+                {
+                    _obj: "generativeFill",
+                    prompt: params.prompt,
+                    _options: { dialogOptions: "dontDisplay" },
+                },
+            ],
+            { synchronousExecution: true }
+        );
+        return {
+            ok: true,
+            document: doc.name,
+            prompt: params.prompt,
+            note: "Generative Fill ran — check the result in Photoshop. " +
+                "This spent Firefly generative credits.",
+            batchPlay: result,
+        };
+    } catch (e) {
+        return {
+            ok: false,
+            attempted: true,
+            reason:
+                "Generative Fill did not run: " + String(e && e.message ? e.message : e) +
+                ". Usual causes: not signed in to Creative Cloud in Photoshop, " +
+                "no Firefly generative credits left, Generative Fill not available " +
+                "in this Photoshop version/region, or the UXP bridge panel is not " +
+                "loaded. Fix that and try again — nothing was filled.",
+        };
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Dispatch.
+// ---------------------------------------------------------------------------
+const ACTIONS = {
+    document_info,
+    new_document,
+    open_document,
+    add_text_layer,
+    add_adjustment_layer,
+    apply_filter,
+    resize_canvas,
+    export: export_doc,
+    batch_export,
+    generative_fill,
+};
+
+async function main() {
+    const result = {
+        ok: false,
+        action: null,
+        result: null,
+        error: null,
+        bridge: "billet_photoshop_uxp.psjs",
+    };
+    try {
+        const jobPath = (globalThis.BILLET_PHOTOSHOP_UXP_JOB || JOB_PATH).replace(/\\/g, "/");
+        const resultPath = (globalThis.BILLET_PHOTOSHOP_UXP_RESULT || RESULT_PATH).replace(/\\/g, "/");
+        const raw = await readJobFile(jobPath);
+        if (!raw) {
+            throw new Error("no job file found at " + jobPath + " — the UXP bridge panel must write the job first.");
+        }
+        const job = JSON.parse(raw);
+        result.action = job.action || null;
+        const fn = ACTIONS[job.action];
+        if (!fn) {
+            throw new Error("unknown action '" + job.action + "'");
+        }
+        const out = await core.executeAsModal(async () => fn(job.params || {}));
+        // generative_fill returns its own ok flag; honour it.
+        if (out && out.ok === false && out.reason) {
+            result.ok = false;
+            result.error = out.reason;
+            result.result = out;
+        } else {
+            result.ok = true;
+            result.result = out;
+        }
+        await writeResultFile(resultPath, JSON.stringify(result));
+    } catch (e) {
+        result.ok = false;
+        result.error = String(e && e.message ? e.message : e);
+        try {
+            // Write to the SAME result path main() computed above, not the
+            // module default — otherwise the gateway waits on a file this
+            // error never lands in.
+            const failPath = (globalThis.BILLET_PHOTOSHOP_UXP_RESULT || RESULT_PATH).replace(/\\/g, "/");
+            await writeResultFile(failPath, JSON.stringify(result));
+        } catch (e2) {
+            // If we cannot even write the result file, UXP file access is
+            // denied — the panel / Developer Tool load needs file permissions.
+            // eslint-disable-next-line no-console
+            console.log("BILLET PHOTOSHOP UXP BRIDGE: could not write result file: " + e2);
+        }
+    }
+    return result.ok;
+}
+
+main();

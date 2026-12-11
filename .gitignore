@@ -1,0 +1,22 @@
+# Build output: the gateway is staged into these by tools/stage_gateway.py
+/mcp-pro/mcp/
+/quick-editor/mcp/
+# Never commit builds, logs or anything secret
+*.exe
+*.msi
+*.zip
+*.log
+*.bak
+*.tmp-*
+*.mcp-token
+.billet-mcp-token
+.mcp-token
+*.pem
+*.key
+credentials*.json
+__pycache__/
+*.pyc
+.vscode/
+Thumbs.db
+.DS_Store
+/bridge/queue/.lock

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CEP remote debugging: with this file present, open Chrome to
+     http://127.0.0.1:8088 while Premiere is running to inspect this
+     panel (DevTools). Harmless in normal use. -->
+<ExtensionList>
+  <Extension Id="com.billetaudioworks.premiere.panel">
+    <HostList>
+      <Host Name="PPRO" Port="8088"/>
+    </HostList>
+  </Extension>
+</ExtensionList>

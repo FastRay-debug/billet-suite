@@ -1,0 +1,22 @@
+Tools = ordered() {
+    Billet-David-Martinez = Transform {
+        CtrlWZoom = false,
+        Inputs = {
+            -- DAVID MARTINEZ -- Cyberpunk: Edgerunners style (Billet original preset, style-inspired only).
+            -- Effect stack: Zoom Punch in (scale 1.00 -> 1.12 over 4 frames) + Shake (small, 2-3 frames)
+            --   + Sandevistan afterimage: duplicate the clip 2 frames back at 40% opacity with a cyan/red
+            --   tint offset, + Glitch burst (RGB split, 3-5 frames) on the beat + Flash frame on the drop.
+            --   Pair with LUT Billet-David-Martinez.cube and CDL Billet-David-Martinez.json.
+            -- STATIC STARTING POINT ONLY: this .setting holds the node layout and starting values.
+            --   Animated motion (zoom ramp, shake decay, afterimage trail, glitch bursts) needs keyframes,
+            --   which must be added by hand in Fusion. On Studio 21.0.2.4 the MCP bridge cannot set
+            --   keyframes, transitions, fades or speed ramps (requires Studio 21.1+).
+            --   Use cut-pattern + static punch on this version; add keyframes in Fusion for the full look.
+            -- Billet Audio Works Quick Editor v1.0.0. Installs to Fusion/Templates/Edit/Billet Audio Works.
+            Center = Input { Value = { 0.5, 0.5 }, },
+            Size = Input { Value = 1.06, },
+            Angle = Input { Value = 0, },
+        },
+        ViewInfo = OperatorInfo { Pos = { 550, 100 } },
+    }
+}

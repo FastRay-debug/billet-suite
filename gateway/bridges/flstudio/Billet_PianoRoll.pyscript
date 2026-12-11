@@ -1,0 +1,150 @@
+# Billet PianoRoll — FL Studio Piano Roll script (.pyscript)
+#
+# ON-DEMAND ONLY. FL Studio's MIDI Controller Scripting API cannot write
+# piano-roll notes from a device script, and there is no external API at
+# all — so piano-roll edits work like this:
+#
+#   1. Muse stages notes with the flstudio_program_pattern tool.
+#      The gateway does NOT write a queue file: the piano roll
+#      interpreter has NO file I/O, so a queue file can never be read
+#      from here. Instead the gateway writes the notes INTO this file
+#      (the NOTES list below, as Python literals) in FL's Piano roll
+#      scripts folder, overwriting the installed copy.
+#   2. Fast opens the Piano Roll for the right channel / pattern and
+#      applies them with ONE click in FL Studio:
+#        Tools > Scripts > Billet PianoRoll
+#      A small dialog shows how many notes are staged and lets Fast
+#      scale the velocity before pressing OK.
+#   3. This script writes the notes into the open piano roll with the
+#      real Piano Roll scripting API (the `flpianoroll` module, only
+#      available inside a .pyscript): score.addNote(Note(...)).
+#
+# This is a Piano Roll script, NOT a device script: it runs on demand
+# inside FL Studio's Piano Roll window. It uses createDialog() + apply()
+# (the piano roll script convention) — FL shows the dialog, then calls
+# apply() when Fast presses OK.
+#
+# NOTE FORMAT (embedded by the gateway, beats + MIDI velocity):
+#   {"pitch": 60, "start": 0.0, "duration": 1.0, "velocity": 100,
+#    "pan": 0.5}
+#   pitch 0-127, start/duration in BEATS (quarter notes), velocity
+#   0-127, pan 0.0-1.0 (0.5 = centre). Converted to ticks with
+#   score.PPQ and to 0.0-1.0 velocity here.
+#
+# PATTERN / CHANNEL below are advisory only: this script writes into
+# whatever piano roll is OPEN. The dialog shows them so Fast can check
+# he is on the right channel before pressing OK.
+#
+# INSTALL (tower, once — the Billet MCP Pro installer copies this file):
+#   Copy this file to:
+#     %USERPROFILE%\Documents\Image-Line\FL Studio\Settings\Piano roll scripts\
+#   (create the folder if it does not exist). Restart FL Studio.
+#   It then appears under Tools > Scripts in the Piano Roll window.
+#
+# Python: FL Studio's embedded Python 3. No file I/O in this context —
+# do not add open()/json imports here; the data is embedded below.
+
+try:
+    from flpianoroll import *
+    _IN_FL = True
+except ImportError:
+    _IN_FL = False
+
+# --- Staged by the gateway (flstudio_program_pattern). DO NOT edit by
+# --- hand: re-run the tool to change the notes. The gateway replaces
+# --- these three lines (markers __BILLET_NOTES__ etc.) and leaves the
+# --- rest of the file alone.
+NOTES = []  # __BILLET_NOTES__
+PATTERN = None  # __BILLET_PATTERN__
+CHANNEL = None  # __BILLET_CHANNEL__
+CLEAR_FIRST = False  # __BILLET_CLEAR_FIRST__
+
+
+def createDialog():
+    """Dialog FL shows before applying: note count + velocity scale."""
+    if not _IN_FL:
+        return None
+    count = len(NOTES)
+    where = ""
+    if PATTERN is not None:
+        where += "Pattern %s" % PATTERN
+    if CHANNEL is not None:
+        where += ("  |  " if where else "") + "Channel %s" % CHANNEL
+    desc = ("Billet PianoRoll: %d note(s) staged. %s"
+            % (count, where if where else
+               "Applies to the piano roll that is OPEN now."))
+    if not NOTES:
+        desc += " Nothing staged yet — ask Muse to program a pattern first."
+    form = ScriptDialog("Billet PianoRoll", desc)
+    form.AddInputKnob("Velocity scale", 1.0, 0.25, 1.5)
+    return form
+
+
+def apply(form):
+    """Write the staged notes into the open piano roll."""
+    if not _IN_FL:
+        return
+    if not NOTES:
+        try:
+            TUtils.ShowMessage("Billet PianoRoll: no notes staged — "
+                               "ask Muse to program a pattern first.")
+        except Exception:
+            pass
+        return
+
+    try:
+        vel_scale = float(form.GetInputValue("Velocity scale"))
+    except Exception:
+        vel_scale = 1.0
+    vel_scale = max(0.25, min(1.5, vel_scale))
+
+    ppq = score.PPQ
+    if CLEAR_FIRST:
+        try:
+            score.clearNotes()
+        except Exception:
+            pass
+
+    written = 0
+    skipped = []
+    for note_data in NOTES:
+        try:
+            pitch = int(note_data["pitch"])
+            if not 0 <= pitch <= 127:
+                skipped.append(note_data)
+                continue
+            start_beats = float(note_data.get("start", 0.0))
+            dur_beats = float(note_data.get("duration", 1.0))
+            velocity = int(note_data.get("velocity", 100))
+            velocity = max(0, min(127, velocity))
+            pan = float(note_data.get("pan", 0.5))
+            pan = max(0.0, min(1.0, pan))
+            note = Note()
+            note.number = pitch
+            note.time = max(0, int(start_beats * ppq))
+            note.length = max(1, int(dur_beats * ppq))
+            note.velocity = max(0.0, min(1.0, velocity / 127.0 * vel_scale))
+            note.pan = pan
+            score.addNote(note)
+            written += 1
+        except Exception as exc:  # noqa: BLE001 — report, don't stop the run
+            skipped.append({"note": note_data, "error": str(exc)})
+
+    msg = "Billet PianoRoll: wrote %d note(s)" % written
+    if PATTERN is not None:
+        msg += " into pattern %s" % PATTERN
+    if skipped:
+        msg += " — %d skipped, see Script output" % len(skipped)
+    try:
+        TUtils.log(msg)
+    except Exception:
+        pass
+    try:
+        TUtils.ShowMessage(msg)
+    except Exception:
+        pass
+    if skipped:
+        try:
+            TUtils.log("Billet PianoRoll skipped: %r" % (skipped,))
+        except Exception:
+            pass

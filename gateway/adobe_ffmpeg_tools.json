@@ -1,0 +1,762 @@
+{
+ "tools": [
+  {
+   "description": "Add a text layer to a comp in After Effects. Params: comp (name or id, optional if a comp is active), text, font, size, color [r,g,b 0-255 or 0-1], position [x,y], layerName, startTime, inPoint, outPoint.",
+   "inputSchema": {
+    "properties": {
+     "color": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "comp": {
+      "type": "string"
+     },
+     "font": {
+      "type": "string"
+     },
+     "inPoint": {
+      "type": "number"
+     },
+     "layerName": {
+      "type": "string"
+     },
+     "outPoint": {
+      "type": "number"
+     },
+     "position": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "size": {
+      "type": "number"
+     },
+     "startTime": {
+      "type": "number"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "aftereffects_add_text_layer"
+  },
+  {
+   "description": "Add a shape layer (rect, ellipse, star/polygon) to a comp. Params: comp, shape (rect|ellipse|star), width, height, fillColor [r,g,b], fillOpacity, strokeColor, strokeWidth, position [x,y], roundness, points, radius, layerName, startTime, outPoint.",
+   "inputSchema": {
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "fillColor": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "fillOpacity": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "layerName": {
+      "type": "string"
+     },
+     "outPoint": {
+      "type": "number"
+     },
+     "points": {
+      "type": "integer"
+     },
+     "position": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "radius": {
+      "type": "number"
+     },
+     "roundness": {
+      "type": "number"
+     },
+     "shape": {
+      "type": "string"
+     },
+     "startTime": {
+      "type": "number"
+     },
+     "strokeColor": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "strokeWidth": {
+      "type": "number"
+     },
+     "width": {
+      "type": "number"
+     }
+    },
+    "type": "object"
+   },
+   "name": "aftereffects_add_shape_layer"
+  },
+  {
+   "description": "Add a solid layer to a comp. Params: comp, color [r,g,b], layerName, width, height, duration, position [x,y], startTime.",
+   "inputSchema": {
+    "properties": {
+     "color": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "comp": {
+      "type": "string"
+     },
+     "duration": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "layerName": {
+      "type": "string"
+     },
+     "position": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "startTime": {
+      "type": "number"
+     },
+     "width": {
+      "type": "number"
+     }
+    },
+    "type": "object"
+   },
+   "name": "aftereffects_add_solid"
+  },
+  {
+   "description": "Add (or set) a keyframe on a layer property. Params: comp, layer (name or index), property (name or Group/Sub/Property path, e.g. 'Position', 'Opacity', 'Transform/Scale'), time (seconds), value (number or array).",
+   "inputSchema": {
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "property": {
+      "type": "string"
+     },
+     "time": {
+      "type": "number"
+     },
+     "value": {}
+    },
+    "required": [
+     "layer",
+     "property",
+     "time",
+     "value"
+    ],
+    "type": "object"
+   },
+   "name": "aftereffects_add_keyframe"
+  },
+  {
+   "description": "Add an effect to a layer by match name or display name (e.g. 'ADBE Gaussian Blur 2' or 'Gaussian Blur') and set its parameters. Params: comp, layer, effect, values (object of parameter name to value).",
+   "inputSchema": {
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "effect": {
+      "type": "string"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "values": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "layer",
+     "effect"
+    ],
+    "type": "object"
+   },
+   "name": "aftereffects_set_effect"
+  },
+  {
+   "description": "Set (or replace) an expression on a layer property. Params: comp, layer, property (name or path), expression (JavaScript string, e.g. 'wiggle(2, 20)').",
+   "inputSchema": {
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "expression": {
+      "type": "string"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "property": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "layer",
+     "property",
+     "expression"
+    ],
+    "type": "object"
+   },
+   "name": "aftereffects_set_expression"
+  },
+  {
+   "description": "Import media files into the After Effects project, optionally into a named folder (created if missing). Params: files (array of paths), folder (optional).",
+   "inputSchema": {
+    "properties": {
+     "files": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "folder": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "files"
+    ],
+    "type": "object"
+   },
+   "name": "aftereffects_import_media"
+  },
+  {
+   "description": "Add a comp to the render queue, optionally with an output path and templates. Params: comp, output (optional), renderTemplate (optional), outputTemplate (optional).",
+   "inputSchema": {
+    "properties": {
+     "comp": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "outputTemplate": {
+      "type": "string"
+     },
+     "renderTemplate": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "comp"
+    ],
+    "type": "object"
+   },
+   "name": "aftereffects_add_to_render_queue"
+  },
+  {
+   "description": "Start rendering everything in the After Effects render queue (blocks until done) and report each item's status. Queue must not be empty.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "aftereffects_render_queue_start"
+  },
+  {
+   "description": "Create a sequence from a preset. Params: name, preset (preset name, e.g. 'DSLR 1080p30') or presetPath (full path to a .sqpreset file). Premiere cannot create a sequence without a preset. Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "preset": {
+      "type": "string"
+     },
+     "presetPath": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "name": "premiere_create_sequence"
+  },
+  {
+   "description": "Insert or overwrite a project clip on a track of the active sequence. Params: clip (project item name) or mediaPath, track (index, default 0), time (seconds, default 0), mode (insert|overwrite), audio. Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "audio": {
+      "type": "boolean"
+     },
+     "clip": {
+      "type": "string"
+     },
+     "mediaPath": {
+      "type": "string"
+     },
+     "mode": {
+      "type": "string"
+     },
+     "time": {
+      "type": "number"
+     },
+     "track": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "premiere_insert_clip"
+  },
+  {
+   "description": "Trim a clip on a track of the active sequence. Params: track (index, default 0), clipIndex (default 0), inPoint (seconds, optional), outPoint (seconds, optional), audio (bool). Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "audio": {
+      "type": "boolean"
+     },
+     "clipIndex": {
+      "type": "integer"
+     },
+     "inPoint": {
+      "type": "number"
+     },
+     "outPoint": {
+      "type": "number"
+     },
+     "track": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "premiere_trim_clip"
+  },
+  {
+   "description": "Move a clip on a track of the active sequence to a new start time. Params: track (index, default 0), clipIndex (default 0), time (seconds, required), audio (bool). Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "audio": {
+      "type": "boolean"
+     },
+     "clipIndex": {
+      "type": "integer"
+     },
+     "time": {
+      "type": "number"
+     },
+     "track": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "time"
+    ],
+    "type": "object"
+   },
+   "name": "premiere_move_clip"
+  },
+  {
+   "description": "Add a video or audio effect to a clip on the active sequence by exact Effects-panel name, and set parameters where reachable. Params: track, clipIndex, effect (name), values (object, optional), audio (bool). Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "audio": {
+      "type": "boolean"
+     },
+     "clipIndex": {
+      "type": "integer"
+     },
+     "effect": {
+      "type": "string"
+     },
+     "track": {
+      "type": "integer"
+     },
+     "values": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "effect"
+    ],
+    "type": "object"
+   },
+   "name": "premiere_add_effect"
+  },
+  {
+   "description": "Add a caption track to the active sequence from a caption file. Params: file (path to a .srt or .vtt file, required). Via the Billet Premiere CEP panel.",
+   "inputSchema": {
+    "properties": {
+     "file": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "type": "object"
+   },
+   "name": "premiere_add_captions"
+  },
+  {
+   "description": "Create a new Photoshop document. Params: name, width, height (pixels), resolution (ppi, default 72), mode (rgb|grayscale|cmyk), fill (white|transparent|black|background).",
+   "inputSchema": {
+    "properties": {
+     "fill": {
+      "type": "string"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "mode": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "resolution": {
+      "type": "number"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "photoshop_new_document"
+  },
+  {
+   "description": "Open a document in Photoshop. Params: path (required).",
+   "inputSchema": {
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "name": "photoshop_open_document"
+  },
+  {
+   "description": "Add a text layer to the active document. Params: text (required), font, size (px), color [r,g,b], position [x,y], layerName, justification (left|center|right), tracking, leading.",
+   "inputSchema": {
+    "properties": {
+     "color": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "font": {
+      "type": "string"
+     },
+     "justification": {
+      "type": "string"
+     },
+     "layerName": {
+      "type": "string"
+     },
+     "leading": {
+      "type": "number"
+     },
+     "position": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
+     },
+     "size": {
+      "type": "number"
+     },
+     "text": {
+      "type": "string"
+     },
+     "tracking": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "photoshop_add_text_layer"
+  },
+  {
+   "description": "Add an adjustment layer to the active document. Params: type (levels|curves|brightness_contrast|hue_saturation|color_balance|black_and_white|photo_filter|channel_mixer|gradient_map|invert|threshold|posterize|selective_color|vibrance|solid_fill|gradient_fill|pattern_fill), layerName, values (levels: inputBlack/inputWhite/gamma/outputBlack/outputWhite; hue_saturation: hue/saturation/lightness).",
+   "inputSchema": {
+    "properties": {
+     "layerName": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "values": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "type"
+    ],
+    "type": "object"
+   },
+   "name": "photoshop_add_adjustment_layer"
+  },
+  {
+   "description": "Apply a filter to a layer's pixels (destructive \u2014 use a Smart Object or adjustment layer to stay non-destructive). Params: filter (gaussian_blur|unsharp_mask|sharpen|sharpen_edges|sharpen_more|high_pass|median|add_noise|motion_blur|blur|blur_more|despeckle|dust_and_scratches|average), layer (name or index, default active), values (radius/amount/threshold/angle/distance/monochromatic).",
+   "inputSchema": {
+    "properties": {
+     "filter": {
+      "type": "string"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "values": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "filter"
+    ],
+    "type": "object"
+   },
+   "name": "photoshop_apply_filter"
+  },
+  {
+   "description": "Resize the canvas of the active document (not the image content). Params: width, height (pixels, required), anchor (top_left|top_center|top_right|middle_left|middle_center|middle_right|bottom_left|bottom_center|bottom_right, default middle_center).",
+   "inputSchema": {
+    "properties": {
+     "anchor": {
+      "type": "string"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "type": "object"
+   },
+   "name": "photoshop_resize"
+  },
+  {
+   "description": "Generative Fill on the active selection (UXP bridge only). NEEDS: Photoshop 24+, Creative Cloud sign-in, an active selection, and Firefly generative credits \u2014 it spends credits and returns ok:false with the reason if any of those is missing. Params: prompt (required).",
+   "inputSchema": {
+    "properties": {
+     "prompt": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "prompt"
+    ],
+    "type": "object"
+   },
+   "name": "photoshop_generative_fill"
+  },
+  {
+   "description": "Probe a media file with ffprobe (duration, streams, codec, resolution, bitrate). Params: input (required). Only paths under the allowlist (3D Library / Rap Tyght / project folders) are accepted.",
+   "inputSchema": {
+    "properties": {
+     "input": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "input"
+    ],
+    "type": "object"
+   },
+   "name": "ffmpeg_probe"
+  },
+  {
+   "description": "Transcode a video with ffmpeg. Params: input (required), output (required), codec (h264|h265|vp9|av1|prores), crf, preset (ultrafast|fast|medium|slow), width, height. No shell \u2014 argv only, allowlisted paths only.",
+   "inputSchema": {
+    "properties": {
+     "codec": {
+      "type": "string"
+     },
+     "crf": {
+      "type": "integer"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "input": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "preset": {
+      "type": "string"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "input",
+     "output"
+    ],
+    "type": "object"
+   },
+   "name": "ffmpeg_transcode"
+  },
+  {
+   "description": "Extract the audio from a video file. Params: input (required), output (required), format (mp3|wav|aac|flac, default mp3).",
+   "inputSchema": {
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "input": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "input",
+     "output"
+    ],
+    "type": "object"
+   },
+   "name": "ffmpeg_extract_audio"
+  },
+  {
+   "description": "Grab one frame as a thumbnail image. Params: input (required), output (required), time (seconds, default 1), width (pixels, optional).",
+   "inputSchema": {
+    "properties": {
+     "input": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "time": {
+      "type": "number"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "input",
+     "output"
+    ],
+    "type": "object"
+   },
+   "name": "ffmpeg_thumbnail"
+  },
+  {
+   "description": "Concatenate video files end to end. Params: inputs (array of paths, required), output (required), method (demuxer|reencode, default demuxer \u2014 demuxer needs matching codecs, reencode is slower but works for mixed files).",
+   "inputSchema": {
+    "properties": {
+     "inputs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "method": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "inputs",
+     "output"
+    ],
+    "type": "object"
+   },
+   "name": "ffmpeg_concat"
+  },
+  {
+   "description": "Trim a clip to a time range. Params: input (required), output (required), start (seconds, required), end (seconds, optional) or duration (seconds, optional).",
+   "inputSchema": {
+    "properties": {
+     "duration": {
+      "type": "number"
+     },
+     "end": {
+      "type": "number"
+     },
+     "input": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "start": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "input",
+     "output",
+     "start"
+    ],
+    "type": "object"
+   },
+   "name": "ffmpeg_trim"
+  },
+  {
+   "description": "Convert a media file to another container/format (mp4, mov, webm, gif, mp3, wav, png, jpg). Params: input (required), output (required), format (optional, inferred from the output extension).",
+   "inputSchema": {
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "input": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "input",
+     "output"
+    ],
+    "type": "object"
+   },
+   "name": "ffmpeg_convert"
+  }
+ ]
+}

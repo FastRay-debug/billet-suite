@@ -1,0 +1,24 @@
+Tools = ordered() {
+    Billet-Megumi-Fushiguro = Transform {
+        CtrlWZoom = false,
+        Inputs = {
+            -- MEGUMI FUSHIGURO -- Jujutsu Kaisen Ten Shadows style (Billet original preset, style-inspired only).
+            -- Effect stack: slow push-in (scale 1.00 -> 1.04 over 12+ frames, stoic build) + Shadow Pool
+            --   vignette / darkened edges (purple shadow / violet glow feel) + Shikigami Silhouette flash (1-2 frame
+            --   dark shape / wolf-bird silhouette card) on the hand-sign beat + hard Flash + Shake on the
+            --   drop when the shadows explode + slow fade-to-black hold at the end.
+            --   Pacing: slow, quiet build, then everything at once on the drop. Somber, orchestral feel.
+            --   Pair with LUT Billet-Megumi-Fushiguro.cube and CDL Billet-Megumi-Fushiguro.json.
+            -- STATIC STARTING POINT ONLY: this .setting holds the node layout and starting values.
+            --   Animated motion (slow push, mist drift, explosion shake) needs keyframes, which must be
+            --   added by hand in Fusion. On Studio 21.0.2.4 the MCP bridge cannot set keyframes,
+            --   transitions, fades or speed ramps (requires Studio 21.1+).
+            --   Use cut-pattern + static punch on this version; add keyframes in Fusion for the full look.
+            -- Billet Audio Works Quick Editor v1.0.0. Installs to Fusion/Templates/Edit/Billet Audio Works.
+            Center = Input { Value = { 0.5, 0.5 }, },
+            Size = Input { Value = 1.04, },
+            Angle = Input { Value = 0, },
+        },
+        ViewInfo = OperatorInfo { Pos = { 550, 100 } },
+    }
+}

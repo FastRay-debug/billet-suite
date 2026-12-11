@@ -1,0 +1,685 @@
+{
+ "tools": [
+  {
+   "description": "Close the open Pro Tools session. Params: save_first (bool, optional). Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "save_first": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "name": "protools_close_session"
+  },
+  {
+   "description": "Save the open Pro Tools session. Via PTSL.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "protools_save_session"
+  },
+  {
+   "description": "Delete track(s) by name. Params: tracks (array of names). Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "tracks": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "tracks"
+    ],
+    "type": "object"
+   },
+   "name": "protools_delete_track"
+  },
+  {
+   "description": "Set volume / pan / mute / solo / record-arm on a track. Params: track (name), volume (0-1), pan (-1..1), mute, solo, record_arm. Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "mute": {
+      "type": "boolean"
+     },
+     "pan": {
+      "type": "number"
+     },
+     "record_arm": {
+      "type": "boolean"
+     },
+     "solo": {
+      "type": "boolean"
+     },
+     "track": {
+      "type": "string"
+     },
+     "volume": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "track"
+    ],
+    "type": "object"
+   },
+   "name": "protools_set_track"
+  },
+  {
+   "description": "Is Pro Tools playing? Recording? Where is the playhead? Via PTSL.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "protools_get_playback_state"
+  },
+  {
+   "description": "Add a marker / memory location at a timecode. Params: name, timecode, comment. Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "comment": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "timecode": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "name": "protools_add_memory_location"
+  },
+  {
+   "description": "Cut / copy / paste at a timecode. Params: action (cut|copy|paste), timecode, track. Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "timecode": {
+      "type": "string"
+     },
+     "track": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "type": "object"
+   },
+   "name": "protools_timeline_edit"
+  },
+  {
+   "description": "Bounce the mix to a file. Params: format (wav|mp3|aiff), output_path. Via PTSL.",
+   "inputSchema": {
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "output_path": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "protools_bounce_mix"
+  },
+  {
+   "description": "Close the open LUNA session. Params: save_first (bool, optional). Via the Billet LUNA Bridge Add On (127.0.0.1:8790).",
+   "inputSchema": {
+    "properties": {
+     "save_first": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "name": "luna_close_session"
+  },
+  {
+   "description": "Save the open LUNA session. Via the Billet LUNA Bridge Add On.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "luna_save_session"
+  },
+  {
+   "description": "Create a track in LUNA. Params: name, type (audio|midi|instrument|bus), count. Via the Billet LUNA Bridge Add On.",
+   "inputSchema": {
+    "properties": {
+     "count": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "luna_create_track"
+  },
+  {
+   "description": "Set the LUNA session tempo. Params: bpm (20-300). Via the Billet LUNA Bridge Add On.",
+   "inputSchema": {
+    "properties": {
+     "bpm": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "bpm"
+    ],
+    "type": "object"
+   },
+   "name": "luna_set_tempo"
+  },
+  {
+   "description": "Add an audio or MIDI clip to a track at a position. Params: track, type (audio|midi), position (beats), file (audio clips), notes (MIDI clips), length. Via the Billet LUNA Bridge Add On.",
+   "inputSchema": {
+    "properties": {
+     "file": {
+      "type": "string"
+     },
+     "length": {
+      "type": "number"
+     },
+     "notes": {
+      "type": "array"
+     },
+     "position": {
+      "type": "number"
+     },
+     "track": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "track",
+     "type"
+    ],
+    "type": "object"
+   },
+   "name": "luna_add_clip"
+  },
+  {
+   "description": "Write or read automation (volume / pan / plug-in parameter) on a LUNA track. Params: track, parameter, points (array of {time, value}), mode (read|write). Via the Billet LUNA Bridge Add On.",
+   "inputSchema": {
+    "properties": {
+     "mode": {
+      "type": "string"
+     },
+     "parameter": {
+      "type": "string"
+     },
+     "points": {
+      "type": "array"
+     },
+     "track": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "track",
+     "parameter"
+    ],
+    "type": "object"
+   },
+   "name": "luna_automation"
+  },
+  {
+   "name": "ableton_ping",
+   "description": "Liveness check for the Billet Remote Script in Ableton Live (127.0.0.1:9878). Returns alive:true when the script is loaded \u2014 no Live Set needed.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "description": "Set a device parameter on a track. Params: track (index), device (index) or device_name, param (index) or param_name, value. Via the Billet Remote Script (127.0.0.1:9878).",
+   "inputSchema": {
+    "properties": {
+     "device": {
+      "type": "integer"
+     },
+     "device_name": {
+      "type": "string"
+     },
+     "param": {
+      "type": "integer"
+     },
+     "param_name": {
+      "type": "string"
+     },
+     "track": {
+      "type": "integer"
+     },
+     "value": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "track",
+     "value"
+    ],
+    "type": "object"
+   },
+   "name": "ableton_set_device_param"
+  },
+  {
+   "description": "Set a track's volume (0-1), pan (-1..1), mute, solo. Params: track (index), volume, pan, mute, solo. Via the Billet Remote Script.",
+   "inputSchema": {
+    "properties": {
+     "mute": {
+      "type": "boolean"
+     },
+     "pan": {
+      "type": "number"
+     },
+     "solo": {
+      "type": "boolean"
+     },
+     "track": {
+      "type": "integer"
+     },
+     "volume": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "track"
+    ],
+    "type": "object"
+   },
+   "name": "ableton_set_track_volume_pan"
+  },
+  {
+   "description": "Add an audio or MIDI track. Params: type (audio|midi), index, name. Via the Billet Remote Script.",
+   "inputSchema": {
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "ableton_add_track"
+  },
+  {
+   "description": "Open Live Set: tracks, clips, tempo, devices, scenes, playback state. Via the Billet Remote Script (127.0.0.1:9878).",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "ableton_get_session_info"
+  },
+  {
+   "description": "Create a pattern: jump to the next empty pattern, name it, set its length (beats; needs very new FL \u2014 older FL leaves the length default and says so). Params: name, length. Via the Billet FL device script (JSON mailbox).",
+   "inputSchema": {
+    "properties": {
+     "length": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "flstudio_create_pattern"
+  },
+  {
+   "description": "Add a channel (instrument) to the Channel Rack \u2014 only if this FL build exposes it (not in the public FL scripting API as of FL 2026); otherwise returns the manual step instead of pretending. A preset path cannot be loaded from a script \u2014 pick the instrument in FL. Params: name, preset (optional, advisory only). Via the Billet FL device script.",
+   "inputSchema": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "preset": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "flstudio_add_channel"
+  },
+  {
+   "description": "Set a mixer track volume / pan / mute / solo. Params: track (index), volume, pan, mute, solo. Via the Billet FL device script (JSON mailbox).",
+   "inputSchema": {
+    "properties": {
+     "mute": {
+      "type": "boolean"
+     },
+     "pan": {
+      "type": "number"
+     },
+     "solo": {
+      "type": "boolean"
+     },
+     "track": {
+      "type": "integer"
+     },
+     "volume": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "track"
+    ],
+    "type": "object"
+   },
+   "name": "flstudio_set_mixer"
+  },
+  {
+   "description": "Render the saved FL Studio project to audio with FL's command-line render (FL64.exe /R). FL Studio must be CLOSED for the render \u2014 an open FL swallows the command and writes nothing. Params: project (saved .flp path, required), output (required), format (wav/mp3/flac/ogg).",
+   "inputSchema": {
+    "properties": {
+     "format": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     },
+     "project": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "flstudio_export"
+  },
+  {
+   "description": "OBS Studio + obs-websocket versions, supported RPC version. Via obs-websocket v5 (127.0.0.1:4455).",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "obs_get_version"
+  },
+  {
+   "description": "List sources (scene items) in a scene. Params: scene (optional, default current program scene). Via obs-websocket v5.",
+   "inputSchema": {
+    "properties": {
+     "scene": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "obs_get_source_list"
+  },
+  {
+   "description": "Enable or disable a filter on a source. Params: source, filter, enabled. Via obs-websocket v5.",
+   "inputSchema": {
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "filter": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "filter",
+     "enabled"
+    ],
+    "type": "object"
+   },
+   "name": "obs_set_source_filter_enabled"
+  },
+  {
+   "description": "Set the current scene transition. Params: transition (name, e.g. Fade, Cut, Stinger). Via obs-websocket v5.",
+   "inputSchema": {
+    "properties": {
+     "transition": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "transition"
+    ],
+    "type": "object"
+   },
+   "name": "obs_set_current_transition"
+  },
+  {
+   "description": "Replay buffer: start / stop / save. Params: action (start|stop|save). Via obs-websocket v5.",
+   "inputSchema": {
+    "properties": {
+     "action": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "type": "object"
+   },
+   "name": "obs_replay_buffer"
+  },
+  {
+   "description": "List available Spotify playback devices. OAuth on the tower only.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "spotify_devices"
+  },
+  {
+   "description": "What's playing now: track, artist, progress, device, is_playing. OAuth on the tower only.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "spotify_currently_playing"
+  },
+  {
+   "description": "Set volume (0-100) on the active device. Premium + active device required. Params: volume, device_id (optional).",
+   "inputSchema": {
+    "properties": {
+     "device_id": {
+      "type": "string"
+     },
+     "volume": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "volume"
+    ],
+    "type": "object"
+   },
+   "name": "spotify_set_volume"
+  },
+  {
+   "description": "Seek to a position in the current track. Premium + active device required. Params: position_ms.",
+   "inputSchema": {
+    "properties": {
+     "position_ms": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "position_ms"
+    ],
+    "type": "object"
+   },
+   "name": "spotify_seek"
+  },
+  {
+   "description": "Add tracks to an existing playlist. Params: playlist_id, uris (array).",
+   "inputSchema": {
+    "properties": {
+     "playlist_id": {
+      "type": "string"
+     },
+     "uris": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "playlist_id",
+     "uris"
+    ],
+    "type": "object"
+   },
+   "name": "spotify_playlist_add"
+  },
+  {
+   "description": "Saved library: list saved tracks/albums, or save a track. Params: action (list|save), uri (for save), type (tracks|albums).",
+   "inputSchema": {
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "uri": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "spotify_library"
+  },
+  {
+   "description": "Download a ComfyUI output image by filename via /view and save it categorised into the 3D Library. Params: filename, subfolder, type (output|input|temp), category.",
+   "inputSchema": {
+    "properties": {
+     "category": {
+      "type": "string"
+     },
+     "filename": {
+      "type": "string"
+     },
+     "subfolder": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "filename"
+    ],
+    "type": "object"
+   },
+   "name": "comfyui_get_image"
+  },
+  {
+   "description": "Queue a ZImageTurbo render workflow (fast high-quality renders: hero images, part renders, skins). Params: prompt_text, model (checkpoint name \u2014 must be confirmed via comfyui_list_models, never guessed), seed, width, height. Returns prompt_id.",
+   "inputSchema": {
+    "properties": {
+     "height": {
+      "type": "integer"
+     },
+     "model": {
+      "type": "string"
+     },
+     "prompt_text": {
+      "type": "string"
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "prompt_text"
+    ],
+    "type": "object"
+   },
+   "name": "comfyui_queue_zimage"
+  },
+  {
+   "description": "Queue a Qwen / TripoSG image-to-3D workflow (geometry from a reference image). Params: image (input image filename or path), model (Qwen/TripoSG checkpoint \u2014 must be confirmed via comfyui_list_models, never guessed), prompt_text. Returns prompt_id.",
+   "inputSchema": {
+    "properties": {
+     "image": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "prompt_text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "image"
+    ],
+    "type": "object"
+   },
+   "name": "comfyui_queue_qwen"
+  },
+  {
+   "description": "List the ComfyUI queue: running prompt and pending prompts. GET /queue.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "comfyui_list_queue"
+  },
+  {
+   "description": "Get ComfyUI history: all prompts, or one prompt_id. Params: prompt_id (optional). GET /history and /history/{prompt_id}.",
+   "inputSchema": {
+    "properties": {
+     "prompt_id": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "comfyui_get_history"
+  },
+  {
+   "description": "Upload an image into ComfyUI (input folder) so a workflow can use it. Params: path (local image path), filename (optional override). POST /upload/image.",
+   "inputSchema": {
+    "properties": {
+     "filename": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "name": "comfyui_upload_image"
+  }
+ ]
+}

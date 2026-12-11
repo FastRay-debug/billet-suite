@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Billet Premiere</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: #141518; color: #e8e8e8;
+    font-family: "Segoe UI", Arial, sans-serif; font-size: 13px;
+    padding: 12px; overflow-y: auto;
+  }
+  h1 { font-size: 15px; margin: 0 0 2px 0; color: #ff8c2e; letter-spacing: 0.5px; }
+  .sub { color: #9a9a9a; font-size: 11px; margin-bottom: 12px; }
+  .pill {
+    display: inline-block; padding: 3px 10px; border-radius: 12px;
+    font-size: 12px; font-weight: 600; margin-bottom: 10px;
+  }
+  .pill.ready { background: #1d3a24; color: #7ddc8f; }
+  .pill.working { background: #3a2f14; color: #ffcf5c; }
+  .pill.error { background: #3a1d1d; color: #ff8a7a; }
+  .card {
+    background: #1e2024; border: 1px solid #33363c; border-radius: 6px;
+    padding: 10px; margin-bottom: 10px;
+  }
+  .card h2 { font-size: 12px; margin: 0 0 6px 0; color: #c9c9c9; text-transform: uppercase; letter-spacing: 0.5px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+  .row .k { color: #9a9a9a; }
+  .row .v { text-align: right; word-break: break-all; }
+  .ok { color: #7ddc8f; } .bad { color: #ff8a7a; }
+  button {
+    background: #ff8c2e; color: #141518; border: none; border-radius: 4px;
+    padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+    margin-right: 6px; margin-bottom: 6px;
+  }
+  button.secondary { background: #2c2f34; color: #e8e8e8; border: 1px solid #44484f; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #log {
+    background: #0c0d0f; border: 1px solid #33363c; border-radius: 6px;
+    padding: 8px; height: 150px; overflow-y: auto;
+    font-family: Consolas, "Courier New", monospace; font-size: 11px;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .foot { color: #777; font-size: 11px; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <h1>BILLET PREMIERE</h1>
+  <div class="sub">Billet Audio Works &middot; CEP bridge panel v1.0.0 &middot; gateway port 8001</div>
+
+  <span id="status-pill" class="pill ready">Starting&hellip;</span>
+
+  <div class="card">
+    <h2>Bridge</h2>
+    <div class="row"><span class="k">Premiere</span><span class="v" id="premiere-version">?</span></div>
+    <div class="row"><span class="k">Panel</span><span class="v" id="panel-path">?</span></div>
+    <div class="row"><span class="k">Jobs folder</span><span class="v" id="jobs-dir">?</span></div>
+    <div class="row"><span class="k">Last job</span><span class="v" id="last-job">none yet</span></div>
+    <div class="row"><span class="k">Last result</span><span class="v" id="last-result">—</span></div>
+  </div>
+
+  <button id="btn-check" type="button">Check now</button>
+  <button id="btn-test" type="button" class="secondary">Test panel &harr; Premiere</button>
+
+  <div class="card" style="margin-top: 10px;">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </div>
+
+  <div class="foot">
+    How it works: Muse (gateway 8001) writes a job file, this panel runs
+    billet_premiere_bridge.jsx in Premiere and the gateway reads the
+    result back. Jobs written before this panel opened are ignored —
+    re-run the tool. CEP retires Dec 2029; UXP migration is planned.
+  </div>
+
+  <script src="./js/billet_cep.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>

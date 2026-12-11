@@ -1,0 +1,511 @@
+{
+ "_comment": "Billet MCP Gateway config. Paths are CANDIDATES, checked in order — never hard-code one. Model names CONFIRMED 2026-12-09 from Fast's screenshots: diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors (Qwen), diffusion_models/z_image_turbo_int8_convrot.safetensors (ZImageTurbo), checkpoints/hunyuan_3d_v2.1.safetensors (Hunyuan3D v2.1). flux-2-klein-4b.safetensors.part is incomplete — do NOT use. No token value in this file — token lives only on the tower, see token_file / env.",
+ "blender": {
+  "addon_file": "billet_blender_addon.py",
+  "default_version": "5.3",
+  "exe_candidates": [
+   "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe",
+   "C:\\Program Files\\Blender Foundation\\Blender 4.3\\blender.exe",
+   "C:\\Program Files\\Blender Foundation\\Blender 4.2\\blender.exe",
+   "C:\\Program Files\\Blender Foundation\\Blender 4.1\\blender.exe",
+   "C:\\Program Files\\Blender Foundation\\Blender 4.0\\blender.exe",
+   "C:\\Program Files (x86)\\Blender Foundation\\Blender 5.3\\blender.exe",
+   "%LOCALAPPDATA%\\Blender Foundation\\Blender 5.3\\blender.exe",
+   "%USERPROFILE%\\Blender Foundation\\Blender 5.3\\blender.exe",
+   "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe",
+   "C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe"
+  ],
+  "min_version": "4.0",
+  "registry_keys": [
+   "HKLM\\SOFTWARE\\Blender Foundation",
+   "HKLM\\SOFTWARE\\WOW6432Node\\Blender Foundation",
+   "HKCU\\SOFTWARE\\Blender Foundation"
+  ],
+  "script_allowlist_dirs": [
+   "C:\\Rap Tyght\\AI\\3D Library",
+   "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\scripts",
+   "%LOCALAPPDATA%\\Billet Audio Works\\Editor\\scripts"
+  ],
+  "socket_host": "127.0.0.1",
+  "socket_port": 9877,
+  "launch": {
+   "process_names": [
+    "blender.exe"
+   ],
+   "args": []
+  },
+  "download_url": "https://www.blender.org/download/",
+  "setup_step": "Open Blender once - the Billet MCP add-on v0.3.0 auto-starts its 127.0.0.1:9877 server on open. If it is not installed, run blender_fix_addon (tray: Fix Blender add-on).",
+  "exe_names": [
+   "blender.exe"
+  ]
+ },
+ "comfyui": {
+  "host": "127.0.0.1",
+  "install_candidates": [
+   "%LOCALAPPDATA%\\Comfy-Desktop",
+   "C:\\ComfyUI",
+   "%USERPROFILE%\\ComfyUI",
+   "C:\\Rap Tyght\\AI\\downloads\\OneClick_ComfyUI_3D_Autopilot"
+  ],
+  "models": {
+   "qwen_image_to_3d": "qwen_image_2512_fp8_e4m3fn.safetensors",
+   "qwen_image_to_3d_path": "C:\\Users\\Dell\\Documents\\ComfyUI\\models\\diffusion_models\\qwen_image_2512_fp8_e4m3fn.safetensors",
+   "zimage_turbo": "z_image_turbo_int8_convrot.safetensors",
+   "zimage_turbo_path": "C:\\Users\\Dell\\Documents\\ComfyUI\\models\\diffusion_models\\z_image_turbo_int8_convrot.safetensors",
+   "hunyuan_3d_v2_1": "hunyuan_3d_v2.1.safetensors",
+   "hunyuan_3d_v2_1_path": "C:\\Users\\Dell\\Documents\\ComfyUI\\models\\checkpoints\\hunyuan_3d_v2.1.safetensors",
+   "triposg": "TRIPOSG_MODEL — in diffusers/TripoSG folder, exact file not confirmed (optional)",
+   "do_not_use": [
+    "flux-2-klein-4b.safetensors.part (incomplete download)"
+   ]
+  },
+  "models_subdirs": [
+   "models\\checkpoints",
+   "models\\diffusion_models",
+   "models\\diffusers",
+   "models\\diffusers\\TripoSG",
+   "models\\loras",
+   "models\\vae",
+   "models\\controlnet",
+   "models\\clip",
+   "models\\text_encoders"
+  ],
+  "port": 8188,
+  "user_data_candidates": [
+   "%USERPROFILE%\\Documents\\ComfyUI",
+   "%LOCALAPPDATA%\\Comfy-Desktop\\ComfyUI-Shared"
+  ],
+  "launch": {
+   "process_names": [
+    "ComfyUI.exe",
+    "ComfyUI-Desktop.exe"
+   ],
+   "exe_names": [
+    "ComfyUI.exe",
+    "ComfyUI-Desktop.exe",
+    "ComfyUI Launcher.exe"
+   ],
+   "main_py": [
+    "ComfyUI-Installs\\ComfyUI\\ComfyUI\\main.py",
+    "ComfyUI\\main.py",
+    "main.py"
+   ],
+   "main_py_args": [
+    "--listen",
+    "127.0.0.1",
+    "--port",
+    "8188"
+   ]
+  },
+  "download_url": "https://www.comfy.org/",
+  "setup_step": "ComfyUI must listen on port 8188 (Billet MCP Pro uses 8000, the gateway 8001). If Comfy Desktop shows 'Port already in use', run the Billet-Fix-ComfyUI-Port-8188 script."
+ },
+ "ollama": {
+  "_comment": "Local LLM on the tower — Ollama 127.0.0.1:11434, localhost only, Cloud OFF, no API key, no cloud. Qwen Code (terminal app) is a different front end to the same model, for Fast to type to — the gateway never drives it by typing. Models VERIFIED 2026-12-10, already downloaded — do NOT pull them again. The ComfyUI Qwen-Image models (.safetensors) are image models, NOT coder models, and Ollama cannot load them.",
+  "host": "127.0.0.1",
+  "port": 11434,
+  "default_model": "qwen3-coder:30b",
+  "fallback_model": "qwen2.5-coder:14b",
+  "models": {
+   "qwen3_coder_30b": "qwen3-coder:30b (~17.3 GB, default — best local coder)",
+   "qwen2_5_coder_14b": "qwen2.5-coder:14b (~8.4 GB, fast fallback)",
+   "qwen2_5_coder_1_5b_base": "qwen2.5-coder:1.5b-base (~0.94 GB, tiny)"
+  },
+  "exe_candidates": [
+   "%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe",
+   "%PROGRAMFILES%\\Ollama\\ollama.exe",
+   "C:\\Program Files\\Ollama\\ollama.exe",
+   "D:\\Program Files\\Ollama\\ollama.exe",
+   "C:\\Rap Tyght\\AI\\Apps\\Ollama\\ollama.exe"
+  ],
+  "models_dir_candidates": [
+   "C:\\Rap Tyght\\AI\\.ollama\\models",
+   "%USERPROFILE%\\.ollama\\models",
+   "%LOCALAPPDATA%\\Ollama\\models"
+  ],
+  "download_url": "https://ollama.com/download",
+  "setup_step": "Open the Ollama desktop app on the tower — it must be running (127.0.0.1:11434) for any ollama_* tool. Models are already downloaded (qwen3-coder:30b, qwen2.5-coder:14b); check ollama_list_models before pulling anything."
+ },
+ "custom_paths": {
+  "_comment": "Manual fallback — Fast (or the installer) can put exact paths here if detection misses. These are checked FIRST when set.",
+  "blender_exe": "",
+  "comfyui_dir": "",
+  "comfyui_port": 0,
+  "library_root": "",
+  "luna_exe": "",
+  "luna_sessions_dir": "",
+  "aftereffects_exe": "",
+  "photoshop_exe": "",
+  "premiere_exe": "",
+  "flstudio_exe": "",
+  "flstudio_piano_roll_dir": "",
+  "ableton_exe": "",
+  "obs_exe": "",
+  "spotify_exe": "",
+  "protools_exe": ""
+ },
+ "gateway": {
+  "allow_code_exec": false,
+  "allow_code_exec_env": "BILLET_MCP_ALLOW_CODE_EXEC",
+  "host": "0.0.0.0",
+  "log_dir": "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\logs",
+  "port": 8001,
+  "token_env": "BILLET_MCP_TOKEN",
+  "token_file": "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\.billet-mcp-token"
+ },
+ "remote": {
+  "_comment": "Billet MCP Pro Remote Control (part of Billet MCP Pro, NOT the Studio bridge on port 8000). Click agent + live screen on the tower, port 8002, Tailscale only, same fixed token as the gateway. Default OFF. On/off works for BOTH Fast and Muse: Fast locally (tray / Start Menu / Kill Switch), Muse OFF any time via remote_stop and ON via remote_start while the gateway is up; if the gateway is down too, Fast must turn it on locally. Screen is near-live stills, 1-5 fps, not true video.",
+  "host": "0.0.0.0",
+  "port": 8002,
+  "fps": 2,
+  "token_env": "BILLET_MCP_TOKEN",
+  "token_file": "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\.billet-mcp-token",
+  "scope": [
+   "Billet MCP Pro Setup",
+   "Billet Quick Editor Setup",
+   "Billet MCP Gateway",
+   "DaVinci Resolve",
+   "Studio"
+  ]
+ },
+ "library": {
+  "alt_root": "C:\\Rap Tyght\\AI\\Billet 3D",
+  "categories": [
+   "Dials",
+   "Knobs",
+   "Meters",
+   "Panels",
+   "Effects",
+   "Engine",
+   "Characters",
+   "Worlds",
+   "Skins"
+  ],
+  "root": "C:\\Rap Tyght\\AI\\3D Library",
+  "root_env": "BILLET_3D_LIBRARY"
+ },
+ "studio": {
+  "host": "127.0.0.1",
+  "mcp_path": "/mcp",
+  "port": 8000,
+  "token_env": "DAVINCI_MCP_TOKEN",
+  "token_file": "%LOCALAPPDATA%\\davinci-resolve-mcp\\.mcp-token",
+  "download_url": "https://www.blackmagicdesign.com/products/davinciresolve",
+  "setup_step": "Open Studio - the Billet MCP Pro bridge on port 8000 (configurable) must be running; see the Billet MCP Pro tray Test Connection."
+ },
+ "luna": {
+  "exe_candidates": [
+   "C:\\Program Files\\Universal Audio\\LUNA\\LUNA.exe",
+   "%LOCALAPPDATA%\\Universal Audio\\LUNA\\LUNA.exe",
+   "C:\\Program Files\\Universal Audio\\LUNA Studio\\LUNA.exe",
+   "C:\\Program Files (x86)\\Universal Audio\\LUNA\\LUNA.exe",
+   "D:\\Program Files\\Universal Audio\\LUNA\\LUNA.exe"
+  ],
+  "api": "LUNA Builder SDK (beta, @uaudio/luna-builder-sdk, Node 22+): Add Ons that run inside LUNA or in a browser page talking to LUNA on the same machine. Sessions, transport, tracks, controls, buses, playlists, clips, MIDI, automation, renders, recording — implemented and tested against a live LUNA. Streaming audio NOT supported (MIDI only). LUNA 3.1.2+ required for Add Ons. Fast's LUNA is 3.1.2.4699. LUNA Free on Windows since 21 May 2024; LUNA 3.0 Sep 2026.",
+  "bridge": "Billet LUNA Bridge — BUILT 2026-12-09 (gateway v0.5.0): Add On panel (bridges/luna/) + Node bridge server on 127.0.0.1:8790 (the panel is a web page and cannot listen on a port; the server loads the SDK and talks to LUNA's engine on 4718). SDK already installed on the tower — detected, never downloaded again. Install via Billet MCP Pro installer (LUNA Bridge component) or bridges/luna/Install-Billet-LUNA-Addon.ps1. Live Windows test still needed: Add Ons > Windows > Billet LUNA Bridge, then Start-Billet-LUNA-Bridge.ps1, then luna_status.",
+  "bridge_port": 8790,
+  "cannot": [
+   "Stream audio out of LUNA to Muse (SDK carries MIDI/control only, not audio)",
+   "Any control without the Add On installed and LUNA open"
+  ],
+  "launch": {
+   "process_names": [
+    "LUNA.exe"
+   ],
+   "args": []
+  },
+  "download_url": "https://www.uaudio.com/luna",
+  "setup_step": "Install the Billet LUNA Add On from the existing LUNA Builder SDK (installer LUNA component - the SDK is already on the tower, never re-download it), open LUNA 3.1.2+ with a session, open Add Ons > Windows > Billet LUNA Bridge, then start bridges/luna/Start-Billet-LUNA-Bridge.ps1 (Node 22+).",
+  "exe_names": [
+   "LUNA.exe"
+  ]
+ },
+ "aftereffects": {
+  "exe_candidates": [
+   "C:\\Program Files\\Adobe\\Adobe After Effects 2026\\Support Files\\AfterFX.exe",
+   "C:\\Program Files\\Adobe\\Adobe After Effects 2025\\Support Files\\AfterFX.exe",
+   "C:\\Program Files\\Adobe\\Adobe After Effects 2024\\Support Files\\AfterFX.exe",
+   "C:\\Program Files\\Adobe\\Adobe After Effects 2023\\Support Files\\AfterFX.exe",
+   "C:\\Program Files\\Adobe\\Adobe After Effects 2022\\Support Files\\AfterFX.exe",
+   "C:\\Program Files\\Adobe\\Adobe After Effects 2021\\Support Files\\AfterFX.exe",
+   "C:\\Program Files\\Adobe\\Adobe After Effects 2020\\Support Files\\AfterFX.exe",
+   "C:\\Program Files\\Adobe\\Adobe After Effects CC 2019\\Support Files\\AfterFX.exe",
+   "C:\\Program Files (x86)\\Adobe\\Adobe After Effects CC 2019\\Support Files\\AfterFX.exe",
+   "C:\\Program Files\\Adobe\\Adobe After Effects CC 2018\\Support Files\\AfterFX.exe",
+   "D:\\Program Files\\Adobe\\Adobe After Effects CC 2019\\Support Files\\AfterFX.exe"
+  ],
+  "aerender": "Support Files\\aerender.exe (same folder as AfterFX.exe)",
+  "registry_keys": [
+   "HKLM\\SOFTWARE\\Adobe\\After Effects",
+   "HKLM\\SOFTWARE\\WOW6432Node\\Adobe\\After Effects"
+  ],
+  "api": "ExtendScript (.jsx, ES3) + aerender CLI. No official MCP (Adobe local MCP in private beta, early 2027). CEP retiring Dec 2029; UXP beta in AE 27.1.",
+  "bridge": "Billet AE bridge v0.4.2 (BUILT, needs Windows live test): billet_ae_bridge.jsx run in the open app via COM (run_ae_bridge.ps1) + aerender_run.ps1 for headless renders. Gateway dispatches aftereffects_* tools to it for real — no more job-file-only queue.",
+  "scripting_pref": "Edit > Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network — MUST be ON, or the bridge cannot read its job file or write its result file.",
+  "cannot": [
+   "Roto Brush / Object Matte (no scripting hooks at all)",
+   "Third-party plugin dialogs / any modal dialog (stalls the bridge until someone clicks it)",
+   "The .aep file itself (undocumented binary — never edited without AE)",
+   "Anything without After Effects open"
+  ],
+  "script_allowlist_dirs": [
+   "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\scripts\\aftereffects",
+   "C:\\Rap Tyght\\AI\\3D Library"
+  ],
+  "launch": {
+   "process_names": [
+    "AfterFX.exe"
+   ],
+   "args": []
+  },
+  "download_url": "https://www.adobe.com/products/aftereffects.html",
+  "setup_step": "In After Effects: Edit > Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network must be ON, or the bridge cannot read its job file or write its result.",
+  "exe_names": [
+   "AfterFX.exe"
+  ]
+ },
+ "premiere": {
+  "exe_candidates": [
+   "C:\\Program Files\\Adobe\\Adobe Premiere Pro 2026\\Adobe Premiere Pro.exe",
+   "C:\\Program Files\\Adobe\\Adobe Premiere Pro 2025\\Adobe Premiere Pro.exe",
+   "C:\\Program Files\\Adobe\\Adobe Premiere Pro 2024\\Adobe Premiere Pro.exe",
+   "C:\\Program Files\\Adobe\\Adobe Premiere Pro 2023\\Adobe Premiere Pro.exe",
+   "C:\\Program Files\\Adobe\\Adobe Premiere Pro CC 2019\\Adobe Premiere Pro.exe",
+   "C:\\Program Files\\Adobe\\Adobe Premiere Pro CC 2018\\Adobe Premiere Pro.exe",
+   "C:\\Program Files (x86)\\Adobe\\Adobe Premiere Pro CC 2019\\Adobe Premiere Pro.exe",
+   "C:\\Program Files\\Adobe\\Adobe Premiere Pro CC 2017\\Adobe Premiere Pro.exe",
+   "D:\\Program Files\\Adobe\\Adobe Premiere Pro CC 2019\\Adobe Premiere Pro.exe"
+  ],
+  "registry_keys": [
+   "HKLM\\SOFTWARE\\Adobe\\Premiere Pro"
+  ],
+  "api": "ExtendScript (.jsx, ES3) via CEP panel + QE DOM; UXP API officially in Premiere 25.6. No official MCP. No headless mode, no CLI — Premiere must be open.",
+  "bridge": "Billet Premiere bridge: CEP panel com.billetaudioworks.premiere inside Premiere (Window > Extensions > Billet Premiere), PlayerDebugMode for the unsigned panel. Transport is JSON job/result files in %LOCALAPPDATA%\\Billet Audio Works\\MCP\\jobs\\ — the panel polls premiere_job.json, runs billet_premiere_bridge.jsx with $.evalFile(), and the gateway reads premiere_result.json back. No WebSocket. UXP migration planned before CEP removal Dec 2029.",
+  "panel_id": "com.billetaudioworks.premiere",
+  "panel_dir": "%APPDATA%\\Adobe\\CEP\\extensions\\com.billetaudioworks.premiere",
+  "script_allowlist_dirs": [
+   "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\bridges\\premiere",
+   "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\scripts\\premiere",
+   "C:\\Rap Tyght\\AI\\3D Library"
+  ],
+  "cannot": [
+   "Change a timeline clip's speed or direction (no setter in ExtendScript or UXP)",
+   "Remove an effect via script (gap)",
+   "Run Generative Media / Generative Extend via script",
+   "Run headless / without Premiere open"
+  ],
+  "launch": {
+   "process_names": [
+    "Adobe Premiere Pro.exe"
+   ],
+   "args": []
+  },
+  "download_url": "https://www.adobe.com/products/premierepro.html",
+  "setup_step": "Install the Billet Premiere CEP panel (installer Premiere component), set PlayerDebugMode for the unsigned panel, restart Premiere, then open Window > Extensions > Billet Premiere.",
+  "exe_names": [
+   "Adobe Premiere Pro.exe"
+  ]
+ },
+ "photoshop": {
+  "exe_candidates": [
+   "C:\\Program Files\\Adobe\\Adobe Photoshop 2026\\Photoshop.exe",
+   "C:\\Program Files\\Adobe\\Adobe Photoshop 2025\\Photoshop.exe",
+   "C:\\Program Files\\Adobe\\Adobe Photoshop 2024\\Photoshop.exe",
+   "C:\\Program Files\\Adobe\\Adobe Photoshop 2023\\Photoshop.exe",
+   "C:\\Program Files\\Adobe\\Adobe Photoshop 2022\\Photoshop.exe",
+   "C:\\Program Files\\Adobe\\Adobe Photoshop 2021\\Photoshop.exe",
+   "C:\\Program Files\\Adobe\\Adobe Photoshop 2020\\Photoshop.exe",
+   "C:\\Program Files (x86)\\Adobe\\Adobe Photoshop 2023\\Photoshop.exe",
+   "D:\\Program Files\\Adobe\\Adobe Photoshop 2023\\Photoshop.exe"
+  ],
+  "registry_keys": [
+   "HKLM\\SOFTWARE\\Adobe\\Photoshop",
+   "HKLM\\SOFTWARE\\WOW6432Node\\Adobe\\Photoshop"
+  ],
+  "api": "UXP (modern JS, 22.0+, .psjs) — current. ExtendScript (.jsx, ES3) — legacy, still works. Photoshop API (cloud REST) for cloud documents only. No stable HTTP API for the desktop app.",
+  "bridge": "Billet Photoshop bridges v0.4.2 (BUILT, needs Windows live test): billet_photoshop_bridge.jsx via COM (run_photoshop_bridge.ps1) for documents/layers/filters/export, plus billet_photoshop_uxp.psjs (batchPlay) for Generative Fill — UXP job files picked up by the loaded .psjs. Gateway dispatches photoshop_* tools to them for real.",
+  "bridge_port": 38452,
+  "cannot": [
+   "Anything without Photoshop open",
+   "Generative Fill / Neural Filters through the ExtendScript bridge (UXP only)",
+   "Generative features without Creative Cloud sign-in + Firefly credits"
+  ],
+  "script_allowlist_dirs": [
+   "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\scripts\\photoshop",
+   "C:\\Rap Tyght\\AI\\3D Library"
+  ],
+  "launch": {
+   "process_names": [
+    "Photoshop.exe"
+   ],
+   "args": []
+  },
+  "download_url": "https://www.adobe.com/products/photoshop.html",
+  "setup_step": "Load billet_photoshop_uxp.psjs with the UXP Developer Tool, and sign in to Creative Cloud (Generative Fill also needs Firefly credits).",
+  "exe_names": [
+   "Photoshop.exe"
+  ]
+ },
+ "protools": {
+  "exe_candidates": [
+   "C:\\Program Files\\Avid\\Pro Tools\\ProTools.exe",
+   "C:\\Program Files\\Avid\\Pro Tools\\Pro Tools.exe",
+   "C:\\Program Files (x86)\\Avid\\Pro Tools\\ProTools.exe",
+   "D:\\Program Files\\Avid\\Pro Tools\\ProTools.exe"
+  ],
+  "registry_keys": [
+   "HKLM\\SOFTWARE\\Avid\\Pro Tools"
+  ],
+  "api": "OFFICIAL: Pro Tools Scripting SDK (PTSL) — gRPC on 127.0.0.1:31416, language-independent, all tiers incl. Intro, since Pro Tools 2022.9/2022.12. 159 commands (PTSL 2026).",
+  "ptsl_port": 31416,
+  "blocker": "PTSL needs a FREE Avid developer signup + a certificate (developer.avid.com/scripting). The gateway cannot talk to Pro Tools until that certificate is installed on the tower. Sign up once, install the certificate, done.",
+  "cannot": [
+   "Deep plugin-parameter editing for every AAX plugin (PTSL covers session/timeline/transport/export, not every plugin knob)",
+   "Work without Pro Tools open and the PTSL server running"
+  ],
+  "launch": {
+   "process_names": [
+    "ProTools.exe"
+   ],
+   "args": []
+  },
+  "download_url": "https://www.avid.com/pro-tools",
+  "setup_step": "ONE-TIME: free Avid developer signup + PTSL certificate at https://developer.avid.com/scripting - install the certificate on the tower, then open Pro Tools. Pro Tools launch also needs admin (elevation): if launch says elevation_required, use app_launch_admin (tray: Launch app as admin).",
+  "exe_names": [
+   "ProTools.exe"
+  ]
+ },
+ "ableton": {
+  "exe_candidates": [
+   "C:\\Program Files\\Ableton\\Live 12 Suite\\Program\\Ableton Live 12 Suite.exe",
+   "C:\\Program Files\\Ableton\\Live 12 Standard\\Program\\Ableton Live 12 Standard.exe",
+   "C:\\Program Files\\Ableton\\Live 11 Suite\\Program\\Ableton Live 11 Suite.exe",
+   "%USERPROFILE%\\AppData\\Local\\Ableton\\Live 12 Suite\\Program\\Ableton Live 12 Suite.exe",
+   "C:\\Program Files\\Ableton\\Live 11 Standard\\Program\\Ableton Live 11 Standard.exe",
+   "C:\\Program Files\\Ableton\\Live 10 Suite\\Program\\Ableton Live 10 Suite.exe",
+   "C:\\Program Files\\Ableton\\Live 10 Standard\\Program\\Ableton Live 10 Standard.exe",
+   "C:\\Program Files (x86)\\Ableton\\Live 11 Suite\\Program\\Ableton Live 11 Suite.exe",
+   "%LOCALAPPDATA%\\Ableton\\Live 11 Suite\\Program\\Ableton Live 11 Suite.exe",
+   "D:\\Program Files\\Ableton\\Live 11 Suite\\Program\\Ableton Live 11 Suite.exe",
+   "D:\\Program Files\\Ableton\\Live 12 Suite\\Program\\Ableton Live 12 Suite.exe"
+  ],
+  "api": "NO official API. Routes: (1) Python MIDI Remote Script inside Live opening a localhost socket (community ableton-mcp pattern, port 9877 — Billet uses 9878 to avoid clashing with Blender 9877); (2) Max for Live device (Suite only) reaching the Live Object Model; (3) AbletonOSC UDP 11000; (4) Extensions SDK (.ablx, beta, Suite 12.4.5+).",
+  "bridge": "Billet Ableton Remote Script in %USERPROFILE%\\Documents\\Ableton\\User Library\\Remote Scripts\\BilletMCPGateway, socket 127.0.0.1:9878.",
+  "bridge_port": 9878,
+  "osc_port": 11000,
+  "launch": {
+   "process_names": [
+    "Ableton Live 12 Suite.exe",
+    "Ableton Live 11 Suite.exe"
+   ],
+   "args": []
+  },
+  "download_url": "https://www.ableton.com/en/live/",
+  "setup_step": "Install the Billet Remote Script (bridges/ableton/device_BilletMCPGateway.py) in Live's Remote Scripts, then in Live Preferences > Link / Tempo / MIDI select BilletMCPGateway as the Control Surface, then open Live.",
+  "exe_names": [
+   "Ableton Live 12 Suite.exe",
+   "Ableton Live 11 Suite.exe",
+   "Ableton Live 10 Suite.exe"
+  ]
+ },
+ "flstudio": {
+  "exe_candidates": [
+   "C:\\Program Files\\Image-Line\\FL Studio 2026\\FL64.exe",
+   "C:\\Program Files\\Image-Line\\FL Studio 2025\\FL64.exe",
+   "C:\\Program Files\\Image-Line\\FL Studio 2024\\FL64.exe",
+   "C:\\Program Files\\Image-Line\\FL Studio 21\\FL64.exe",
+   "C:\\Program Files (x86)\\Image-Line\\FL Studio 21\\FL64.exe",
+   "C:\\Program Files (x86)\\Image-Line\\FL Studio 2026\\FL64.exe",
+   "%LOCALAPPDATA%\\Image-Line\\FL Studio 2026\\FL64.exe",
+   "D:\\Program Files\\Image-Line\\FL Studio 2026\\FL64.exe",
+   "D:\\Program Files\\Image-Line\\FL Studio 21\\FL64.exe"
+  ],
+  "user_data_candidates": [
+   "%USERPROFILE%\\Documents\\Image-Line\\FL Studio"
+  ],
+  "api": "NO external API. Only Python inside FL: MIDI Controller Scripting API (14 modules, 427+ functions: transport, mixer, channels, patterns, playlist, plugins) + Piano Roll scripts (.pyscript, on demand) + Edison scripts.",
+  "bridge": "Billet FL bridge (fl-studio-mcp pattern): device script device_BilletMCPGateway.py + virtual MIDI cable (loopMIDI, port 'FL MCP') + JSON request/response mailbox at %USERPROFILE%\\.fl-studio-mcp\\. Piano-roll notes are STAGED by the gateway straight into Billet_PianoRoll.pyscript (the piano roll interpreter has no file I/O, so no queue file) and applied with one click in FL (Tools > Scripts > Billet PianoRoll) — FL only allows note edits from an on-demand script. Export is FL's command-line render on a saved project (FL must be closed for the render).",
+  "mailbox": "%USERPROFILE%\\.fl-studio-mcp",
+  "loopmidi_port": "FL MCP",
+  "device_script": "device_BilletMCPGateway.py",
+  "piano_roll_script": "Billet_PianoRoll.pyscript",
+  "launch": {
+   "process_names": [
+    "FL64.exe"
+   ],
+   "args": []
+  },
+  "download_url": "https://www.image-line.com/fl-studio-download/",
+  "setup_step": "Install loopMIDI, create a port named 'FL MCP' and leave loopMIDI running; in FL Studio > Options > MIDI settings enable the 'FL MCP' port and set its Controller type to BilletMCPGateway; restart FL Studio.",
+  "exe_names": [
+   "FL64.exe",
+   "FL.exe"
+  ]
+ },
+ "obs": {
+  "exe_candidates": [
+   "C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe",
+   "C:\\Program Files (x86)\\obs-studio\\bin\\64bit\\obs64.exe",
+   "%LOCALAPPDATA%\\Programs\\obs-studio\\bin\\64bit\\obs64.exe",
+   "D:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe"
+  ],
+  "api": "OFFICIAL: obs-websocket v5, bundled in OBS 28+. WebSocket RPC, default ws://127.0.0.1:4455, password auth (SHA-256 challenge). 100+ requests: scenes, sources, filters, record, stream, replay buffer.",
+  "bridge": "Real — gateway is an obs-websocket v5 client (bridges/obs/obs_client.py, stdlib only). Enable the WebSocket server in OBS (port 4455, password) and open OBS. Mock-tested on Linux 2026-12-09; needs a live Windows test with OBS open.",
+  "websocket_port": 4455,
+  "password_env": "OBS_WS_PASSWORD (tower only, never in this repo)",
+  "launch": {
+   "process_names": [
+    "obs64.exe"
+   ],
+   "args": []
+  },
+  "setup_doc": "bridges/obs/OBS_SETUP.md — Tools > WebSocket Server Settings, port 4455, password in OBS_WS_PASSWORD (tower only)",
+  "download_url": "https://obsproject.com/download",
+  "setup_step": "Open OBS Studio, then Tools > WebSocket Server Settings: enable the server, port 4455, set a password, and set OBS_WS_PASSWORD on the tower.",
+  "exe_names": [
+   "obs64.exe"
+  ]
+ },
+ "spotify": {
+  "api": "OFFICIAL: Spotify Web API (cloud REST, https://api.spotify.com/v1) + Web Playback SDK. OAuth 2.0, scopes user-modify-playback-state etc. Playback control REQUIRES Premium + an active device. Search/library/playlists work without Premium.",
+  "auth": "Spotify developer app (developer.spotify.com/dashboard) + one-time OAuth on the tower; refresh token stored ONLY on the tower, never in this repo. Gateway calls the cloud API — Spotify is NOT a tower-local app, it is the only cloud service in this list.",
+  "cannot": [
+   "Control playback without Premium",
+   "Play audio through the gateway itself (it tells Spotify which device to play on)",
+   "Work offline"
+  ],
+  "exe_candidates": [
+   "%APPDATA%\\Spotify\\Spotify.exe",
+   "C:\\Users\\Dell\\AppData\\Roaming\\Spotify\\Spotify.exe",
+   "C:\\Program Files\\WindowsApps\\SpotifyAB.SpotifyMusic_*\\Spotify.exe",
+   "%LOCALAPPDATA%\\Spotify\\Spotify.exe",
+   "C:\\Program Files\\Spotify\\Spotify.exe"
+  ],
+  "token_env": "SPOTIFY_ACCESS_TOKEN (fallback only — cannot be refreshed; the token file is the real path)",
+  "launch": {
+   "process_names": [
+    "Spotify.exe"
+   ],
+   "args": []
+  },
+  "credentials_file": "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\spotify-credentials.json",
+  "token_file": "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\.spotify-tokens.json",
+  "redirect_uri": "http://127.0.0.1:8888/callback",
+  "auth_helper": "bridges/spotify/spotify_auth.py — one-time OAuth on the tower",
+  "bridge": "Real — gateway is a Spotify Web API client (bridges/spotify/spotify_client.py, stdlib only, auto token refresh). One-time OAuth on the tower; Premium + active device for playback. Mock-tested on Linux 2026-12-09; needs a live Windows test with a real Spotify account.",
+  "download_url": "https://www.spotify.com/download/",
+  "setup_step": "One-time OAuth on the tower: create a Spotify developer app, then run bridges/spotify/spotify_auth.py and log in once. Playback needs Premium + an active device.",
+  "exe_names": [
+   "Spotify.exe"
+  ]
+ },
+ "ffmpeg": {
+  "allowlist_roots": [
+   "C:\\\\Rap Tyght",
+   "C:\\\\Rap Tyght\\\\AI\\\\3D Library",
+   "%LOCALAPPDATA%\\\\Billet Audio Works"
+  ],
+  "note": "FFmpeg runs argv-only, no shell. Inputs/outputs must be under the allowlist roots — paths outside are refused by design."
+ }
+}

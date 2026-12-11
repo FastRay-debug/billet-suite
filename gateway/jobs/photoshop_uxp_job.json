@@ -1,0 +1,6 @@
+{
+  "action": "generative_fill",
+  "params": {
+    "prompt": "a sunset"
+  }
+}

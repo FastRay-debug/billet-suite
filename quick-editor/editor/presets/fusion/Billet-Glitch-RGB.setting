@@ -1,0 +1,12 @@
+Tools = ordered() {
+    Billet-Glitch-RGB = ChannelBooleans {
+        CtrlWZoom = false,
+        Inputs = {
+            -- RGB split approximation - use with a 3-5 frame glitch burst. True RGB split needs a Fusion comp; this .setting is a starting Transform+Color template.
+            -- Billet Audio Works Quick Editor v1.0.0. Installs to Fusion/Templates/Edit/Billet Audio Works.
+            -- On Studio 21.0.2.4 MCP cannot set keyframes/transitions/speed (requires 21.1+).
+            -- Use this as a starting point in Fusion and add keyframes manually for motion.
+        },
+        ViewInfo = OperatorInfo { Pos = { 550, 100 } },
+    }
+}

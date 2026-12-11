@@ -1,0 +1,31 @@
+# Build outputs - never commit. Installers are built from source and
+# shipped as GitHub Releases, not checked into the repo.
+*.exe
+*.msi
+*.zip
+*.log
+install-*.log
+install-cancelled.txt
+manual-downloads.txt
+install-progress.txt
+# Tokens / credentials - NEVER commit. The fixed token lives only on the
+# tower at %LOCALAPPDATA%\\Billet Audio Works\\...\\*.mcp-token, user-only.
+*.mcp-token
+.billet-mcp-token
+*token*.txt
+*.pem
+*.key
+credentials*.json
+*secret*
+# Python / Node / editor junk
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+# Local run state
+logs/
+*.pid

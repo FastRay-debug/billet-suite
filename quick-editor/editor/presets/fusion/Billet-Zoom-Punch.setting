@@ -1,0 +1,13 @@
+Tools = ordered() {
+    Billet-Zoom-Punch = Transform {
+        CtrlWZoom = false,
+        Inputs = {
+            -- Zoom 1.25, Pan 0.03 - STATIC punch, apply on beat hit. No motion.
+            -- For MOTION use Billet-Zoom-Punch-Animated.setting (live-verified
+            -- 2026-12-09 on Studio 21.2.1.7: Transform Size keyframed
+            -- 1.00 @0 -> 1.18 @4 -> 1.00 @8 via fusion_comp add_keyframe).
+            -- Billet Audio Works Quick Editor v1.0.0. Installs to Fusion/Templates/Edit/Billet Audio Works.
+        },
+        ViewInfo = OperatorInfo { Pos = { 550, 100 } },
+    }
+}

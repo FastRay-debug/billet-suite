@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Billet LUNA Bridge</title>
+  <style>
+    :root { color-scheme: dark; --accent: #ff8c1a; --bg: #0d0d0f; --panel: #1a1a1e; --line: #2e2e34; }
+    body { margin: 0; background: var(--bg); color: #e8e8ea; font: 14px -apple-system, "Segoe UI", Helvetica, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+    header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+    header h1 { font-size: 15px; margin: 0; letter-spacing: .04em; }
+    header h1 span { color: var(--accent); }
+    header button { font: inherit; background: #2a2a30; color: #e8e8ea; border: 1px solid #444; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+    header button.on { background: var(--accent); color: #000; border-color: var(--accent); }
+    #location { font: 600 20px Menlo, Consolas, monospace; color: var(--accent); }
+    #status { margin-left: auto; color: #999; font-size: 12px; }
+    main { flex: 1; overflow: auto; padding: 12px 14px; }
+    .track { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #232328; }
+    .track .name { flex: 1; }
+    .track button { font: 11px -apple-system, "Segoe UI", sans-serif; width: 28px; height: 22px; background: #2a2a30; color: #ccc; border: 1px solid #444; border-radius: 4px; cursor: pointer; }
+    .track button.on { background: var(--accent); color: #000; border-color: var(--accent); }
+    .track .gain { color: #999; font-family: Menlo, Consolas, monospace; min-width: 60px; text-align: right; }
+    #bridge { color: #999; font-size: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+    #bridge b { color: #8fd18f; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>BILLET <span>LUNA BRIDGE</span></h1>
+    <button id="play">Play</button>
+    <button id="stop">Stop</button>
+    <div id="location">-|-|---</div>
+    <div id="status">connecting...</div>
+  </header>
+  <main id="tracks"></main>
+  <div id="bridge">Bridge: <span id="bridge-status">starting…</span> — the Billet MCP Gateway drives this session on 127.0.0.1:8790 when the bridge server is running.</div>
+  <script src="vendor/luna.global.js"></script>
+  <script src="logic.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,427 @@
+{
+  "preset": "FinalCut",
+  "display_name": "Final Cut Pro",
+  "version": "1.0.0",
+  "description": "Final Cut-style: B = Blade, I/O = Mark In/Out, Space = play, Z = zoom tool (kept as Shift+Z here for Zoom to Fit). Billet actions move to Shift+letter where needed.",
+  "locked": [
+    "FullscreenPanel",
+    "SecondMonitor",
+    "KillSwitch"
+  ],
+  "note": "Locked shortcuts (~ fullscreen, Ctrl+~ second monitor, Ctrl+Shift+K Kill Switch) are the same in EVERY preset, in ALL Billet software. They cannot be rebound.",
+  "bindings": {
+    "MakeMyEdit": {
+      "key": "M",
+      "modifiers": [],
+      "label": "Make My Edit",
+      "category": "One-click"
+    },
+    "FindGoodBits": {
+      "key": "G",
+      "modifiers": [],
+      "label": "Find The Good Bits",
+      "category": "One-click"
+    },
+    "CleanUp": {
+      "key": "O",
+      "modifiers": [
+        "Shift"
+      ],
+      "label": "Clean Up My Project",
+      "category": "One-click"
+    },
+    "SyncAudio": {
+      "key": "S",
+      "modifiers": [
+        "Shift"
+      ],
+      "label": "Sync Audio",
+      "category": "One-click"
+    },
+    "Tighten": {
+      "key": "T",
+      "modifiers": [
+        "Shift"
+      ],
+      "label": "Tighten It (cut silences)",
+      "category": "One-click"
+    },
+    "Captions": {
+      "key": "C",
+      "modifiers": [
+        "Shift"
+      ],
+      "label": "Add Captions",
+      "category": "One-click"
+    },
+    "FindSong": {
+      "key": "F",
+      "modifiers": [],
+      "label": "Find My Song",
+      "category": "One-click"
+    },
+    "FixAudio": {
+      "key": "A",
+      "modifiers": [],
+      "label": "Fix My Audio",
+      "category": "One-click"
+    },
+    "Vertical": {
+      "key": "V",
+      "modifiers": [],
+      "label": "Vertical 9:16",
+      "category": "Export"
+    },
+    "ExportAll": {
+      "key": "E",
+      "modifiers": [],
+      "label": "Export All formats",
+      "category": "Export"
+    },
+    "FindMedia": {
+      "key": "R",
+      "modifiers": [],
+      "label": "Find My Media",
+      "category": "One-click"
+    },
+    "NewVersion": {
+      "key": "N",
+      "modifiers": [],
+      "label": "New Version",
+      "category": "One-click"
+    },
+    "PostPack": {
+      "key": "P",
+      "modifiers": [],
+      "label": "Make My Post Pack",
+      "category": "Social"
+    },
+    "BeatCut": {
+      "key": "B",
+      "modifiers": [
+        "Shift"
+      ],
+      "label": "Beat Cut",
+      "category": "Editing"
+    },
+    "PlayPause": {
+      "key": "Space",
+      "modifiers": [],
+      "label": "Play / Pause",
+      "category": "Transport"
+    },
+    "PlayReverse": {
+      "key": "J",
+      "modifiers": [],
+      "label": "Play reverse (shuttle)",
+      "category": "Transport"
+    },
+    "PlayForward": {
+      "key": "L",
+      "modifiers": [],
+      "label": "Play forward (shuttle)",
+      "category": "Transport"
+    },
+    "Stop": {
+      "key": "K",
+      "modifiers": [],
+      "label": "Stop / Pause",
+      "category": "Transport"
+    },
+    "MarkIn": {
+      "key": "I",
+      "modifiers": [],
+      "label": "Mark In",
+      "category": "Editing"
+    },
+    "MarkOut": {
+      "key": "O",
+      "modifiers": [],
+      "label": "Mark Out",
+      "category": "Editing"
+    },
+    "GoToStart": {
+      "key": "Home",
+      "modifiers": [],
+      "label": "Go to start",
+      "category": "Transport"
+    },
+    "GoToEnd": {
+      "key": "End",
+      "modifiers": [],
+      "label": "Go to end",
+      "category": "Transport"
+    },
+    "PrevClip": {
+      "key": "PageUp",
+      "modifiers": [],
+      "label": "Previous clip",
+      "category": "Editing"
+    },
+    "NextClip": {
+      "key": "PageDown",
+      "modifiers": [],
+      "label": "Next clip",
+      "category": "Editing"
+    },
+    "NudgeLeft": {
+      "key": "OemComma",
+      "modifiers": [],
+      "label": "Nudge clip left 1 frame",
+      "category": "Editing"
+    },
+    "NudgeRight": {
+      "key": "OemPeriod",
+      "modifiers": [],
+      "label": "Nudge clip right 1 frame",
+      "category": "Editing"
+    },
+    "CutBlade": {
+      "key": "B",
+      "modifiers": [],
+      "label": "Blade / cut at playhead",
+      "category": "Editing"
+    },
+    "SplitAtPlayhead": {
+      "key": "X",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Split at playhead",
+      "category": "Editing"
+    },
+    "RippleDelete": {
+      "key": "Delete",
+      "modifiers": [
+        "Shift"
+      ],
+      "label": "Ripple delete",
+      "category": "Editing"
+    },
+    "DeleteClip": {
+      "key": "Delete",
+      "modifiers": [],
+      "label": "Delete clip",
+      "category": "Editing"
+    },
+    "Undo": {
+      "key": "Z",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Undo",
+      "category": "Editing"
+    },
+    "Redo": {
+      "key": "Y",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Redo",
+      "category": "Editing"
+    },
+    "Save": {
+      "key": "S",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Save project",
+      "category": "Editing"
+    },
+    "SelectAll": {
+      "key": "A",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Select all",
+      "category": "Editing"
+    },
+    "Deselect": {
+      "key": "A",
+      "modifiers": [
+        "Ctrl",
+        "Shift"
+      ],
+      "label": "Deselect all",
+      "category": "Editing"
+    },
+    "DuplicateClip": {
+      "key": "D",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Duplicate clip",
+      "category": "Editing"
+    },
+    "ZoomInTimeline": {
+      "key": "OemPlus",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Zoom timeline in",
+      "category": "View"
+    },
+    "ZoomOutTimeline": {
+      "key": "OemMinus",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Zoom timeline out",
+      "category": "View"
+    },
+    "ZoomToFit": {
+      "key": "Z",
+      "modifiers": [
+        "Shift"
+      ],
+      "label": "Zoom timeline to fit",
+      "category": "View"
+    },
+    "NextStyle": {
+      "key": "OemCloseBrackets",
+      "modifiers": [],
+      "label": "Next character style",
+      "category": "Styles"
+    },
+    "PrevStyle": {
+      "key": "OemOpenBrackets",
+      "modifiers": [],
+      "label": "Previous character style",
+      "category": "Styles"
+    },
+    "ApplyGrade": {
+      "key": "G",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Apply Billet grade",
+      "category": "Colour"
+    },
+    "ApplyZoomPunch": {
+      "key": "D1",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Apply Zoom Punch effect",
+      "category": "Effects"
+    },
+    "ApplyShake": {
+      "key": "D2",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Apply Shake effect",
+      "category": "Effects"
+    },
+    "ApplyFlash": {
+      "key": "D3",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Apply Flash Frame effect",
+      "category": "Effects"
+    },
+    "ApplyGlitch": {
+      "key": "D4",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Apply Glitch / RGB effect",
+      "category": "Effects"
+    },
+    "AddTitle": {
+      "key": "T",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Add title / text pop",
+      "category": "Effects"
+    },
+    "AddTransition": {
+      "key": "T",
+      "modifiers": [
+        "Ctrl",
+        "Shift"
+      ],
+      "label": "Add transition",
+      "category": "Effects"
+    },
+    "ToggleBrainless": {
+      "key": "B",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Toggle Brainless Mode (3 panels)",
+      "category": "View"
+    },
+    "ToggleSchoolMode": {
+      "key": "S",
+      "modifiers": [
+        "Ctrl",
+        "Shift"
+      ],
+      "label": "Toggle School Mode",
+      "category": "Modes"
+    },
+    "ToggleTeachingMode": {
+      "key": "F9",
+      "modifiers": [],
+      "label": "Toggle Teaching Mode",
+      "category": "Modes"
+    },
+    "ToggleLowGraphics": {
+      "key": "F10",
+      "modifiers": [],
+      "label": "Toggle Low Graphics Mode",
+      "category": "Modes"
+    },
+    "OpenShortcuts": {
+      "key": "OemComma",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Open Keyboard Shortcuts map",
+      "category": "View"
+    },
+    "OpenExplodedView": {
+      "key": "E",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Open Exploded View",
+      "category": "View"
+    },
+    "ToggleSocialBrowser": {
+      "key": "B",
+      "modifiers": [
+        "Ctrl",
+        "Shift"
+      ],
+      "label": "Toggle social browser panel",
+      "category": "Social"
+    },
+    "FullscreenPanel": {
+      "key": "OemTilde",
+      "modifiers": [],
+      "label": "Fullscreen hovered/clicked panel",
+      "category": "View (LOCKED)"
+    },
+    "SecondMonitor": {
+      "key": "OemTilde",
+      "modifiers": [
+        "Ctrl"
+      ],
+      "label": "Send panel to second monitor",
+      "category": "View (LOCKED)"
+    },
+    "KillSwitch": {
+      "key": "K",
+      "modifiers": [
+        "Ctrl",
+        "Shift"
+      ],
+      "label": "KILL SWITCH \u2014 kill all Billet, restart clean",
+      "category": "System (LOCKED)"
+    }
+  }
+}

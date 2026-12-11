@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Billet Quick Editor v1.0.18 - new look preview (Look A Gunmetal Orange)</title>
+<style>
+body{background:#0E0E12;color:#EDEDEF;font-family:"Segoe UI",Arial,sans-serif;margin:0;padding:16px}
+h1{color:#FF6B1A;font-size:22px;margin:0 0 4px} p{color:#AAAAAA;max-width:1100px}
+.win{max-width:1180px;margin:14px auto;border:1px solid #3A3A42;border-radius:12px;overflow:hidden;background:#0E0E12}
+.kill{background:linear-gradient(#E02020,#A31212);color:#fff;font-weight:900;text-align:center;padding:9px;box-shadow:0 0 16px rgba(255,32,32,.5)}
+header{background:linear-gradient(#2E2E35,#141417);border-bottom:2px solid #FF6B1A;display:flex;align-items:center;gap:14px;padding:12px 16px;box-shadow:0 0 16px rgba(255,107,26,.35)}
+.dial{width:58px;height:58px;border-radius:50%;border:3px solid #FF6B1A;background:radial-gradient(circle at 35% 30%,#4A4A52,#1A1A1F 70%,#0E0E12);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#FF6B1A;box-shadow:0 0 12px rgba(255,107,26,.6);flex:none}
+header h2{margin:0;color:#FF6B1A;font-size:24px;font-weight:900;letter-spacing:.5px}
+header small{color:#AAAAAA}
+.pill{border:1px solid #FF6B1A;border-radius:14px;padding:5px 12px;color:#FF8A3D;font-weight:700;margin-left:auto}
+.exp{background:linear-gradient(#FF8A3D,#D94E00);color:#fff;font-weight:900;border:0;border-radius:6px;padding:9px 16px}
+.cols{display:grid;grid-template-columns:290px 1fr 290px;gap:10px;padding:10px}
+.panel{background:linear-gradient(#26262C,#17171B);border:1px solid #3A3A42;border-radius:10px;padding:12px;min-height:520px}
+.panel h3{margin:0 0 2px;font-size:14px}.rule{height:2px;background:#FF6B1A;border-radius:1px;margin:4px 0 12px}
+label{color:#C9C9CE;font-size:12px;display:block;margin-top:8px}
+input,select{width:100%;box-sizing:border-box;background:#1E1E24;color:#fff;border:1px solid #3A3A42;padding:7px;border-radius:4px;margin-top:2px}
+.preview{background:#000;border:2px solid #FF6B1A;border-radius:8px;height:140px;display:flex;align-items:center;justify-content:center;color:#AAAAAA;position:relative}
+.preview .badge{position:absolute;top:8px;right:8px;background:#1A1A1F;border:1px solid #FF6B1A;color:#FF8A3D;font-weight:700;font-size:11px;padding:4px 8px;border-radius:4px}
+.wave{background:#1A1A1F;border:1px solid #33333A;border-radius:8px;padding:10px;margin-top:10px}
+.knobs{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:10px;text-align:center}
+.knob{width:52px;height:52px;border-radius:50%;border:3px solid #FF6B1A;background:radial-gradient(circle at 35% 30%,#4A4A52,#1A1A1F 70%);margin:0 auto}
+.gauge{border:1px solid #FF6B1A;border-radius:8px;background:#1A1A1F;padding:8px;color:#FF8A3D;font-weight:700}
+.gauge b{font-size:30px;color:#FF6B1A;display:block}
+.chips{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-top:10px}
+.chips div{border:1px solid #33333A;border-radius:6px;background:#1E1E24;padding:7px;text-align:center;font-weight:700;font-size:12px}
+.chips div:first-child{border-color:#FF6B1A}
+.run{background:linear-gradient(#FF8A3D,#D94E00);color:#fff;font-weight:900;font-size:16px;border:0;border-radius:8px;padding:13px;width:100%;margin-top:10px;box-shadow:0 0 14px rgba(255,107,26,.55)}
+footer{background:linear-gradient(#2E2E35,#141417);border:1px solid #3A3A42;border-radius:8px;margin:0 10px 10px;padding:9px 14px;display:flex;justify-content:space-between;color:#FF8A3D;font-weight:700}
+img.ref{max-width:1180px;width:100%;border:1px solid #3A3A42;border-radius:10px;display:block;margin:14px auto}
+</style></head><body>
+<h1>Billet Quick Editor v1.0.18 — new look preview</h1>
+<p>Rebuilt GUI in <b>BilletQuickEditor.ps1</b> to the approved Look A Gunmetal Orange / look-v3 smart UI. This HTML is a <b>preview only</b> — the real GUI is the WPF window in the PS1. All control names, handlers, shortcuts, Kill Switch, skins, social browser and tilde-fullscreen are unchanged. Dials, waveform and Hook Score are visual; Hook Score shows “—” until a run scores it (no fake numbers), header meters show “—” (no fake CPU/GPU/RAM).</p>
+<div class="win">
+<div class="kill">KILL SWITCH - kill all Billet processes + restart clean&nbsp;&nbsp;(Ctrl+Shift+K)</div>
+<header><div class="dial">B</div><div><h2>BILLET AUDIO WORKS</h2><small>VIDEO EDITOR &nbsp;•&nbsp; EDIT &nbsp;•&nbsp; COLOR &nbsp;•&nbsp; AUDIO &nbsp;•&nbsp; EXPORT<br>Auto-edit for Studio - beat cuts, anime effects, power grades. Safe mode: never touches Timeline 1.</small></div><span class="pill">✦ Brainless Mode</span><button class="exp">Export 4K →</button></header>
+<div class="cols">
+<div class="panel"><h3>■ FOOTAGE • SETUP</h3><div class="rule"></div>
+<label>Studio project</label><input value="Bay 8 Studio Miami">
+<label>Source bin in Studio</label><input value="Bay8 Fx30">
+<label>Mode / template - all 9</label><select><option>Social</option><option>Anime</option><option>Goku</option></select>
+<label>How many clips? 10</label><input type="range" value="10">
+<label>Clip length (seconds)</label><input value="8">
+<label>Song (optional)</label><input value="">
+<p style="font-size:12px">☑ Vertical 1080x1920 &nbsp; ☑ Fast mode &nbsp; ☑ Brainless Mode<br>☑ School Mode &nbsp; ☑ Low Graphics Mode</p>
+<label>Skin</label><select><option>Gunmetal Orange</option><option>Carbon Gold</option><option>Blueprint Cyan</option><option>Bunker Dark</option></select>
+</div>
+<div class="panel"><h3>▶ PREVIEW • TIMELINE • BRAINLESS MODE</h3><div class="rule"></div>
+<div class="preview"><span class="badge">✦ AI BEST MOMENT</span>PREVIEW — your cut plays here after Build<br><span style="position:absolute;left:10px;bottom:8px;color:#FF8A3D;font-weight:700">00:00:00 / 00:00:00</span></div>
+<div class="wave"><b>TIMELINE — Snap: On • Beat Sync: ON • AI Cuts: —</b>
+<svg width="100%" height="56" viewBox="0 0 520 56" preserveAspectRatio="none"><polyline points="0,28 12,16 24,40 36,10 48,34 60,22 72,44 84,14 96,32 108,20 120,42 132,8 144,30 156,24 168,40 180,12 192,34 204,22 216,44 228,16 240,32 252,20 264,40 276,10 288,34 300,24 312,42 324,14 336,30 348,22 360,40 372,8 384,32 396,20 408,44 420,16 432,34 444,24 456,40 468,12 480,30 492,22 504,40 520,28" fill="none" stroke="#FF6B1A" stroke-width="2"/></svg>
+<span style="color:#FF8A3D;font-size:11px">◆ CUT 01 &nbsp;&nbsp;&nbsp; ◆ CUT 02 &nbsp;&nbsp;&nbsp; ◆ CUT 03</span><br><span style="color:#AAAAAA;font-size:11px">V1 Video<br>A1 Audio</span></div>
+<div class="knobs"><div><div class="knob"></div>CUT</div><div><div class="knob"></div>GRADE</div><div><div class="knob"></div>SOUND</div><div class="gauge">AI HOOK SCORE<b>—</b><span style="font-size:10px;color:#AAAAAA">Build My Edit to score the hook</span></div></div>
+<div class="chips"><div>✦ Zoom Punch</div><div>Shake</div><div>Flash</div><div>Glitch</div></div>
+<button class="run">Build my edit&nbsp;&nbsp;(M)</button>
+<p style="font-size:12px">Find Good Bits (G) • Clean Up (O) • Sync Audio (S) • Tighten It (T) • Captions (C) • … Beat Cut (B)</p>
+</div>
+<div class="panel"><h3>(o) SOCIAL BROWSER • TIKTOK</h3><div class="rule"></div>
+<p style="font-size:12px">Browse your profiles next to the timeline. Browse + plan + export only — do NOT log into social accounts from this GUI.</p>
+<p><button class="exp" style="padding:7px 12px">TikTok</button> <button style="background:#222228;color:#fff;border:1px solid #444;padding:7px 12px;border-radius:6px">Instagram</button> <button style="background:#222228;color:#fff;border:1px solid #444;padding:7px 12px;border-radius:6px">YouTube</button></p>
+<div style="background:#000;border:1px solid #333;border-radius:6px;height:180px;display:flex;align-items:center;justify-content:center;color:#666">browser starts EMPTY</div>
+<p style="font-size:12px">Trending sounds: Three Step - Fast Ray (~114 BPM)</p>
+<div style="border:1px solid #FF6B1A;border-radius:8px;background:#1A1A1F;padding:10px"><b>POST TO</b><br><span style="color:#AAAAAA;font-size:12px">TikTok • Instagram • YouTube Shorts — via Export All / Post Pack (P). No login in this window.</span></div>
+</div>
+</div>
+<footer><span>00:00:00 / 00:00:00 • 24fps • 1920x1080</span><span>|&lt;&lt; &nbsp; &lt;&lt; &nbsp; &gt; &nbsp; &gt;&gt;|</span><span style="color:#AAAAAA">hover + ~ fullscreen &nbsp;|&nbsp; Ctrl+~ second monitor</span></footer>
+</div>
+<h1 style="margin-top:26px">Approved reference — look-v3 smart UI</h1>
+<img class="ref" src="look-v3/media-generation-billet-quick-editor-look-v3-smart-ui-0-8c2cb88a-374f-4cc1-bd68-4a9a8eea919b.jpg" alt="Approved look-v3 smart UI render">
+</body></html>

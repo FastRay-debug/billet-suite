@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+// MOCK ONLY — test harness for the Billet PTSL bridge.
+// This is NOT Avid's ptsl.proto. It defines the same service/RPC/message
+// names the bridge uses, with plausible fields, so the bridge's full
+// path (probe -> secure channel -> RPC -> JSON reply) can be tested on
+// Linux with no Pro Tools and no Avid SDK.
+//
+// Real stubs come from the Avid SDK: see generate_ptsl_stubs.py.
+// Never ship this mock as the real stubs, and never claim a mock test
+// proves Pro Tools works — it only proves the bridge code works.
+
+package ptsl;
+
+service PTSL {
+  rpc GetSessionInfo(GetSessionInfoRequest) returns (GetSessionInfoResponse);
+  rpc OpenSession(OpenSessionRequest) returns (OpenSessionResponse);
+  rpc CloseSession(CloseSessionRequest) returns (CloseSessionResponse);
+  rpc SaveSession(SaveSessionRequest) returns (SaveSessionResponse);
+  rpc CreateTrack(CreateTrackRequest) returns (CreateTrackResponse);
+  rpc DeleteTracks(DeleteTracksRequest) returns (DeleteTracksResponse);
+  rpc SetTrackProperties(SetTrackPropertiesRequest) returns (SetTrackPropertiesResponse);
+  rpc ImportAudio(ImportAudioRequest) returns (ImportAudioResponse);
+  rpc SetPlaybackState(SetPlaybackStateRequest) returns (SetPlaybackStateResponse);
+  rpc GetPlaybackState(GetPlaybackStateRequest) returns (GetPlaybackStateResponse);
+  rpc CreateMemoryLocation(CreateMemoryLocationRequest) returns (CreateMemoryLocationResponse);
+  rpc EditTimeline(EditTimelineRequest) returns (EditTimelineResponse);
+  rpc ExportStems(ExportStemsRequest) returns (ExportStemsResponse);
+  rpc BounceMix(BounceMixRequest) returns (BounceMixResponse);
+}
+
+message GetSessionInfoRequest {}
+message GetSessionInfoResponse {
+  string session_name = 1;
+  string session_path = 2;
+  double sample_rate = 3;
+  int32 bit_depth = 4;
+  double tempo = 5;
+  string timecode_rate = 6;
+  double length = 7;
+}
+
+message OpenSessionRequest { string session_path = 1; }
+message OpenSessionResponse { bool opened = 1; }
+message CloseSessionRequest { bool save_first = 1; }
+message CloseSessionResponse { bool closed = 1; }
+message SaveSessionRequest {}
+message SaveSessionResponse { bool saved = 1; }
+
+message CreateTrackRequest {
+  string name = 1;
+  string track_type = 2;
+  int32 count = 3;
+}
+message CreateTrackResponse { repeated string created = 1; }
+message DeleteTracksRequest { repeated string track_names = 1; }
+message DeleteTracksResponse { repeated string deleted = 1; }
+
+message SetTrackPropertiesRequest {
+  string track = 1;
+  double volume = 2;
+  double pan = 3;
+  bool mute = 4;
+  bool solo = 5;
+  bool record_enable = 6;
+}
+message SetTrackPropertiesResponse { string track = 1; }
+
+message ImportAudioRequest { repeated string files = 1; }
+message ImportAudioResponse { repeated string imported = 1; }
+
+message SetPlaybackStateRequest { string state = 1; }
+message SetPlaybackStateResponse { string state = 1; }
+message GetPlaybackStateRequest {}
+message GetPlaybackStateResponse {
+  string state = 1;
+  bool is_playing = 2;
+  bool is_recording = 3;
+  double playhead_seconds = 4;
+}
+
+message CreateMemoryLocationRequest {
+  string name = 1;
+  string timecode = 2;
+  string comment = 3;
+}
+message CreateMemoryLocationResponse { string name = 1; }
+
+message EditTimelineRequest {
+  string action = 1;
+  string timecode = 2;
+  string track = 3;
+}
+message EditTimelineResponse { string action = 1; }
+
+message ExportStemsRequest {
+  string format = 1;
+  string output_dir = 2;
+}
+message ExportStemsResponse { repeated string files = 1; }
+message BounceMixRequest {
+  string format = 1;
+  string output_path = 2;
+}
+message BounceMixResponse { string output_path = 1; }

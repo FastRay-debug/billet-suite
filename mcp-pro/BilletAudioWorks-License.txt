@@ -1,0 +1,29 @@
+BILLET AUDIO WORKS - BILLET MCP PRO BRIDGE
+Version 1.0.0
+
+This installer sets up the Billet MCP Pro bridge on your computer
+so the Muse assistant can work in Studio over your private
+Tailscale network. It was built by Billet Audio Works for Fast.
+
+WHAT IT INSTALLS
+- The open-source MCP bridge (samuelgursky/davinci-resolve-mcp),
+  installed with its own Python environment. That bridge is covered by its
+  own licence (see the LICENSE file in the bridge folder after install).
+- A Billet Audio Works system tray app that starts and stops the bridge
+  server in the background, with no console window.
+- Desktop, Start Menu and optional Startup shortcuts.
+
+WHAT IT DOES NOT DO
+- It does not download or install Studio itself. You need
+  Studio 18.5 or newer already installed.
+- It does not change, move or delete any of your Studio projects,
+  timelines or media. Uninstalling never deletes your projects.
+- It does not send your files anywhere. The bridge only listens on
+  your own machine and your private Tailscale network.
+- It does not hardcode or transmit your bearer token. A fixed token,
+  if you choose that option, is generated once on your machine, stored
+  only there, and only ever travels over your private Tailscale.
+
+By installing this software you agree to use it only on your own
+computer and your own Studio projects. Billet Audio Works
+provides it as-is, without warranty of any kind.

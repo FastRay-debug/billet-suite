@@ -1,0 +1,404 @@
+{
+  "addon": "Billet LUNA Bridge",
+  "base_url": "http://127.0.0.1:8790",
+  "endpoints": [
+    {
+      "description": "Tracks, inserts, free slots, markers, tempo, loop for the open session (Spark MCP shape).",
+      "errors": [
+        "no_session_open",
+        "luna_not_running"
+      ],
+      "gateway_tool": "luna_session_brief",
+      "method": "GET",
+      "path": "/session_brief",
+      "request": {},
+      "response": {
+        "loop": {
+          "enabled": "boolean",
+          "end": "string",
+          "start": "string (timecode/bars)"
+        },
+        "markers": [
+          {
+            "name": "string",
+            "position": "string"
+          }
+        ],
+        "ok": true,
+        "session": "string (session name)",
+        "tempo_bpm": "number",
+        "tracks": [
+          {
+            "free_slots": "integer",
+            "inserts": [
+              "string"
+            ],
+            "name": "string",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "description": "Open session: tracks, clips, tempo, transport state.",
+      "errors": [
+        "no_session_open",
+        "luna_not_running"
+      ],
+      "gateway_tool": "luna_session_info",
+      "method": "GET",
+      "path": "/session_info",
+      "request": {},
+      "response": {
+        "ok": true,
+        "sample_rate": "integer",
+        "session": "string",
+        "tempo_bpm": "number",
+        "tracks": [
+          {
+            "clips": "integer",
+            "name": "string",
+            "type": "string"
+          }
+        ],
+        "transport": "string (stopped|playing|recording)"
+      }
+    },
+    {
+      "description": "Transport: play / stop / record / loop on-off, go to a marker.",
+      "errors": [
+        "no_session_open",
+        "unknown_action"
+      ],
+      "gateway_tool": "luna_transport",
+      "method": "POST",
+      "path": "/transport",
+      "request": {
+        "action": "string, required: play | stop | record | loop_on | loop_off",
+        "marker": "string, optional: marker name to jump to"
+      },
+      "response": {
+        "ok": true,
+        "transport": "string (new state)"
+      }
+    },
+    {
+      "description": "Track names, type, level, pan, mute, solo, colour.",
+      "errors": [
+        "no_session_open"
+      ],
+      "gateway_tool": "luna_track_list",
+      "method": "GET",
+      "path": "/track_list",
+      "request": {},
+      "response": {
+        "ok": true,
+        "tracks": [
+          {
+            "colour": "string",
+            "level": "number 0-1",
+            "mute": "boolean",
+            "name": "string",
+            "pan": "number -1..1",
+            "solo": "boolean",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "description": "Set fader / pan / mute / solo on a track.",
+      "errors": [
+        "no_session_open",
+        "track_not_found"
+      ],
+      "gateway_tool": "luna_set_track",
+      "method": "POST",
+      "path": "/set_track",
+      "request": {
+        "fader": "number 0-1, optional",
+        "mute": "boolean, optional",
+        "pan": "number -1..1, optional",
+        "solo": "boolean, optional",
+        "track": "string, required: name or index"
+      },
+      "response": {
+        "applied": {
+          "fader": "number",
+          "mute": "boolean",
+          "pan": "number",
+          "solo": "boolean"
+        },
+        "ok": true,
+        "track": "string"
+      }
+    },
+    {
+      "description": "Bounce the mix (or a selection) to audio in the exports folder.",
+      "errors": [
+        "no_session_open",
+        "render_failed"
+      ],
+      "gateway_tool": "luna_render",
+      "method": "POST",
+      "path": "/render",
+      "request": {
+        "format": "string, optional: wav | mp3, default wav",
+        "selection": "string, optional: range/marker name, default whole mix"
+      },
+      "response": {
+        "file": "string (output path)",
+        "ok": true
+      }
+    },
+    {
+      "description": "Export all versions at once: mix, instrumental, acapella, TV mix, stems.",
+      "errors": [
+        "no_session_open",
+        "export_failed"
+      ],
+      "gateway_tool": "luna_export_stems",
+      "method": "POST",
+      "path": "/export_stems",
+      "request": {
+        "versions": [
+          "string, optional: mix | instrumental | acapella | tv_mix | stems \u2014 default all"
+        ]
+      },
+      "response": {
+        "files": [
+          "string (output paths)"
+        ],
+        "ok": true
+      }
+    },
+    {
+      "description": "Edit MIDI notes on a track via the SDK (live MIDI, not audio).",
+      "errors": [
+        "no_session_open",
+        "track_not_found",
+        "not_a_midi_track"
+      ],
+      "gateway_tool": "luna_midi_edit",
+      "method": "POST",
+      "path": "/midi_edit",
+      "request": {
+        "notes": [
+          {
+            "duration": "number (beats)",
+            "pitch": "integer (MIDI note number)",
+            "start": "number (beats)",
+            "velocity": "integer 0-127"
+          }
+        ],
+        "track": "string, required"
+      },
+      "response": {
+        "notes_written": "integer",
+        "ok": true,
+        "track": "string"
+      }
+    },
+    {
+      "description": "Spark-style: load up to 3 UADx plug-in candidates on a track, print each, Fast picks by ear. Loads existing UADx plug-ins only \u2014 the SDK cannot build DSP plug-ins.",
+      "errors": [
+        "no_session_open",
+        "track_not_found",
+        "plugin_not_found",
+        "too_many_candidates"
+      ],
+      "gateway_tool": "luna_plugin_shootout",
+      "method": "POST",
+      "path": "/plugin_shootout",
+      "request": {
+        "candidates": [
+          "string, required, max 3: UADx plug-in names"
+        ],
+        "track": "string, required"
+      },
+      "response": {
+        "ok": true,
+        "prints": [
+          {
+            "file": "string (print path)",
+            "plugin": "string"
+          }
+        ],
+        "track": "string"
+      }
+    },
+    {
+      "description": "Close the open session. Never discards unsaved work silently \u2014 save_first defaults to false and the Add On refuses to close a dirty session unless save_first is true.",
+      "errors": [
+        "no_session_open",
+        "unsaved_changes"
+      ],
+      "gateway_tool": "luna_close_session",
+      "method": "POST",
+      "path": "/close_session",
+      "request": {
+        "save_first": "boolean, optional, default false"
+      },
+      "response": {
+        "closed": "string (session name)",
+        "ok": true
+      }
+    },
+    {
+      "description": "Save the open session.",
+      "errors": [
+        "no_session_open",
+        "save_failed"
+      ],
+      "gateway_tool": "luna_save_session",
+      "method": "POST",
+      "path": "/save_session",
+      "request": {},
+      "response": {
+        "ok": true,
+        "saved": "string (session name)"
+      }
+    },
+    {
+      "description": "Create a track in the open session.",
+      "errors": [
+        "no_session_open",
+        "unknown_track_type"
+      ],
+      "gateway_tool": "luna_create_track",
+      "method": "POST",
+      "path": "/create_track",
+      "request": {
+        "count": "integer, optional, default 1",
+        "name": "string, optional",
+        "type": "string, optional: audio | midi | instrument | bus, default audio"
+      },
+      "response": {
+        "created": [
+          "string (track names)"
+        ],
+        "ok": true
+      }
+    },
+    {
+      "description": "Set the session tempo.",
+      "errors": [
+        "no_session_open",
+        "tempo_out_of_range"
+      ],
+      "gateway_tool": "luna_set_tempo",
+      "method": "POST",
+      "path": "/set_tempo",
+      "request": {
+        "bpm": "number, required, 20-300"
+      },
+      "response": {
+        "ok": true,
+        "tempo_bpm": "number"
+      }
+    },
+    {
+      "description": "Add an audio or MIDI clip to a track at a position.",
+      "errors": [
+        "no_session_open",
+        "track_not_found",
+        "file_not_found",
+        "type_mismatch"
+      ],
+      "gateway_tool": "luna_add_clip",
+      "method": "POST",
+      "path": "/add_clip",
+      "request": {
+        "file": "string, optional: audio file path (audio clips)",
+        "length": "number, optional: length in beats",
+        "notes": [
+          "object, optional: MIDI notes, same shape as /midi_edit"
+        ],
+        "position": "number, optional: start in beats, default 0",
+        "track": "string, required",
+        "type": "string, required: audio | midi"
+      },
+      "response": {
+        "clip": "string (clip id/name)",
+        "ok": true,
+        "track": "string"
+      }
+    },
+    {
+      "description": "Write or read automation (volume / pan / plug-in parameter) on a track.",
+      "errors": [
+        "no_session_open",
+        "track_not_found",
+        "parameter_not_found"
+      ],
+      "gateway_tool": "luna_automation",
+      "method": "POST",
+      "path": "/automation",
+      "request": {
+        "mode": "string, optional: read | write, default read",
+        "parameter": "string, required: volume | pan | <plug-in parameter name>",
+        "points": [
+          {
+            "time": "number (beats)",
+            "value": "number"
+          }
+        ],
+        "track": "string, required"
+      },
+      "response": {
+        "ok": true,
+        "parameter": "string",
+        "points": [
+          {
+            "time": "number",
+            "value": "number"
+          }
+        ],
+        "track": "string"
+      }
+    },
+    {
+      "description": "List .luna sessions on disk. Gateway-side (reads the folder); the Add On is not needed for this one.",
+      "errors": [
+        "folder_not_found"
+      ],
+      "gateway_tool": "luna_list_sessions",
+      "method": "GET",
+      "path": "/list_sessions",
+      "request": {
+        "folder": "string, optional, default C:\\Rap Tyght"
+      },
+      "response": {
+        "ok": true,
+        "sessions": [
+          {
+            "name": "string",
+            "path": "string",
+            "tempo_bpm": "number|null",
+            "tracks": "integer|null"
+          }
+        ]
+      }
+    },
+    {
+      "description": "Open a .luna session in LUNA.",
+      "errors": [
+        "file_not_found",
+        "open_failed"
+      ],
+      "gateway_tool": "luna_open_session",
+      "method": "POST",
+      "path": "/open_session",
+      "request": {
+        "path": "string, required: .luna session path"
+      },
+      "response": {
+        "ok": true,
+        "session": "string"
+      }
+    }
+  ],
+  "note": "Exact HTTP contract the Billet LUNA Bridge SERVER implements (server/luna-bridge-server.mjs, Node, 127.0.0.1:8790). The Add On panel is a web page and cannot listen on a port \u2014 the server loads the LUNA Builder SDK, connects to LUNA engine on localhost:4718, and serves these endpoints for the gateway only. Every endpoint returns {\"ok\": true, ...} or {\"ok\": false, \"error\": \"<code>\", \"message\": \"<plain words>\"}. No endpoint ever fakes success. render/export_stems/plugin_shootout accept \"wait\": false to return as soon as the render starts. Honest limits: no audio streaming, no DSP plug-ins, no file picker, Windows MCP pattern unproven until the checklist in README-Billet-LUNA-Bridge.md passes on the tower.",
+  "sdk": "@uaudio/luna-builder-sdk (Node 22+, LUNA 3.1.2+); bridge server 1.0.0, Add On 1.0.0",
+  "implementation": "server/luna-bridge-server.mjs + logic.js (shared with the Add On panel)"
+}
