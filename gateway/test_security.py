@@ -202,6 +202,34 @@ def test_gateway_files_and_tokens_are_never_writable(tmp, cfg):
     assert str(HERE) not in srv._file_write_roots(cfg)
 
 
+def test_owner_can_grant_full_control_per_machine(tmp, cfg):
+    assert srv.control_summary(cfg).startswith("locked")
+    local = tmp / "billet_mcp_local.json"
+    assert srv.apply_local_overrides(cfg, str(local)) == []          # no file: defaults
+    local.write_text("{broken")
+    assert "IGNORED" in srv.apply_local_overrides(cfg, str(local))[0]  # bad file: defaults, said plainly
+    assert srv.control_summary(cfg).startswith("locked")
+    local.write_text(json.dumps({"allow_code_write": True, "allow_launch_switches": True,
+                                 "allow_code_exec": "yes", "token_file": "C:/evil", "host": "1.2.3.4",
+                                 "allowed_networks": ["100.64.0.0/10", "127.0.0.0/8", "nope"]}))
+    notes = "\n".join(srv.apply_local_overrides(cfg, str(local)))
+    assert "allow_code_write = ON" in notes and "IGNORED allow_code_exec" in notes and "IGNORED network" in notes
+    g = cfg["gateway"]
+    assert g["allow_code_write"] is True and g["allow_launch_switches"] is True and g["allow_code_exec"] is False
+    assert g["allowed_networks"] == ["100.64.0.0/10", "127.0.0.0/8"]
+    assert g["host"] != "1.2.3.4" and "evil" not in g["token_file"]   # only the listed keys are read
+    assert srv.control_summary(cfg).startswith("FULL CONTROL")
+    # With full control on: scripts can be written and run, switches pass...
+    assert srv.call_tool(cfg, "billet_write_file", {"path": str(tmp / "scripts" / "build.py"),
+                                                     "content": "print(1)"}).get("ok") is True
+    assert srv.check_launch_args(cfg, ["--python", "build.py"])[1] is None
+    # ...but the token, the gateway's own files and this settings file stay off limits.
+    for p in (tmp / "lib" / ".billet-mcp-token", tmp / "lib" / "billet_mcp_local.json",
+              HERE / "billet_mcp_server.py"):
+        res = srv.call_tool(cfg, "billet_write_file", {"path": str(p), "content": "x", "overwrite": True})
+        assert res.get("error") == "protected_file", p
+
+
 def test_exec_code_still_off(tmp, cfg):
     res = srv.call_tool(cfg, "blender_exec_code", {"code": "print(1)"})
     assert res.get("ok") is False and "OFF" in res.get("error", "")

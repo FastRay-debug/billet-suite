@@ -462,7 +462,65 @@ _CODE_SUFFIXES = (
     ".sh", ".command", ".app", ".scpt", ".nsi", ".lua", ".fuse", ".setting",
     ".comp", ".sql", ".php", ".pl", ".rb", ".node", ".so", ".dylib")
 _PROTECTED_NAMES = (".billet-mcp-token", ".mcp-token", "billet_mcp_config.json",
-                    "tools.json", "approver.json")
+                    "billet_mcp_local.json", "tools.json", "approver.json")
+
+# Per-machine settings. The owner of a machine decides how much control
+# a connected agent gets, in a small file that lives on that machine
+# only: it is not in the repo, the installer never overwrites it, and
+# billet_write_file can never write it. Only these keys are read.
+LOCAL_OVERRIDE_DEFAULT = r"%LOCALAPPDATA%\Billet Audio Works\MCP\billet_mcp_local.json"
+_LOCAL_BOOL_KEYS = ("allow_code_write", "allow_launch_switches", "allow_code_exec")
+
+
+def apply_local_overrides(cfg, path=None):
+    """Merge this machine's own settings over the shipped config.
+    Returns a list of plain lines saying what was applied."""
+    g = cfg.setdefault("gateway", {})
+    path = expand_win(path or g.get("local_override_file") or LOCAL_OVERRIDE_DEFAULT)
+    try:
+        raw = Path(path).read_text(encoding="utf-8-sig")
+    except OSError:
+        return []
+    try:
+        local = json.loads(raw)
+        if not isinstance(local, dict):
+            raise ValueError("not a JSON object")
+    except Exception as exc:
+        return [f"IGNORED {path}: not valid JSON ({exc}). Shipped defaults are in use."]
+    notes = []
+    for k in _LOCAL_BOOL_KEYS:
+        if k in local:
+            if isinstance(local[k], bool):
+                g[k] = local[k]
+                notes.append(f"{k} = {'ON' if local[k] else 'OFF'}")
+            else:
+                notes.append(f"IGNORED {k}: must be true or false")
+    nets = local.get("allowed_networks")
+    if nets is not None:
+        good = []
+        for n in nets if isinstance(nets, list) else []:
+            try:
+                ipaddress.ip_network(str(n), strict=False)
+                good.append(str(n))
+            except Exception:
+                notes.append(f"IGNORED network {n!r}: not a valid network")
+        if good:
+            g["allowed_networks"] = good
+            notes.append("allowed_networks = " + ", ".join(good))
+    return [f"local settings from {path}:"] + notes if notes else []
+
+
+def control_summary(cfg):
+    """One plain line for the startup banner and status tools."""
+    on = [name for key, name in (("allow_code_write", "script writing"),
+                                 ("allow_launch_switches", "launch switches"),
+                                 ("allow_code_exec", "Blender code exec"))
+          if _gate_on(cfg, key)]
+    if len(on) >= 2 and _gate_on(cfg, "allow_code_write"):
+        return "FULL CONTROL for the token holder (" + ", ".join(on) + " ON)"
+    if on:
+        return "limited control (" + ", ".join(on) + " ON)"
+    return "locked (script writing, launch switches and code exec OFF)"
 
 
 def check_launch_args(cfg, extra_args):
@@ -3947,9 +4005,14 @@ def main():
     cfg.setdefault("studio", {})["port"] = get_bridge_port(cfg)
     print(f"Billet MCP Pro bridge port: {cfg['studio']['port']} (default 8000)",
           flush=True)
+    for _line in apply_local_overrides(cfg):
+        print(_line, flush=True)
     g = cfg.get("gateway", {})
     token, source = load_token(cfg)
     Handler.cfg, Handler.token = cfg, token
+    print("Agent control level: " + control_summary(cfg), flush=True)
+    print("Allowed networks: " + ", ".join(
+        g.get("allowed_networks") or DEFAULT_ALLOWED_NETWORKS), flush=True)
     host = args.host or g.get("host", "0.0.0.0")
     port = args.port or g.get("port", 8001)
     print(f"Billet MCP Gateway {VERSION} — http://{host}:{port}/mcp", flush=True)
