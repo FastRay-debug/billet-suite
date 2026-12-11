@@ -1,13 +1,13 @@
 BILLET SUITE ON A MAC - TEST KIT
 
 What works on a Mac in this kit
-  - The Billet Suite browser app: Control, Quick Editor (edit plans), Bridge board.
+  - The Billet Suite browser app: Control, Quick Editor (cuts to the beat and renders
+    a video; needs FFmpeg, e.g. 'brew install ffmpeg'), Bridge board.
   - The bridge and the gateway's core, as tested by the self-test.
 
 What is NOT in this kit yet
   - Remote Control (clicking and screenshots) for Mac.
   - A Mac installer. This kit runs from its folder and installs nothing.
-  - Video rendering. The Quick Editor builds an edit plan, not a finished video.
 
 You need Python 3.9 or newer. Most Macs with Xcode tools have it. If not:
 https://www.python.org/downloads/
