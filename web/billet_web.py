@@ -38,7 +38,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 HERE = Path(__file__).resolve().parent
 SUITE = HERE.parent
 DEFAULT_PORT = 8010
@@ -433,6 +433,9 @@ class App:
         song = body.get("song")
         if not song:
             raise ApiError("pick a song: tap an audio file in the footage list")
+        style = body.get("style") or "Social"
+        if style not in R.STYLES:
+            raise ApiError("unknown style")
         with self._lock:
             if any(j["state"] == "working" for j in self._jobs.values()):
                 raise ApiError("an edit is already being made: wait for it or stop it", 409)
@@ -457,14 +460,15 @@ class App:
                         infos.append(R.probe(v))
                     except R.RenderError:
                         continue
-                edit = R.build_edit(infos, beats["beats"], bpc, count, max_s)
+                edit = R.build_edit(infos, beats["beats"], bpc, count, max_s, style=style)
                 job["edit"] = dict(edit, bpm=beats["bpm"], confidence=beats["confidence"], song=beats["name"])
                 job["progress"] = 0.15; job["step"] = "cutting and rendering"
                 out_dir = self.data_dir / "jobs" / jid
                 name = "%s_%s_%s.mp4" % (project.replace(" ", "-"), aspect.replace(":", "x"), quality)
-                R.render(edit, beats["song"], out_dir / name, R.SIZES[aspect], quality,
-                         on_progress=lambda f: job.__setitem__("progress", 0.15 + 0.85 * f),
-                         should_stop=lambda: job["stop"])
+                _out, enc = R.render(edit, beats["song"], out_dir / name, R.SIZES[aspect], quality,
+                                     on_progress=lambda f: job.__setitem__("progress", 0.15 + 0.85 * f),
+                                     should_stop=lambda: job["stop"])
+                job["edit"]["encoder"] = "graphics card (NVENC)" if enc == "h264_nvenc" else "CPU"
                 R.write_edl(edit, out_dir / "edit.edl", project)
                 (out_dir / "edit.json").write_text(json.dumps(job["edit"], indent=2), encoding="utf-8")
                 job.update(state="done", step="done", progress=1.0, output=str(out_dir / name))
@@ -628,7 +632,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, dict(self.app.bridge_view(), ok=True))
             if u.path == "/api/editor/options":
                 return self._json(200, {"ok": True, "modes": MODES, "home": str(Path.home()),
-                                        "shapes": list(R.SIZES), "ffmpeg": bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),
+                                        "shapes": list(R.SIZES), "styles": list(R.STYLES),
+                                        "ffmpeg": bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),
                                         "engine": (self.app.editor_dir / "scripts" / "BilletQuickEditor-Engine.py").is_file()})
             if u.path == "/api/fs":
                 return self._json(200, dict(self.app.list_dir((q.get("path") or [""])[0]), ok=True))

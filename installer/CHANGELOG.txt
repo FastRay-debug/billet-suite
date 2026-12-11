@@ -1,5 +1,16 @@
 BILLET SUITE - CHANGELOG
 
+0.3.0 (2026-12-11)
+- Beat detection tested on 16 of Fast's real 2025 beats (82 to 206 BPM): the
+  tempo matched the BPM in the file name on all 16, within 0.02 BPM (five
+  come out as half or double time, which lands on the same beats).
+- New triplet check: dotted and triplet hi-hat patterns no longer pull the
+  tempo to 2/3 or 3/4 of the real one.
+- Styles now change the picture: each has its own colour grade, zoom punch
+  and (Anime, Goku, David Martinez) a white flash on the hit. Clean = none.
+- Renders on the NVIDIA graphics card when it works, and falls back to the
+  CPU by itself if the card is busy or fails.
+
 0.2.0 (2026-12-11)
 - First installer.
 - Quick Editor: finds the tempo and beats from the song, cuts on the beat,

@@ -7,8 +7,8 @@ downloaded models to license.
     python billet_web.py              # then open http://127.0.0.1:8010
     python billet_web.py --tailscale  # also reachable from your phone on Tailscale;
                                       # it prints a link with an access key
-    python test_web.py                # expect: 9 passed, 0 failed
-    python test_render.py             # expect: 6 passed, 0 failed (needs ffmpeg)
+    python test_web.py                # expect: 10 passed, 0 failed
+    python test_render.py             # expect: 7 passed, 0 failed (needs ffmpeg)
 
 | Screen | What it does today |
 | --- | --- |
@@ -18,14 +18,10 @@ downloaded models to license.
 
 Known limits, said plainly:
 
-- Beat detection fits a steady-tempo grid to the drum hits. It is proven on test songs made at known tempos (87.5 to 160 BPM, within 0.12 BPM and 30 ms); it has not been run on real released music yet. A live take with a drifting tempo will not fit; the fit % says so.
+- Beat detection fits a steady-tempo grid to the drum hits. Proven on synthetic songs at known tempos and on 16 of Fast's real 2025 beats (82 to 206 BPM, tempo within 0.02 BPM of the file name on all 16; five as half or double time). The triplet check was tuned on those same 16, so more beats should be tried. Whether the grid sits exactly on the kick has only been checked by ear on the synthetic songs.
 - It finds beats, not bar starts, and clips are taken in order from each file, not chosen by how good the moment is.
-- Rendering uses the CPU (libx264). NVENC is not wired in yet. Needs FFmpeg on the machine.
-- The styles (Anime, Cruise...) only affect the Studio plan, not the rendered video yet.
-- CPU and RAM readings on Mac, and all readings on Windows, are written but
-  have only been run on Linux so far. A gauge with no reading shows `--`.
-- The Kill Switch calls the existing Windows script; untested from the web app.
-- `static/look-sample.html` is the look demo with made-up numbers.
+- Rendering uses the NVIDIA encoder when a test encode works, else the CPU. Needs FFmpeg on the machine.
+- A live take with a drifting tempo will not fit a steady grid; the fit % says so.
 
 Security: it listens on this machine only unless `--tailscale` is given.
 Changes need a session value only the page can read, the Host header is

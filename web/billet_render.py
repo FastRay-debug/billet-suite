@@ -38,6 +38,54 @@ class RenderError(Exception):
     pass
 
 
+# Looks. The colour numbers are the Billet grade table (slope, offset, power per red/green/blue,
+# then saturation). punch = how hard the zoom hit is, every = on which clips, flash = a short
+# white pop on the cut.
+STYLES = {
+    "Clean":            {"slope": (1.0, 1.0, 1.0),    "offset": (0, 0, 0),            "power": (1, 1, 1),          "sat": 1.0,  "punch": 1.06, "every": 4, "flash": False},
+    "Social":           {"slope": (1.04, 1.04, 1.04), "offset": (0.01, 0.01, 0.01),   "power": (1, 1, 1),          "sat": 1.10, "punch": 1.08, "every": 4, "flash": False},
+    "Anime":            {"slope": (1.12, 1.10, 1.08), "offset": (0, 0, 0),            "power": (0.98, 1.0, 1.02),  "sat": 1.35, "punch": 1.16, "every": 2, "flash": True},
+    "Cruise":           {"slope": (1.06, 1.02, 0.96), "offset": (0.01, 0, -0.01),     "power": (1, 1, 1),          "sat": 1.15, "punch": 1.0,  "every": 0, "flash": False},
+    "Birthday":         {"slope": (1.02, 1.02, 1.01), "offset": (0.005, 0.005, 0.005), "power": (1, 1, 1),         "sat": 1.08, "punch": 1.05, "every": 4, "flash": False},
+    "David Martinez":   {"slope": (1.05, 1.12, 1.18), "offset": (0.02, 0, 0),         "power": (1, 1, 0.98),       "sat": 1.30, "punch": 1.14, "every": 2, "flash": True},
+    "Ichigo Kurosaki":  {"slope": (1.10, 0.98, 0.98), "offset": (0, 0, 0),            "power": (0.98, 1.0, 1.02),  "sat": 1.25, "punch": 1.12, "every": 3, "flash": False},
+    "Goku":             {"slope": (1.16, 1.10, 0.92), "offset": (0.02, 0.01, -0.01),  "power": (1, 1, 1),          "sat": 1.30, "punch": 1.18, "every": 2, "flash": True},
+    "Reggie Star":      {"slope": (1.08, 1.06, 1.00), "offset": (0.02, 0.01, 0),      "power": (1, 1, 1.02),       "sat": 1.15, "punch": 1.05, "every": 4, "flash": False},
+    "Megumi Fushiguro": {"slope": (1.02, 0.98, 1.16), "offset": (0, 0, 0.02),         "power": (1, 1, 1.04),       "sat": 1.30, "punch": 1.10, "every": 3, "flash": False},
+}
+
+
+def grade_filter(style):
+    """The look as one FFmpeg filter chain (empty for Clean)."""
+    st = STYLES[style]
+    if st["slope"] == (1.0, 1.0, 1.0) and st["sat"] == 1.0:
+        return ""
+    chan = []
+    for name, sl, off, pw in zip("rgb", st["slope"], st["offset"], st["power"]):
+        chan.append("%s='clip(pow(clip(val/255*%.4f+%.4f,0,1),%.4f)*255,0,255)'" % (name, sl, off, pw))
+    return "format=rgb24,lutrgb=%s,format=yuv420p,eq=saturation=%.3f" % (":".join(chan), st["sat"])
+
+
+_ENCODER = {}
+
+
+def pick_encoder():
+    """NVIDIA's hardware encoder when it really works on this machine, else the CPU one.
+    'Really works' means a tiny test encode succeeded, not just that FFmpeg lists it."""
+    if "v" in _ENCODER:
+        return _ENCODER["v"]
+    choice = "libx264"
+    try:
+        r = subprocess.run([tool("ffmpeg"), "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=320x240:r=30:d=0.3",
+                            "-c:v", "h264_nvenc", "-f", "null", "-"], capture_output=True, timeout=25, **NOWINDOW)
+        if r.returncode == 0:
+            choice = "h264_nvenc"
+    except Exception:
+        pass
+    _ENCODER["v"] = choice
+    return choice
+
+
 def tool(name):
     exe = shutil.which(name)
     if not exe:
@@ -164,6 +212,39 @@ def detect_beats(path, pcm=None):
             s2, p2 = _fold_score(peaks, 60.0 / cand, bins=96)
             if s2 > score:
                 score, bpm, phase = s2, cand, p2
+    # 2b. triplet check. Dotted and triplet patterns (very common in trap hats and 808s) can
+    # make a tempo 2/3, 3/4, 4/3 or 3/2 of the real one look good to step 1. At the real tempo
+    # the hits pile up tighter on the beat, so compare those relatives directly and keep the best.
+    def strength(centre):
+        """Best fit near a tempo, plus how well its double-time fits too. A real beat
+        divides cleanly in two; a tempo that is 2/3 or 3/4 of the real one does not."""
+        cs, cb, cp = 0.0, centre, 0.0
+        for k in range(-60, 61):
+            cand = centre * (1 + 0.012 * k / 60)
+            s2, p2 = _fold_score(peaks, 60.0 / cand, bins=96)
+            if s2 > cs:
+                cs, cb, cp = s2, cand, p2
+        return cs + _fold_score(peaks, 30.0 / cb, bins=96)[0], cs, cb, cp
+
+    current = strength(bpm)
+    for _round in range(2):
+        switched = False
+        for ratio in (1.5, 2.0 / 3.0, 4.0 / 3.0, 0.75):
+            centre = current[2] * ratio
+            if not 62.0 <= centre <= 200.0:
+                continue
+            cand = strength(centre)
+            if cand[0] > current[0] * 1.06:
+                current, switched = cand, True
+        if not switched:
+            break
+    _total, score, bpm, phase = current
+    for step in (0.01, 0.002):
+        for k in range(-10, 11):
+            cand = bpm + k * step
+            s2, p2 = _fold_score(peaks, 60.0 / cand, bins=96)
+            if s2 > score:
+                score, bpm, phase = s2, cand, p2
     period = 60.0 / bpm
     # 3. nudge the phase onto the hits themselves (weighted average of how far off they land)
     off = wsum = 0.0
@@ -177,7 +258,7 @@ def detect_beats(path, pcm=None):
     beats, t = [], phase % period
     while t < duration:
         beats.append(round(t, 4)); t += period
-    return {"bpm": round(bpm, 2), "beats": beats, "duration": round(duration, 3), "confidence": round(min(1.0, score * 2.2), 2),
+    return {"bpm": round(bpm, 2), "beats": beats, "duration": round(duration, 3), "confidence": round(min(1.0, score * 3.0), 2),
             "method": "detected from the audio (steady-tempo grid fitted to the drum hits)"}
 
 
@@ -197,7 +278,7 @@ def list_media(folder):
     return vids, auds
 
 
-def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=None, fps=30):
+def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=None, fps=30, style="Social"):
     """videos: probe() results that have picture. Returns clips whose cuts sit on beats."""
     videos = [v for v in videos if v.get("video") and v["duration"] > 0.2]
     if not videos:
@@ -211,6 +292,9 @@ def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=Non
         cuts = cuts[:clip_count + 1]
     if len(cuts) < 2:
         raise RenderError("the edit would have no clips: use more beats or a longer song")
+    if style not in STYLES:
+        raise RenderError("unknown style")
+    st = STYLES[style]
     clips, used, frame0 = [], {}, round(cuts[0] * fps)
     for i in range(len(cuts) - 1):
         f_in, f_out = round(cuts[i] * fps) - frame0, round(cuts[i + 1] * fps) - frame0
@@ -225,27 +309,30 @@ def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=Non
         clips.append({"index": len(clips) + 1, "source": v["path"], "source_name": os.path.basename(v["path"]),
                       "source_in": src_in, "frames": frames, "seconds": round(length, 3),
                       "start": round(f_in / fps, 3), "freeze_tail": v["duration"] < length,
-                      "punch": len(clips) % 4 == 3})
+                      "punch": bool(st["every"]) and len(clips) % st["every"] == st["every"] - 1})
     total = sum(c["frames"] for c in clips) / fps
     return {"fps": fps, "song_offset": round(cuts[0], 4), "seconds": round(total, 3), "clips": clips,
-            "beats_per_clip": beats_per_clip}
+            "beats_per_clip": beats_per_clip, "style": style}
 
 
-def ffmpeg_args(edit, song, out, size, quality="final"):
+def ffmpeg_args(edit, song, out, size, quality="final", encoder="libx264"):
     w, h = size
     if quality == "preview":
         w, h = (w // 2) // 2 * 2, (h // 2) // 2 * 2
     fps = edit["fps"]
+    st = STYLES[edit.get("style") or "Social"]
     args = [tool("ffmpeg"), "-nostdin", "-y", "-v", "error", "-progress", "pipe:1", "-nostats"]
     parts, labels = [], []
     for i, c in enumerate(edit["clips"]):
         args += ["-ss", "%.3f" % c["source_in"], "-t", "%.3f" % (c["seconds"] + 1.0), "-i", c["source"]]
-        zoom = "scale=iw*1.08:ih*1.08," if c["punch"] else ""
+        zoom = ("scale=iw*%.2f:ih*%.2f," % (st["punch"], st["punch"])) if c["punch"] and st["punch"] > 1.0 else ""
+        flash = ",fade=t=in:st=0:d=%.3f:color=white" % (3.0 / fps) if st["flash"] and c["punch"] and c["frames"] > 6 else ""
         parts.append("[%d:v:0]scale=%d:%d:force_original_aspect_ratio=increase,%scrop=%d:%d,setsar=1,fps=%d,"
-                     "tpad=stop_mode=clone:stop_duration=%.3f,trim=end_frame=%d,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
-                     % (i, w, h, zoom, w, h, fps, c["seconds"] + 1.0, c["frames"], i))
+                     "tpad=stop_mode=clone:stop_duration=%.3f,trim=end_frame=%d,setpts=PTS-STARTPTS,format=yuv420p%s[v%d]"
+                     % (i, w, h, zoom, w, h, fps, c["seconds"] + 1.0, c["frames"], flash, i))
         labels.append("[v%d]" % i)
-    parts.append("%sconcat=n=%d:v=1:a=0[vout]" % ("".join(labels), len(labels)))
+    look = grade_filter(edit.get("style") or "Social")
+    parts.append("%sconcat=n=%d:v=1:a=0%s[vout]" % ("".join(labels), len(labels), ("," + look) if look else ""))
     n = len(edit["clips"])
     total = edit["seconds"]
     if song:
@@ -254,47 +341,64 @@ def ffmpeg_args(edit, song, out, size, quality="final"):
     args += ["-filter_complex", ";".join(parts), "-map", "[vout]"]
     if song:
         args += ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"]
-    args += ["-c:v", "libx264", "-preset", "veryfast" if quality == "final" else "ultrafast",
-             "-crf", "20" if quality == "final" else "27", "-pix_fmt", "yuv420p", "-r", str(fps),
-             "-t", "%.3f" % total, "-movflags", "+faststart", str(out)]
+    if encoder == "h264_nvenc":
+        args += ["-c:v", "h264_nvenc", "-preset", "p5" if quality == "final" else "p2", "-rc", "vbr",
+                 "-cq", "21" if quality == "final" else "28", "-b:v", "0"]
+    else:
+        args += ["-c:v", "libx264", "-preset", "veryfast" if quality == "final" else "ultrafast",
+                 "-crf", "20" if quality == "final" else "27"]
+    args += ["-pix_fmt", "yuv420p", "-r", str(fps), "-t", "%.3f" % total, "-movflags", "+faststart", str(out)]
     return args
 
 
-def render(edit, song, out, size, quality="final", on_progress=None, should_stop=None):
+def render(edit, song, out, size, quality="final", on_progress=None, should_stop=None, encoder=None):
+    """Returns (path, encoder used). Tries the graphics card first when it works; if that
+    render fails for any reason it is done again on the CPU, so a busy GPU never loses the edit."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.stem + ".part" + out.suffix)
-    args = ffmpeg_args(edit, song, tmp, size, quality)
-    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **NOWINDOW)
+    first = encoder or pick_encoder()
+    order = [first] + (["libx264"] if first != "libx264" else [])
     total_us = max(1.0, edit["seconds"] * 1e6)
-    try:
-        for line in p.stdout:
-            if should_stop and should_stop():
+    err = ""
+    for enc in order:
+        args = ffmpeg_args(edit, song, tmp, size, quality, enc)
+        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **NOWINDOW)
+        try:
+            for line in p.stdout:
+                if should_stop and should_stop():
+                    p.kill()
+                    raise RenderError("stopped")
+                if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
+                    try:
+                        done = float(line.split("=", 1)[1])
+                    except ValueError:
+                        continue
+                    if on_progress:
+                        on_progress(max(0.0, min(0.99, done / total_us)))
+            err = p.stderr.read()
+            code = p.wait(30)
+        finally:
+            if p.poll() is None:
                 p.kill()
-                raise RenderError("stopped")
-            if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
+            if should_stop and should_stop():
                 try:
-                    done = float(line.split("=", 1)[1])
-                except ValueError:
-                    continue
-                if on_progress:
-                    on_progress(max(0.0, min(0.99, done / total_us)))
-        err = p.stderr.read()
-        code = p.wait(30)
-    finally:
-        if p.poll() is None:
-            p.kill()
-    if code != 0 or not tmp.is_file() or tmp.stat().st_size < 1000:
+                    tmp.unlink()
+                except OSError:
+                    pass
+        if code == 0 and tmp.is_file() and tmp.stat().st_size >= 1000:
+            os.replace(tmp, out)
+            if on_progress:
+                on_progress(1.0)
+            return out, enc
         try:
             tmp.unlink()
         except OSError:
             pass
-        last = [l for l in (err or "").strip().splitlines() if l.strip()]
-        raise RenderError("FFmpeg could not make the video: " + (last[-1][:300] if last else "no reason given"))
-    os.replace(tmp, out)
-    if on_progress:
-        on_progress(1.0)
-    return out
+        if enc == "h264_nvenc":
+            _ENCODER["v"] = "libx264"      # do not keep trying a GPU encoder that just failed
+    last = [l for l in (err or "").strip().splitlines() if l.strip()]
+    raise RenderError("FFmpeg could not make the video: " + (last[-1][:300] if last else "no reason given"))
 
 
 def write_edl(edit, path, title="Billet Edit"):

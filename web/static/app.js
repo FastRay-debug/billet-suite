@@ -92,6 +92,7 @@ async function loadEditor() {
     return b;
   }));
   for (const sh of o.shapes) $('ed-shape').append(el('option', { text: sh, value: sh }));
+  for (const st of o.styles) $('ed-style').append(el('option', { text: st, value: st, selected: st === 'Social' }));
   if (!o.ffmpeg) say('ed-msg', 'FFmpeg is not installed on this machine, so edits cannot be rendered yet. Get it from ffmpeg.org or run the Billet dependency installer.');
   drawWave();
   if (!browseSeq) await browse(o.home);
@@ -131,7 +132,7 @@ async function pickSong(path, name) {
     const a = await api('/api/editor/analyze', { song: path });
     if (ed.song !== path) return;
     ed.beats = a;
-    say('ed-bpm', a.bpm + ' BPM • ' + a.beats.length + ' beats • fit ' + Math.round(a.confidence * 100) + '%' + (a.confidence < 0.45 ? ' (low: the tempo may not be steady)' : ''));
+    say('ed-bpm', a.bpm + ' BPM • ' + a.beats.length + ' beats • fit ' + Math.round(a.confidence * 100) + '%' + (a.confidence < 0.3 ? ' (low: the tempo may not be steady)' : ''));
   } catch (e) { say('ed-bpm', e.message); }
   drawWave(); browse(ed.path);
 }
@@ -191,7 +192,7 @@ async function watch(jid) {
       showEdit(j);
       const v = $('ed-video'); v.src = '/api/editor/video?id=' + encodeURIComponent(jid); v.hidden = false; $('ed-empty').hidden = true;
       say('ed-msg', 'Done: ' + j.output_name);
-      say('ed-honest', j.edit.clips.length + ' clips, ' + j.edit.seconds.toFixed(1) + ' seconds, cut every ' + j.edit.beats_per_clip + ' beats at ' + j.edit.bpm + ' BPM. Every cut is on a beat. Clips are taken in order from each file, not picked by how good the moment is. Orange keys have a small zoom punch.');
+      say('ed-honest', j.edit.clips.length + ' clips, ' + j.edit.seconds.toFixed(1) + ' seconds, cut every ' + j.edit.beats_per_clip + ' beats at ' + j.edit.bpm + ' BPM, ' + j.edit.style + ' look, rendered on the ' + (j.edit.encoder || 'CPU') + '. Every cut is on a beat. Clips are taken in order from each file, not picked by how good the moment is. Orange keys have a zoom punch.');
       fill($('ed-files'), [el('p', { class: 'note', text: j.output.slice(0, j.output.length - j.output_name.length) }),
         el('div', { class: 'row' }, el('div', { text: j.output_name }), el('span', { class: 'tag', text: 'video' })),
         el('div', { class: 'row' }, el('div', { text: 'edit.edl' }), el('span', { class: 'tag grey', text: 'for Studio' })),
@@ -208,7 +209,8 @@ $('ed-render').addEventListener('click', async () => {
   say('ed-msg', ''); say('ed-honest', '');
   try {
     const r = await api('/api/editor/render', { source_dir: ed.path, song: ed.song, beats_per_clip: +$('ed-bpc').value,
-      clip_count: +$('ed-count').value, aspect: $('ed-shape').value, quality: $('ed-quality').value, project: $('ed-project').value });
+      clip_count: +$('ed-count').value, aspect: $('ed-shape').value, quality: $('ed-quality').value, project: $('ed-project').value,
+      style: $('ed-style').value });
     ed.busy = true; ed.job = r.job; ed.edit = null; $('ed-render').disabled = true; $('ed-stop').disabled = false;
     $('ed-video').hidden = true; $('ed-video').removeAttribute('src'); $('ed-empty').hidden = false; call('p-wheel', 'setBusy', true);
     watch(r.job);

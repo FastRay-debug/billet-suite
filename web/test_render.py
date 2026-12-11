@@ -120,7 +120,8 @@ def test_cuts_land_on_beats_and_render_matches(tmp):
                if v["path"] == c["source"] and not c["freeze_tail"])
     assert [c["freeze_tail"] for c in edit["clips"][:3]] == [False, False, True]   # the 0.8 s clip is held on its last frame
     seen = []
-    out = R.render(edit, song, tmp / "out" / "edit.mp4", R.SIZES["9:16"], quality="preview", on_progress=seen.append)
+    out, enc = R.render(edit, song, tmp / "out" / "edit.mp4", R.SIZES["9:16"], quality="preview", on_progress=seen.append)
+    assert enc in ("libx264", "h264_nvenc")
     info = R.probe(out)
     assert info["video"] and info["audio"] and (info["width"], info["height"]) == (540, 960), info
     assert abs(info["duration"] - edit["seconds"]) < 0.12, info["duration"]
@@ -132,7 +133,7 @@ def test_cuts_land_on_beats_and_render_matches(tmp):
                             "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
         return tuple(r.stdout[:3])
     r1, g1, b1 = colour_at(1.0), colour_at(3.0), colour_at(5.0)
-    assert r1[0] > 150 and r1[1] < 90, r1
+    assert edit["style"] == "Social" and r1[0] > 150 and r1[1] < 90, r1
     assert g1[1] > 90 and g1[0] < 90, g1
     assert b1[2] > 150 and b1[0] < 90, b1
     R.write_edl(edit, tmp / "out" / "edit.edl")
@@ -158,6 +159,42 @@ def test_render_failure_is_plain_and_leaves_no_file(tmp):
         except R.RenderError:
             continue
         raise AssertionError("expected a refusal")
+
+
+def test_styles_change_the_picture_and_gpu_failure_falls_back(tmp):
+    make_song(tmp / "s.wav", 120.0, seconds=12, offset=0.2)
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x808080:s=320x240:r=30:d=6",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(tmp / "grey.mp4")], check=True)
+    vids, beats = [R.probe(tmp / "grey.mp4")], R.detect_beats(tmp / "s.wav")
+
+    def grey_after(style):
+        edit = R.build_edit(vids, beats["beats"], 2, 4, style=style)
+        out, _ = R.render(edit, tmp / "s.wav", tmp / "o" / (style.replace(" ", "") + ".mp4"), (320, 240), quality="preview", encoder="libx264")
+        r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", "0.5", "-i", str(out), "-frames:v", "1", "-vf", "scale=1:1",
+                            "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+        return tuple(r.stdout[:3]), edit
+    clean, e0 = grey_after("Clean")
+    goku, e1 = grey_after("Goku")
+    megumi, _ = grey_after("Megumi Fushiguro")
+    assert max(clean) - min(clean) <= 6, clean                       # Clean leaves grey as grey
+    assert goku[0] > goku[2] + 25 and goku[0] > clean[0] + 10, goku   # Goku: gold, red lifted, blue pulled
+    assert megumi[2] > megumi[1] + 20, megumi                         # Megumi: purple, blue lifted
+    assert [c["punch"] for c in e1["clips"]] == [False, True, False, True]      # Goku hits every 2nd clip
+    assert [c["punch"] for c in e0["clips"]] == [False, False, False, True]     # Clean every 4th
+    assert not any(c["punch"] for c in R.build_edit(vids, beats["beats"], 2, 4, style="Cruise")["clips"])
+    assert set(R.STYLES) >= {"Social", "Anime", "Cruise", "Birthday", "David Martinez", "Ichigo Kurosaki", "Goku", "Reggie Star", "Megumi Fushiguro"}
+    try:
+        R.build_edit(vids, beats["beats"], 2, 4, style="Nope")
+    except R.RenderError:
+        pass
+    else:
+        raise AssertionError("unknown style should be refused")
+    # a GPU encoder that is not there (this test machine has none) must fall back to the CPU and still finish
+    R._ENCODER.clear()
+    out, enc = R.render(e0, tmp / "s.wav", tmp / "o" / "fallback.mp4", (320, 240), quality="preview", encoder="h264_nvenc")
+    if enc == "libx264":
+        assert R._ENCODER.get("v") == "libx264" and R.probe(out)["video"]
+    R._ENCODER.clear()
 
 
 def test_waveform_and_media_listing(tmp):
