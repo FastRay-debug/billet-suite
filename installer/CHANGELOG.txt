@@ -10,7 +10,8 @@ BILLET SUITE - CHANGELOG
   gated shifter, wheel.
 
 Known limits
-- Built and unpacked on Linux; not yet installed on a real Windows PC.
+- Installed and checked on one Windows 11 PC (Fast's tower, 2026-12-11): 8 of 8
+  checks passed, including a real render. Not yet tried on other PCs.
 - FFmpeg is not bundled.
 - Beat detection is proven on test songs at known tempos, not yet on
   released music.

@@ -1,0 +1,18 @@
+Billet Suite install test started Fri 12/11/2026 16:27:49.26 
+Setup finished with exit code 0 
+Windows: 11 10.0.26300, Python 3.12.10
+Installed at: C:\Users\Dell\AppData\Local\Billet Audio Works\Billet Suite
+PASS  installer put every file in place - 12 files present, 2 Start Menu shortcuts, desktop shortcut yes
+PASS  app starts with no window - answering on port 8010, version 0.2.0
+PASS  page and 3D script load - page 7846 bytes, three.js 691648 bytes
+      cpu=3.1 ram={"pct": 69.0, "total_gb": 63.9} gpu={"pct": 100.0, "vram_pct": 89.0, "vram_gb": 12.0, "name": "NVIDIA GeForce RTX 3060"}
+      services up: Gateway, Remote Control, Blender add-on, ComfyUI
+      agent control level: full control for the token holder (older gateway v0.6.7: no limits built in)
+PASS  gauges and service status - CPU and RAM read, GPU read
+PASS  drive and folder listing - home C:\Users\Dell, drives C:\ D:\ E:\ F:\ G:\
+PASS  bridge board opens - 0 tasks, 0 messages, PIN set: False (nothing was added)
+PASS  real edit: beat found, video rendered and streamed - tempo 99.98 BPM, 4 clips, 9.6 s, MP4 203 KB in 1.6 s
+PASS  app quits when asked - closed cleanly; test render removed
+RESULT: 8 of 8 checks passed
+Check finished with exit code 0 
+DONE 
