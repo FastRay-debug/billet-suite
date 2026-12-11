@@ -82,7 +82,7 @@ $('btn-kill').addEventListener('click', async () => {
 });
 
 // ---------------------------------------------------------------- editor
-const ed = { mode: 'Social', path: '', busy: false };
+const ed = { mode: 'Social', path: '', busy: false, song: null, beats: null, edit: null, job: null };
 async function loadEditor() {
   if ($('ed-modes').children.length) return;
   const o = await api('/api/editor/options');
@@ -91,44 +91,137 @@ async function loadEditor() {
     b.addEventListener('click', () => { ed.mode = m; document.querySelectorAll('.key.mode').forEach((k) => { k.dataset.primary = k.textContent === m ? 'yes' : 'no'; }); });
     return b;
   }));
-  if (!o.engine) say('ed-msg', 'The Quick Editor engine is not installed next to the web app.');
-  await browse(o.home);
+  for (const sh of o.shapes) $('ed-shape').append(el('option', { text: sh, value: sh }));
+  if (!o.ffmpeg) say('ed-msg', 'FFmpeg is not installed on this machine, so edits cannot be rendered yet. Get it from ffmpeg.org or run the Billet dependency installer.');
+  drawWave();
+  if (!browseSeq) await browse(o.home);
 }
+let browseSeq = 0;
 async function browse(path) {
+  const mine = ++browseSeq;            // a slow older answer must never replace a newer folder
   let d;
-  try { d = await api('/api/fs?path=' + encodeURIComponent(path)); } catch (e) { say('ed-msg', e.message); return; }
+  try { d = await api('/api/fs?path=' + encodeURIComponent(path)); } catch (e) { if (mine === browseSeq) say('ed-msg', e.message); return; }
+  if (mine !== browseSeq) return;
   ed.path = d.path; ed.parent = d.parent;
   $('fs-path').value = d.path;
   $('fs-up').disabled = !d.parent;
+  const sep = d.path.includes('\\') ? '\\' : '/';
   const rows = (d.parent ? [] : d.roots).map((r) => pickRow(r, r));
-  fill($('fs-dirs'), rows.concat(d.dirs.map((n) => pickRow(n, d.path + (d.path.endsWith('/') || d.path.endsWith('\\') ? '' : (d.path.includes('\\') ? '\\' : '/')) + n))), 'No folders inside this one.');
-  say('fs-count', d.media.length + ' media file' + (d.media.length === 1 ? '' : 's') + ' in this folder');
-  fill($('fs-media'), d.media.map((m) => el('div', { class: 'row' }, el('div', { text: m.name }), el('span', { class: 'tag grey', text: m.mb + ' MB' }))),
-    'No video or audio here. Open the folder that holds your footage.');
+  fill($('fs-dirs'), rows.concat(d.dirs.map((n) => pickRow(n, d.path + (d.path.endsWith(sep) ? '' : sep) + n))), 'No folders inside this one.');
+  const vids = d.media.filter((m) => m.kind === 'video').length;
+  say('fs-count', vids + ' video' + (vids === 1 ? '' : 's') + ', ' + (d.media.length - vids) + ' audio in this folder');
+  fill($('fs-media'), d.media.map((m) => {
+    const isSong = ed.song === m.path;
+    const r = el('div', { class: 'row' + (m.kind === 'audio' ? ' pick' : '') + (isSong ? ' song' : '') },
+      el('div', { text: m.name }), el('span', { class: 'tag ' + (isSong ? '' : 'grey'), text: isSong ? 'song' : (m.kind === 'audio' ? 'use as song' : m.mb + ' MB') }));
+    if (m.kind === 'audio') r.addEventListener('click', () => pickSong(m.path, m.name));
+    return r;
+  }), 'No video or audio here. Open the folder that holds your footage.');
+  if (!ed.song) { const first = d.media.find((m) => m.kind === 'audio'); if (first && d.media.filter((m) => m.kind === 'audio').length === 1) pickSong(first.path, first.name); }
 }
 const pickRow = (label, path) => { const r = el('div', { class: 'row pick' }, el('div', { text: '▸ ' + label })); r.addEventListener('click', () => browse(path)); return r; };
 $('fs-up').addEventListener('click', () => ed.parent && browse(ed.parent));
 $('fs-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') browse($('fs-path').value); });
-$('ed-build').addEventListener('click', async () => {
-  if (ed.busy) return;
-  ed.busy = true; $('ed-build').disabled = true; say('ed-msg', ''); say('ed-state', 'working');
-  let p = 0.05; call('p-engine', 'set', p);
-  const pump = setInterval(() => { p = Math.min(0.9, p + 0.07); call('p-engine', 'set', p); }, 300);
+
+async function pickSong(path, name) {
+  ed.song = path; ed.beats = null; ed.edit = null;
+  say('ed-song', name); say('ed-bpm', 'listening for the beat...'); drawWave();
+  call('p-wheel', 'setBusy', true);
   try {
-    const r = await api('/api/editor/plan', { mode: ed.mode, source_dir: ed.path, clip_count: +$('ed-count').value,
-      clip_seconds: +$('ed-secs').value, project: $('ed-project').value });
-    call('p-engine', 'set', 1); say('ed-state', 'done');
-    const clips = (r.plan.clips || []);
-    fill($('ed-timeline'), clips.slice(0, 60).map((c) => el('div', { class: 'clip', 'data-part': 'key', 'data-primary': c.index % 4 === 1 ? 'yes' : 'no' },
-      el('b', { text: '#' + c.index + ' • ' + c.seconds + 's' }), el('span', { text: c.source_name || 'no file' }))), 'The plan has no clips.');
-    const b = r.plan.beats || {};
-    say('ed-honest', r.honest + ' Style ' + r.plan.mode + ', ' + clips.length + ' clips, tempo grid ' + (b.bpm || '?') + ' BPM, grade from ' + (r.plan.grade_source || '?') + '.');
-    fill($('ed-queue'), (r.export_queue || []).map((q) => el('div', { class: 'row' }, el('div', { text: q.platform }, el('small', { text: q.size + ' • ' + q.aspect + ' • ' + q.codec })), el('span', { class: 'tag grey', text: q.status }))), 'No exports queued.');
-    fill($('ed-files'), [el('p', { class: 'note', text: r.out_dir })].concat(r.files.map((f) => el('div', { class: 'row' }, el('div', { text: f })))), '');
-  } catch (e) {
-    call('p-engine', 'set', 0); say('ed-state', 'stopped'); say('ed-msg', e.message);
+    const a = await api('/api/editor/analyze', { song: path });
+    if (ed.song !== path) return;
+    ed.beats = a;
+    say('ed-bpm', a.bpm + ' BPM • ' + a.beats.length + ' beats • fit ' + Math.round(a.confidence * 100) + '%' + (a.confidence < 0.45 ? ' (low: the tempo may not be steady)' : ''));
+  } catch (e) { say('ed-bpm', e.message); }
+  drawWave(); browse(ed.path);
+}
+
+function drawWave() {
+  const c = $('ed-wave'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = c.clientWidth || 600, H = 110;
+  if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const b = ed.beats;
+  if (!b) { g.fillStyle = '#6d7076'; g.font = '13px Arial'; g.fillText(ed.song ? 'Listening...' : 'Pick a song to see its beats here.', 12, H / 2 + 4); return; }
+  const x = (t) => t / b.duration * W;
+  if (ed.edit) { g.fillStyle = 'rgba(255,107,26,.13)'; g.fillRect(x(ed.edit.song_offset), 0, x(ed.edit.seconds), H); }
+  const wf = b.waveform, bw = W / wf.length;
+  g.fillStyle = '#c96a2e';
+  for (let i = 0; i < wf.length; i++) { const h = Math.max(1, wf[i] * (H - 26)); g.fillRect(i * bw, (H - h) / 2, Math.max(1, bw - 0.5), h); }
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  for (const t of b.beats) g.fillRect(x(t), H - 9, 1, 9);
+  if (ed.edit) {
+    g.fillStyle = '#ff6b1a';
+    let t = ed.edit.song_offset;
+    for (const cl of ed.edit.clips) { g.fillRect(x(t), 0, 2, H); t += cl.seconds; }
+    g.fillRect(x(t), 0, 2, H);
+    const v = $('ed-video');
+    if (!v.hidden) { g.fillStyle = '#fff'; g.fillRect(x(ed.edit.song_offset + v.currentTime) - 1, 0, 2, H); }
   }
-  clearInterval(pump); ed.busy = false; $('ed-build').disabled = false;
+}
+window.addEventListener('resize', drawWave);
+$('ed-video').addEventListener('timeupdate', drawWave);
+(function playhead() { if (!$('ed-video').paused) drawWave(); requestAnimationFrame(playhead); })();
+$('ed-wave').addEventListener('click', (e) => {
+  const v = $('ed-video');
+  if (!ed.edit || !ed.beats || v.hidden) return;
+  const r = $('ed-wave').getBoundingClientRect();
+  const t = (e.clientX - r.left) / r.width * ed.beats.duration - ed.edit.song_offset;
+  if (t >= 0 && t <= ed.edit.seconds) v.currentTime = t;
+});
+
+function showEdit(job) {
+  ed.edit = job.edit;
+  fill($('ed-timeline'), job.edit.clips.slice(0, 80).map((c) => {
+    const k = el('div', { class: 'clip', 'data-part': 'key', 'data-primary': c.punch ? 'yes' : 'no' },
+      el('b', { text: '#' + c.index + ' • ' + c.seconds.toFixed(2) + 's' }), el('span', { text: c.source_name }));
+    k.addEventListener('click', () => { const v = $('ed-video'); if (!v.hidden) v.currentTime = c.start + 0.01; });
+    return k;
+  }), '');
+  drawWave();
+}
+async function watch(jid) {
+  for (;;) {
+    let j;
+    try { j = await api('/api/editor/job?id=' + encodeURIComponent(jid)); } catch (e) { say('ed-msg', e.message); break; }
+    call('p-engine', 'set', j.progress); say('ed-state', j.state === 'working' ? Math.round(j.progress * 100) + '%' : j.state);
+    if (j.state === 'working') say('ed-msg', j.step);
+    if (j.edit && !ed.edit) showEdit(j);
+    if (j.state === 'done') {
+      showEdit(j);
+      const v = $('ed-video'); v.src = '/api/editor/video?id=' + encodeURIComponent(jid); v.hidden = false; $('ed-empty').hidden = true;
+      say('ed-msg', 'Done: ' + j.output_name);
+      say('ed-honest', j.edit.clips.length + ' clips, ' + j.edit.seconds.toFixed(1) + ' seconds, cut every ' + j.edit.beats_per_clip + ' beats at ' + j.edit.bpm + ' BPM. Every cut is on a beat. Clips are taken in order from each file, not picked by how good the moment is. Orange keys have a small zoom punch.');
+      fill($('ed-files'), [el('p', { class: 'note', text: j.output.slice(0, j.output.length - j.output_name.length) }),
+        el('div', { class: 'row' }, el('div', { text: j.output_name }), el('span', { class: 'tag', text: 'video' })),
+        el('div', { class: 'row' }, el('div', { text: 'edit.edl' }), el('span', { class: 'tag grey', text: 'for Studio' })),
+        el('div', { class: 'row' }, el('div', { text: 'edit.json' }), el('span', { class: 'tag grey', text: 'cut list' }))], '');
+      break;
+    }
+    if (j.state !== 'working') { call('p-engine', 'set', 0); say('ed-msg', j.state === 'stopped' ? 'Stopped.' : (j.error || 'It failed.')); break; }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  ed.busy = false; ed.job = null; $('ed-render').disabled = false; $('ed-stop').disabled = true; call('p-wheel', 'setBusy', false);
+}
+$('ed-render').addEventListener('click', async () => {
+  if (ed.busy) return;
+  say('ed-msg', ''); say('ed-honest', '');
+  try {
+    const r = await api('/api/editor/render', { source_dir: ed.path, song: ed.song, beats_per_clip: +$('ed-bpc').value,
+      clip_count: +$('ed-count').value, aspect: $('ed-shape').value, quality: $('ed-quality').value, project: $('ed-project').value });
+    ed.busy = true; ed.job = r.job; ed.edit = null; $('ed-render').disabled = true; $('ed-stop').disabled = false;
+    $('ed-video').hidden = true; $('ed-video').removeAttribute('src'); $('ed-empty').hidden = false; call('p-wheel', 'setBusy', true);
+    watch(r.job);
+  } catch (e) { say('ed-msg', e.message); }
+});
+$('ed-stop').addEventListener('click', async () => { if (ed.job) try { await api('/api/editor/stop', { id: ed.job }); } catch (e) { say('ed-msg', e.message); } });
+$('ed-build').addEventListener('click', async () => {
+  say('ed-msg', '');
+  try {
+    const r = await api('/api/editor/plan', { mode: ed.mode, source_dir: ed.path, clip_count: Math.max(1, +$('ed-count').value || 10), project: $('ed-project').value });
+    fill($('ed-queue'), [el('p', { class: 'note', text: 'Plan written to ' + r.out_dir + '. ' + r.honest })].concat(
+      (r.export_queue || []).map((q) => el('div', { class: 'row' }, el('div', { text: q.platform }, el('small', { text: q.size + ' • ' + q.aspect })), el('span', { class: 'tag grey', text: q.status })))), '');
+  } catch (e) { say('ed-msg', e.message); }
 });
 
 // ---------------------------------------------------------------- bridge

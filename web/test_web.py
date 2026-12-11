@@ -178,6 +178,43 @@ def test_tailscale_needs_key(e):
     r = FakeRequest(e.app, "127.0.0.1", "localhost:8010"); assert gate(r) is True and r.is_local is True
 
 
+def test_real_edit_end_to_end(e):
+    import shutil as sh, time
+    if not (sh.which("ffmpeg") and sh.which("ffprobe")):
+        return
+    sys.path.insert(0, str(HERE))
+    import test_render as TR
+    src = e.tmp / "shoot"; src.mkdir()
+    TR.make_song(src / "beat.wav", 100.0, seconds=20, offset=0.25)
+    TR.make_video(src / "a.mp4", 5, "red"); TR.make_video(src / "b.mp4", 5, "blue")
+    code, an = e.call("POST", "/api/editor/analyze", {"song": str(src / "beat.wav")})
+    assert code == 200 and abs(an["bpm"] - 100.0) < 0.15 and len(an["waveform"]) > 500 and an["beats"], an.get("error")
+    assert e.call("POST", "/api/editor/analyze", {"song": str(src / "nope.wav")})[0] == 400
+    assert e.call("POST", "/api/editor/render", {"source_dir": str(src)})[0] == 400                  # no song picked
+    assert e.call("POST", "/api/editor/render", {"source_dir": str(src), "song": str(src / "beat.wav"), "beats_per_clip": 3})[0] == 400
+    body = {"source_dir": str(src), "song": str(src / "beat.wav"), "beats_per_clip": 4, "clip_count": 4,
+            "aspect": "16:9", "quality": "preview", "project": "Test Run"}
+    code, r = e.call("POST", "/api/editor/render", body)
+    assert code == 200, r
+    assert e.call("POST", "/api/editor/render", body)[0] == 409                                     # one at a time
+    for _ in range(240):
+        code, j = e.call("GET", "/api/editor/job?id=" + r["job"])
+        if j["state"] != "working":
+            break
+        time.sleep(0.25)
+    assert j["state"] == "done", j
+    assert j["output_name"] == "Test-Run_16x9_preview.mp4" and len(j["edit"]["clips"]) == 4 and abs(j["edit"]["seconds"] - 9.6) < 0.1
+    assert Path(j["output"]).parent.parent == e.tmp / "data" / "jobs"
+    assert {p.name for p in Path(j["output"]).parent.iterdir()} == {"Test-Run_16x9_preview.mp4", "edit.edl", "edit.json"}
+    code, whole = e.call("GET", "/api/editor/video?id=" + r["job"])
+    assert code == 200 and whole[4:8] == b"ftyp" and len(whole) == Path(j["output"]).stat().st_size
+    code, part = e.call("GET", "/api/editor/video?id=" + r["job"], headers={"Range": "bytes=100-199"})
+    assert code == 206 and part == whole[100:200]
+    assert e.call("GET", "/api/editor/video?id=" + r["job"], headers={"Range": "bytes=99999999-"})[0] == 416
+    assert e.call("GET", "/api/editor/video?id=../../etc/passwd")[0] == 404
+    assert e.call("GET", "/api/editor/job?id=nope")[0] == 404
+
+
 def test_real_queue_untouched(e):
     e.call("POST", "/api/bridge/task-add", {"title": "isolation"})
     assert snap() == BEFORE, "a test wrote into the real bridge queue"

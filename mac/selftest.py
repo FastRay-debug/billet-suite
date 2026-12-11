@@ -156,6 +156,7 @@ def main():
     else:
         check("bridge tests", lambda: run_suite("bridge/test_bridge.py"))
         check("web app tests", lambda: run_suite("web/test_web.py"))
+        check("beat detection and video render tests", lambda: run_suite("web/test_render.py"))
         check("gateway security tests", lambda: run_suite("gateway/test_security.py"))
         check("gateway tool tests", lambda: run_suite("gateway/test_billet_mcp.py"))
         check("CPU and RAM readings", system_numbers)

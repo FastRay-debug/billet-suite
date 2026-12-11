@@ -67,3 +67,9 @@ footer strong { color: var(--orange); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 nav .key { min-width: 0; }
 @media (max-width: 480px) { main { padding: 10px; } [data-part="panel"] { padding: 18px 16px; } nav .key { padding: 12px 4px; font-size: 14px; } .gauges { grid-template-columns: 1fr 1fr; } .gauges .tach:first-child { grid-column: 1 / -1; } .bar-row { grid-template-columns: 76px minmax(0, 1fr) 84px; gap: 8px; } }
+
+.songline { margin: 0 0 10px; font-size: 16px; } .songline b { color: var(--orange); }
+.stage { background: #050506; border: 1px solid #2a2c30; border-radius: 8px; min-height: 150px; display: grid; place-items: center; overflow: hidden; }
+.stage video { display: block; max-width: 100%; max-height: 52vh; }
+#ed-wave { display: block; width: 100%; height: 110px; margin-top: 10px; border-radius: 6px; background: #0a0b0c; border: 1px solid #2a2c30; cursor: pointer; }
+.row.song { color: var(--orange); }

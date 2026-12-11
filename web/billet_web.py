@@ -38,7 +38,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 HERE = Path(__file__).resolve().parent
 SUITE = HERE.parent
 DEFAULT_PORT = 8010
@@ -48,7 +48,10 @@ STATIC_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
                 ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png",
                 ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml",
                 ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8"}
-MEDIA_EXT = {".mp4", ".mov", ".mxf", ".braw", ".avi", ".mkv", ".mp3", ".wav", ".m4a"}
+sys.path.insert(0, str(HERE))
+import billet_render as R  # noqa: E402
+
+MEDIA_EXT = R.VIDEO_EXT | R.AUDIO_EXT | {".braw"}
 MODES = ["Social", "Anime", "Cruise", "Birthday", "David Martinez", "Ichigo Kurosaki", "Goku",
          "Reggie Star", "Megumi Fushiguro"]
 SERVICES = (  # key, name, port, health path (None = plain TCP check)
@@ -220,6 +223,7 @@ class App:
         self.stats = SystemStats()
         self._svc = (0.0, [])
         self._lock = threading.Lock()
+        self._jobs, self._songs = {}, {}
         sys.path.insert(0, str(self.bridge_dir))
         import bridge as bridge_mod
         self.bridge_mod = bridge_mod
@@ -303,7 +307,8 @@ class App:
                 if p.is_dir():
                     dirs.append(p.name)
                 elif p.suffix.lower() in MEDIA_EXT:
-                    media.append({"name": p.name, "mb": round(p.stat().st_size / 1048576, 1)})
+                    media.append({"name": p.name, "mb": round(p.stat().st_size / 1048576, 1), "path": str(p),
+                                  "kind": "audio" if p.suffix.lower() in R.AUDIO_EXT else "video"})
             except OSError:
                 continue
         roots = []
@@ -364,6 +369,100 @@ class App:
                 "files": sorted(p.name for p in out.iterdir()), "log": log[-40:],
                 "honest": "This is an edit PLAN (cut list, EDL, CSV, export queue). No video was rendered. "
                           "Beat positions are a tempo grid, not detected from the song."}
+
+    # ---- real edits: beats from the song, cuts on the beats, a finished MP4
+    def analyze_song(self, song):
+        p = Path(str(song or ""))
+        if not p.is_file() or p.suffix.lower() not in R.AUDIO_EXT | R.VIDEO_EXT:
+            raise ApiError("pick a song file that exists on this machine")
+        key = (str(p.resolve()), p.stat().st_mtime_ns)
+        with self._lock:
+            hit = self._songs.get(key)
+        if hit:
+            return hit
+        pcm = R.decode_pcm(p)
+        out = dict(R.detect_beats(p, pcm), waveform=R.waveform(pcm), song=str(p.resolve()), name=p.name)
+        with self._lock:
+            self._songs.clear()
+            self._songs[key] = out
+        return out
+
+    def start_render(self, body):
+        src = Path(str(body.get("source_dir") or ""))
+        if not src.is_dir():
+            raise ApiError("pick a footage folder that exists on this machine")
+        aspect = body.get("aspect") or "9:16"
+        if aspect not in R.SIZES:
+            raise ApiError("unknown shape")
+        quality = "preview" if body.get("quality") == "preview" else "final"
+        try:
+            bpc = int(body.get("beats_per_clip") or 4)
+            count = int(body.get("clip_count") or 0) or None
+            max_s = float(body.get("max_seconds") or 0) or None
+        except (TypeError, ValueError):
+            raise ApiError("beats per clip, clip count and length must be numbers")
+        if bpc not in (1, 2, 4, 8, 16) or (count and not 1 <= count <= 120) or (max_s and not 2 <= max_s <= 900):
+            raise ApiError("beats per clip must be 1, 2, 4, 8 or 16; clips 1-120; length 2-900 seconds")
+        song = body.get("song")
+        if not song:
+            raise ApiError("pick a song: tap an audio file in the footage list")
+        with self._lock:
+            if any(j["state"] == "working" for j in self._jobs.values()):
+                raise ApiError("an edit is already being made: wait for it or stop it", 409)
+            jid = time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
+            job = {"id": jid, "state": "working", "step": "listening to the song", "progress": 0.0, "error": None,
+                   "stop": False, "output": None, "edit": None}
+            self._jobs[jid] = job
+            for old in sorted(self._jobs)[:-8]:
+                del self._jobs[old]
+        project = re.sub(r"[^A-Za-z0-9 _-]", "", str(body.get("project") or ""))[:60].strip() or "Billet Edit"
+
+        def work():
+            try:
+                beats = self.analyze_song(song)
+                job["progress"] = 0.08; job["step"] = "checking the footage"
+                vids, _auds = R.list_media(src)
+                infos = []
+                for v in vids[:120]:
+                    if job["stop"]:
+                        raise R.RenderError("stopped")
+                    try:
+                        infos.append(R.probe(v))
+                    except R.RenderError:
+                        continue
+                edit = R.build_edit(infos, beats["beats"], bpc, count, max_s)
+                job["edit"] = dict(edit, bpm=beats["bpm"], confidence=beats["confidence"], song=beats["name"])
+                job["progress"] = 0.15; job["step"] = "cutting and rendering"
+                out_dir = self.data_dir / "jobs" / jid
+                name = "%s_%s_%s.mp4" % (project.replace(" ", "-"), aspect.replace(":", "x"), quality)
+                R.render(edit, beats["song"], out_dir / name, R.SIZES[aspect], quality,
+                         on_progress=lambda f: job.__setitem__("progress", 0.15 + 0.85 * f),
+                         should_stop=lambda: job["stop"])
+                R.write_edl(edit, out_dir / "edit.edl", project)
+                (out_dir / "edit.json").write_text(json.dumps(job["edit"], indent=2), encoding="utf-8")
+                job.update(state="done", step="done", progress=1.0, output=str(out_dir / name))
+            except (R.RenderError, ApiError) as e:
+                job.update(state="stopped" if str(e) == "stopped" else "failed", error=str(e), step=str(e))
+            except Exception as e:   # never leave a job hanging in "working"
+                job.update(state="failed", error="unexpected error: %s" % e, step="failed")
+        threading.Thread(target=work, daemon=True).start()
+        return {"job": jid}
+
+    def job_view(self, jid):
+        job = self._jobs.get(str(jid))
+        if not job:
+            raise ApiError("no such job", 404)
+        out = {k: job[k] for k in ("id", "state", "step", "progress", "error", "edit")}
+        out["output"] = job["output"]
+        out["output_name"] = os.path.basename(job["output"]) if job["output"] else None
+        return out
+
+    def stop_job(self, jid):
+        job = self._jobs.get(str(jid))
+        if not job:
+            raise ApiError("no such job", 404)
+        job["stop"] = True
+        return {"stopping": True}
 
     def kill_switch(self):
         if os.name != "nt":
@@ -451,12 +550,48 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _video(self, jid):
+        job = self.app._jobs.get(str(jid))
+        if not job or job["state"] != "done" or not job["output"] or not os.path.isfile(job["output"]):
+            return self._deny(404, "no finished video for that job")
+        size = os.path.getsize(job["output"])
+        start, end = 0, size - 1
+        m = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range") or "")
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1)); end = min(size - 1, int(m.group(2))) if m.group(2) else size - 1
+            else:
+                start = max(0, size - int(m.group(2)))
+            if start > end or start >= size:
+                self.send_response(416); self.send_header("Content-Range", "bytes */%d" % size)
+                self.send_header("Content-Length", "0"); self.end_headers(); return
+            self.send_response(206); self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        else:
+            self.send_response(200)
+        self.send_header("Content-Type", "video/mp4"); self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1)); self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            with open(job["output"], "rb") as f:
+                f.seek(start); left = end - start + 1
+                while left > 0:
+                    chunk = f.read(min(262144, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk); left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
+
     def do_GET(self):
         if not self._gate():
             return
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
         try:
+            if u.path == "/api/editor/job":
+                return self._json(200, dict(self.app.job_view((q.get("id") or [""])[0]), ok=True))
+            if u.path == "/api/editor/video":
+                return self._video((q.get("id") or [""])[0])
             if u.path == "/api/session":
                 return self._json(200, {"ok": True, "session": self.app.session, "version": VERSION,
                                         "platform": platform.system(), "local": self.is_local})
@@ -466,6 +601,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, dict(self.app.bridge_view(), ok=True))
             if u.path == "/api/editor/options":
                 return self._json(200, {"ok": True, "modes": MODES, "home": str(Path.home()),
+                                        "shapes": list(R.SIZES), "ffmpeg": bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),
                                         "engine": (self.app.editor_dir / "scripts" / "BilletQuickEditor-Engine.py").is_file()})
             if u.path == "/api/fs":
                 return self._json(200, dict(self.app.list_dir((q.get("path") or [""])[0]), ok=True))
@@ -474,6 +610,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._static(urllib.parse.unquote(u.path))
         except ApiError as e:
             self._json(e.code, {"ok": False, "error": str(e)})
+        except R.RenderError as e:
+            self._json(400, {"ok": False, "error": str(e)})
         except self.app.bridge_mod.BridgeError as e:
             self._json(400, {"ok": False, "error": str(e)})
 
@@ -502,11 +640,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": True, "result": self.app.bridge_post(path[len("/api/bridge/"):], body)})
             if path == "/api/editor/plan":
                 return self._json(200, dict(self.app.editor_plan(body), ok=True))
+            if path == "/api/editor/analyze":
+                return self._json(200, dict(self.app.analyze_song(body.get("song")), ok=True))
+            if path == "/api/editor/render":
+                return self._json(200, dict(self.app.start_render(body), ok=True))
+            if path == "/api/editor/stop":
+                return self._json(200, dict(self.app.stop_job(body.get("id")), ok=True))
             if path == "/api/kill":
                 return self._json(200, dict(self.app.kill_switch(), ok=True))
             self._json(404, {"ok": False, "error": "not found"})
         except ApiError as e:
             self._json(e.code, {"ok": False, "error": str(e)})
+        except R.RenderError as e:
+            self._json(400, {"ok": False, "error": str(e)})
         except self.app.bridge_mod.BridgeError as e:
             self._json(400, {"ok": False, "error": str(e)})
 

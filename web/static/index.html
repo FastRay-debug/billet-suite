@@ -68,24 +68,35 @@
       <div class="scroll" id="fs-media"></div>
     </section>
     <section data-part="panel">
-      <h2>Edit &bull; Timeline</h2>
-      <div class="modes" id="ed-modes"></div>
+      <h2>Preview &bull; Timeline</h2>
+      <p class="songline">Song: <b id="ed-song">none yet</b> <span class="note" id="ed-bpm">tap an audio file in the footage list</span></p>
+      <div class="stage" id="ed-stage">
+        <video id="ed-video" controls playsinline preload="metadata" hidden></video>
+        <p class="note" id="ed-empty">Your finished edit plays here.</p>
+      </div>
+      <canvas id="ed-wave" height="110" aria-label="Song waveform with beats and cuts"></canvas>
       <div class="form">
-        <label>Clips <input type="number" id="ed-count" min="1" max="200" value="10"></label>
-        <label>Seconds each <input type="number" id="ed-secs" min="0" max="120" step="0.5" value="0" title="0 = let the style decide"></label>
-        <label>Project name <input type="text" id="ed-project" maxlength="60" placeholder="optional"></label>
-        <button class="key" data-part="key" data-primary="yes" id="ed-build">Build my edit</button>
+        <label>Shape <select id="ed-shape"></select></label>
+        <label>Beats per clip <select id="ed-bpc"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
+        <label>Clips <input type="number" id="ed-count" min="0" max="120" value="0" title="0 = the whole song"></label>
+        <label>Quality <select id="ed-quality"><option value="preview">Preview (fast, half size)</option><option value="final">Final (full size)</option></select></label>
+        <button class="key" data-part="key" data-primary="yes" id="ed-render">Build my edit</button>
+        <button class="key sm" data-part="key" id="ed-stop" disabled>Stop</button>
       </div>
       <div class="bar-row"><span>Engine</span><div class="piston" data-part="piston" id="p-engine"></div><b id="ed-state">idle</b></div>
-      <div class="timeline" id="ed-timeline"><p class="note">Pick a footage folder on the left, pick a style, then Build my edit.</p></div>
+      <div class="timeline" id="ed-timeline"></div>
       <p class="note" id="ed-honest"></p>
       <p class="msg" id="ed-msg"></p>
     </section>
     <section data-part="panel">
-      <h2>Export queue</h2>
-      <div class="scroll tall" id="ed-queue"><p class="note">Nothing built yet.</p></div>
-      <h3>Files written</h3>
-      <div class="scroll" id="ed-files"></div>
+      <h2>Output</h2>
+      <div class="scroll" id="ed-files"><p class="note">Nothing built yet.</p></div>
+      <h3>Studio plan (no render)</h3>
+      <p class="note">Writes a cut list, EDL and export queue in a Billet style, for building the edit inside Studio.</p>
+      <div class="modes" id="ed-modes"></div>
+      <div class="form"><label>Project name <input type="text" id="ed-project" maxlength="60" placeholder="optional"></label>
+        <button class="key sm" data-part="key" id="ed-build">Write Studio plan</button></div>
+      <div class="scroll" id="ed-queue"></div>
     </section>
   </div>
 
