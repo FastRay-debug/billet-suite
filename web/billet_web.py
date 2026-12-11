@@ -195,16 +195,40 @@ def probe_services(timeout=0.6):
     return [r for r in out if r]
 
 
+def find_gateway(gateway_dir):
+    """The gateway next to the web app, else the one Billet MCP Pro installed."""
+    local = os.environ.get("LOCALAPPDATA") or ""
+    cands = [Path(gateway_dir)]
+    if local:
+        base = Path(local) / "Billet Audio Works"
+        cands += [base / "Billet Pro" / "mcp", base / "Editor" / "mcp", base / "MCP"]
+    return next((c for c in cands if (c / "billet_mcp_server.py").is_file() and (c / "billet_mcp_config.json").is_file()), None)
+
+
+def python_exe():
+    """A console Python for helper programs, even when the app itself runs windowless."""
+    exe = Path(sys.executable)
+    if exe.name.lower() == "pythonw.exe" and (exe.with_name("python.exe")).is_file():
+        return str(exe.with_name("python.exe"))
+    return str(exe)
+
+
 def control_level(gateway_dir):
     """What the gateway on this machine lets an agent do, in plain words."""
+    found = find_gateway(gateway_dir)
+    if found is None:
+        return "no gateway is installed on this machine"
+    gateway_dir = found
     try:
         sys.path.insert(0, str(gateway_dir))
         import billet_mcp_server as gw
         cfg = json.loads((Path(gateway_dir) / "billet_mcp_config.json").read_text(encoding="utf-8"))
+        if not hasattr(gw, "control_summary"):
+            return "full control for the token holder (older gateway v%s: no limits built in)" % getattr(gw, "VERSION", "?")
         gw.apply_local_overrides(cfg)
         return gw.control_summary(cfg)
-    except Exception:
-        return "unknown (gateway files not found next to the web app)"
+    except Exception as e:
+        return "unknown (could not read the gateway: %s)" % type(e).__name__
     finally:
         if str(gateway_dir) in sys.path:
             sys.path.remove(str(gateway_dir))
@@ -213,7 +237,7 @@ def control_level(gateway_dir):
 # ------------------------------------------------------------------- the app
 class App:
     def __init__(self, bridge_dir=None, gateway_dir=None, editor_dir=None, data_dir=None,
-                 pin_file=None, tailscale=False):
+                 pin_file=None, tailscale=False, bridge_root=None):
         self.bridge_dir = Path(bridge_dir or SUITE / "bridge")
         self.gateway_dir = Path(gateway_dir or SUITE / "gateway")
         self.editor_dir = Path(editor_dir or SUITE / "quick-editor" / "editor")
@@ -227,7 +251,10 @@ class App:
         sys.path.insert(0, str(self.bridge_dir))
         import bridge as bridge_mod
         self.bridge_mod = bridge_mod
-        self.bridge = bridge_mod.Bridge(root=self.bridge_dir, pin_file=pin_file)
+        # bridge_dir holds the code; bridge_root holds the queue (kept apart when installed,
+        # so reinstalling or uninstalling the app never wipes the task board).
+        self.bridge = bridge_mod.Bridge(root=Path(bridge_root) if bridge_root else self.bridge_dir, pin_file=pin_file)
+        self.quit_event = threading.Event()
 
     # access key for callers that are not this machine
     def web_key(self):
@@ -339,7 +366,7 @@ class App:
             raise ApiError("that song file was not found")
         out = self.data_dir / "jobs" / (time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2))
         out.mkdir(parents=True, exist_ok=True)
-        argv = [sys.executable, str(engine), "--standalone", "--mode", mode, "--clip-count", str(count),
+        argv = [python_exe(), str(engine), "--standalone", "--mode", mode, "--clip-count", str(count),
                 "--source-dir", str(Path(src).resolve()), "--out-dir", str(out)]
         if seconds:
             argv += ["--clip-seconds", str(seconds)]
@@ -593,7 +620,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/editor/video":
                 return self._video((q.get("id") or [""])[0])
             if u.path == "/api/session":
-                return self._json(200, {"ok": True, "session": self.app.session, "version": VERSION,
+                return self._json(200, {"ok": True, "session": self.app.session, "version": VERSION, "app": "BilletWeb",
                                         "platform": platform.system(), "local": self.is_local})
             if u.path == "/api/state":
                 return self._json(200, dict(self.app.state(), ok=True))
@@ -648,6 +675,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, dict(self.app.stop_job(body.get("id")), ok=True))
             if path == "/api/kill":
                 return self._json(200, dict(self.app.kill_switch(), ok=True))
+            if path == "/api/quit":
+                if not self.is_local:
+                    return self._deny(403, "only this machine can close Billet Suite")
+                for j in self.app._jobs.values():
+                    j["stop"] = True
+                self._json(200, {"ok": True, "closing": True})
+                self.app.quit_event.set()
+                return
             self._json(404, {"ok": False, "error": "not found"})
         except ApiError as e:
             self._json(e.code, {"ok": False, "error": str(e)})
@@ -667,18 +702,23 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--tailscale", action="store_true", help="also accept Tailscale addresses (needs the access key)")
     ap.add_argument("--bridge-dir"); ap.add_argument("--gateway-dir"); ap.add_argument("--editor-dir"); ap.add_argument("--data-dir")
+    ap.add_argument("--bridge-root", help="where the bridge queue lives (default: the bridge folder)")
     args = ap.parse_args(argv)
-    app = App(args.bridge_dir, args.gateway_dir, args.editor_dir, args.data_dir, tailscale=args.tailscale)
+    app = App(args.bridge_dir, args.gateway_dir, args.editor_dir, args.data_dir, tailscale=args.tailscale,
+              bridge_root=args.bridge_root)
     host = "0.0.0.0" if args.tailscale else "127.0.0.1"
     httpd = serve(app, host, args.port)
     print("Billet Suite web %s: open http://127.0.0.1:%d on this machine" % (VERSION, args.port), flush=True)
     if args.tailscale:
         print("From your phone or another computer on Tailscale: http://<this machine's Tailscale name>:%d/?key=%s"
               % (args.port, app.web_key()), flush=True)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
-        httpd.serve_forever()
+        while not app.quit_event.wait(0.5):
+            pass
     except KeyboardInterrupt:
         pass
+    httpd.shutdown()
     return 0
 
 

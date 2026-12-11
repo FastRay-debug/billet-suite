@@ -22,3 +22,4 @@ Thumbs.db
 /bridge/queue/.lock
 /gateway/activity.json
 /gateway/logs/
+/build/

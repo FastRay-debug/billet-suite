@@ -1,0 +1,16 @@
+BILLET SUITE - CHANGELOG
+
+0.2.0 (2026-12-11)
+- First installer.
+- Quick Editor: finds the tempo and beats from the song, cuts on the beat,
+  renders an MP4 with the song under it, preview player and waveform.
+- Control: service status, CPU / RAM / GPU gauges, agent control level.
+- Bridge: task board, messages, Fast's PIN approvals with lockout.
+- 3D look built from live parts: panels, bolts, gauges, knob, turbo, piston,
+  gated shifter, wheel.
+
+Known limits
+- Built and unpacked on Linux; not yet installed on a real Windows PC.
+- FFmpeg is not bundled.
+- Beat detection is proven on test songs at known tempos, not yet on
+  released music.

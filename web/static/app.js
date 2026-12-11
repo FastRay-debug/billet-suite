@@ -273,6 +273,13 @@ $('dg-copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(digest); say('dg-msg', 'Copied.'); } catch (e) { say('dg-msg', 'Copy was blocked by the browser.'); }
 });
 
+let quitArmed = 0;
+$('btn-quit').addEventListener('click', async () => {
+  if (Date.now() - quitArmed > 4000) { quitArmed = Date.now(); $('btn-quit').textContent = 'Press again to quit'; setTimeout(() => { $('btn-quit').textContent = 'Quit Billet Suite'; }, 4000); return; }
+  try { await api('/api/quit', {}); stopped = true; say('hdr-stats', 'Billet Suite has been closed. You can close this tab.'); $('foot-led').dataset.color = 'off'; } catch (e) { say('hdr-stats', e.message); }
+});
+let stopped = false;
+
 // ---------------------------------------------------------------- loop
 async function refresh() {
   try {
@@ -284,5 +291,5 @@ async function refresh() {
 (async () => {
   try { session = (await api('/api/session')).session; } catch (e) { say('hdr-stats', e.message); }
   show(location.hash.slice(1) || 'control');
-  setInterval(() => { if (!document.hidden && !ed.busy) refresh(); }, 2500);
+  setInterval(() => { if (!document.hidden && !ed.busy && !stopped) refresh(); }, 2500);
 })();

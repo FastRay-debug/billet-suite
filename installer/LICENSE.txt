@@ -1,0 +1,22 @@
+BILLET SUITE
+Billet Audio Works
+
+WHAT IT INSTALLS
+- The Billet Suite browser app: Control, Quick Editor and Bridge board.
+- Its own copy of Python 3.12 (python.org embeddable package, PSF licence,
+  see python\LICENSE.txt), used only by Billet Suite.
+- three.js (MIT licence, see web\static\vendor\THREE-LICENSE.txt) for the 3D look.
+- Start Menu and optional Desktop / Startup shortcuts, and an uninstaller.
+Everything goes in your own user folder. No administrator rights are needed.
+
+WHAT IT DOES NOT DO
+- It does not install FFmpeg. The Quick Editor needs FFmpeg to render video
+  and tells you plainly when it is missing.
+- It does not install, change or remove Billet MCP Pro, the gateway, or
+  Remote Control. If they are installed it only reads their status.
+- It does not send your files anywhere. It listens on this computer only,
+  unless you start it yourself with the Tailscale option.
+- It does not delete your edits, task board or approval PIN when you update
+  or uninstall, unless you tick that box in the uninstaller.
+
+Billet Audio Works provides this software as-is, without warranty of any kind.

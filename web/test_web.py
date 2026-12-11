@@ -215,6 +215,21 @@ def test_real_edit_end_to_end(e):
     assert e.call("GET", "/api/editor/job?id=nope")[0] == 404
 
 
+def test_quit_and_separate_queue(e):
+    import time
+    root = e.tmp / "userdata" / "bridge"
+    sys.modules.pop("bridge", None)
+    app = W.App(bridge_dir=e.tmp / "bridge", data_dir=e.tmp / "d2", pin_file=e.tmp / "home" / "p2.json", bridge_root=root)
+    app.bridge.task_add("kept apart")
+    assert (root / "queue" / "tasks.json").is_file() and not (e.tmp / "bridge" / "queue").exists()
+    assert e.app.quit_event.is_set() is False
+    assert e.call("POST", "/api/quit", {}, session=False)[0] == 403
+    code, r = e.call("POST", "/api/quit", {})
+    assert code == 200 and r["closing"] is True and e.app.quit_event.wait(2)
+    assert e.call("GET", "/api/session")[1]["app"] == "BilletWeb"
+    assert "no gateway" in W.control_level(e.tmp / "nowhere") or "control" in W.control_level(e.tmp / "nowhere")
+
+
 def test_real_queue_untouched(e):
     e.call("POST", "/api/bridge/task-add", {"title": "isolation"})
     assert snap() == BEFORE, "a test wrote into the real bridge queue"
