@@ -273,3 +273,109 @@ export function keycap(w, h, primary = false) {
   g.add(body);
   return g;
 }
+
+// Piston: a bore with a piston that travels as work gets done. value 0..1.
+export function piston(w, h) {
+  const g = new THREE.Group();
+  const r = h * 0.34, len = w - 8;
+  const bore = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.12, len, 28, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x4a4e55, metalness: 0.9, roughness: 0.5, side: THREE.BackSide }));
+  bore.rotation.z = Math.PI / 2;
+  const capGeo = new THREE.TorusGeometry(r * 1.12, r * 0.16, 10, 28);
+  const steel = metal(0x7b8089, 0.3);
+  for (const sx of [-1, 1]) {
+    const cap = new THREE.Mesh(capGeo, steel);
+    cap.rotation.y = Math.PI / 2; cap.position.x = sx * len / 2;
+    g.add(cap);
+  }
+  const fill = new THREE.Mesh(new THREE.BoxGeometry(1, r * 0.5, 1), glow());
+  fill.position.z = -r * 0.6;
+  const head = new THREE.Group();
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 1.5, 28), metal(0xb9bdc3, 0.26));
+  crown.rotation.z = Math.PI / 2;
+  head.add(crown);
+  for (const dx of [-0.45, -0.15, 0.15]) {
+    const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(r * 1.01, r * 0.05, 8, 28), metal(0x34373c, 0.5));
+    ringMesh.rotation.y = Math.PI / 2; ringMesh.position.x = r * dx;
+    head.add(ringMesh);
+  }
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.24, r * 0.24, r * 1.3, 14), metal(0x8c9097, 0.3));
+  rod.rotation.z = Math.PI / 2; rod.position.x = -r * 1.35;   // short wrist-pin stub: never leaves the bore
+  head.add(rod);
+  g.add(bore, fill, head);
+  let shown = 0, target = 0;
+  const place = () => {
+    const x0 = -len / 2 + r, x1 = len / 2 - r, x = x0 + (x1 - x0) * shown;
+    head.position.x = x;
+    const fl = Math.max(0.001, x - x0);
+    fill.scale.x = fl; fill.position.x = x0 + fl / 2 - r * 0.2;
+  };
+  g.userData.set = (v) => { target = Math.max(0, Math.min(1, v)); };
+  g.userData.tick = (dt) => { shown += (target - shown) * Math.min(1, dt * 6); place(); };
+  g.rotation.x = -0.25;
+  place();
+  return g;
+}
+
+// Gated shifter: a slotted plate and a lever with a ball. set(i) throws it to gear i.
+export function shifter(w, h, positions = 3) {
+  const g = new THREE.Group();
+  const plate = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(roundedRect(w, h * 0.5, 8), { depth: 4, bevelEnabled: true, bevelSize: 2, bevelThickness: 2, bevelSegments: 2 }),
+    metal(0x565b63, 0.32));
+  plate.position.y = -h * 0.2;
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, h * 0.09, 3), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9 }));
+  slot.position.set(0, -h * 0.2, 6);
+  g.add(plate, slot);
+  const span = w * 0.72, xs = [];
+  for (let i = 0; i < positions; i++) {
+    const x = positions === 1 ? 0 : -span / 2 + span * (i / (positions - 1));
+    xs.push(x);
+    const notch = new THREE.Mesh(new THREE.BoxGeometry(h * 0.09, h * 0.2, 3), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9 }));
+    notch.position.set(x, -h * 0.2, 6);
+    g.add(notch);
+  }
+  const lever = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.035, h * 0.05, h * 0.6, 14), metal(0xc3c6cb, 0.22));
+  shaft.position.y = h * 0.1;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(h * 0.16, 24, 18),
+    new THREE.MeshStandardMaterial({ color: 0xd9500f, metalness: 0.3, roughness: 0.35 }));
+  ball.position.y = h * 0.42;
+  const boot = new THREE.Mesh(new THREE.ConeGeometry(h * 0.13, h * 0.16, 16), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.85 }));
+  boot.position.y = -h * 0.14;
+  lever.add(shaft, ball, boot);
+  lever.position.z = 10;
+  g.add(lever);
+  let x = xs[0], target = xs[0];
+  g.userData.set = (i) => { target = xs[Math.max(0, Math.min(positions - 1, i))]; };
+  g.userData.tick = (dt) => {
+    const d = target - x; x += d * Math.min(1, dt * 10);
+    lever.position.x = x; lever.rotation.z = -d * 0.012;
+  };
+  g.userData.tick(1);
+  return g;
+}
+
+// Five-spoke billet wheel with a tyre. Spins while something is working.
+export function wheel(r = 40) {
+  const g = new THREE.Group();
+  const tyre = new THREE.Mesh(new THREE.TorusGeometry(r * 0.86, r * 0.2, 16, 48), new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.9 }));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.66, r * 0.06, 12, 48), metal(0xc9ccd1, 0.2));
+  const spin = new THREE.Group();
+  const spokeMat = metal(0xaeb2b8, 0.25);
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(r * 0.62, r * 0.13, r * 0.09), spokeMat);
+    const a = (i / 5) * Math.PI * 2;
+    s.position.set(Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34, 0); s.rotation.z = a;
+    spin.add(s);
+  }
+  const hubMesh = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.16, r * 0.18, r * 0.14, 20), glow());
+  hubMesh.rotation.x = Math.PI / 2; hubMesh.position.z = r * 0.05;
+  spin.add(hubMesh, rim);
+  g.add(tyre, spin);
+  let speed = 0, target = 0;
+  g.userData.setBusy = (b) => { target = b ? 9 : 0; };
+  g.userData.tick = (dt) => { speed += (target - speed) * Math.min(1, dt * 2.5); spin.rotation.z -= speed * dt; };
+  g.rotation.set(-0.3, 0.45, 0);
+  return g;
+}

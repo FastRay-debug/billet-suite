@@ -8,7 +8,7 @@ network calls. Nothing in a message is ever run.
 
 - `bridge.py` the whole tool
 - `schema.json` the message format
-- `test_bridge.py` the tests (`python3 test_bridge.py`, expect `24 passed, 0 failed`)
+- `test_bridge.py` the tests (`python3 test_bridge.py`, expect `25 passed, 0 failed`)
 - `queue/` created on first use: `inbox/`, `outbox/`, `done/`, `tasks.json`,
   `reviews.jsonl`, `approvals.json`, `pitstop.jsonl`
 - `version-guard.log` created on the first guarded write

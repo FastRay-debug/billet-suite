@@ -24,7 +24,7 @@ if (renderer) {
   const camera = new THREE.OrthographicCamera(0, 1, 0, -1, -4000, 4000);
   camera.position.z = 1000;
 
-  const shop = new THREE.PointLight(0xfff1e0, 0.3, 0, 0.0);
+  const shop = new THREE.PointLight(0xfff1e0, 0.16, 0, 0.0);
   shop.position.set(400, -200, 520);
   const rim = new THREE.DirectionalLight(0xff7a2a, 0.9);
   rim.position.set(-1, -0.4, 0.5);
@@ -41,8 +41,11 @@ if (renderer) {
     led: (w, h, el) => P.led(Math.min(w, h) * 0.3, el.dataset.color === 'red' ? 0xff3322 : el.dataset.color === 'off' ? 0x3a3d42 : 0x35e06a),
     key: (w, h, el) => P.keycap(w, h, el.dataset.primary === 'yes'),
     bolt: (w, h) => P.bolt(Math.min(w, h) * 0.32),
+    piston: (w, h) => P.piston(w, h),
+    shifter: (w, h, el) => P.shifter(w, h, parseInt(el.dataset.positions || '3', 10)),
+    wheel: (w, h) => P.wheel(Math.min(w, h) * 0.44),
   };
-  const depth = { panel: 0, key: 14, led: 16, bolt: 16, tach: 40, knob: 40, turbo: 60 };
+  const depth = { panel: 0, key: 14, led: 16, bolt: 16, tach: 40, knob: 40, turbo: 60, piston: 30, shifter: 30, wheel: 50 };
 
   function sync() {
     const W = window.innerWidth, H = window.innerHeight;
@@ -57,14 +60,16 @@ if (renderer) {
       seen.add(el);
       let rec = live.get(el);
       const w = Math.round(r.width), h = Math.round(r.height);
-      if (!rec || rec.w !== w || rec.h !== h) {
+      const sig = (el.dataset.color || '') + '|' + (el.dataset.primary || '');
+      if (!rec || rec.w !== w || rec.h !== h || rec.sig !== sig) {
         if (rec) scene.remove(rec.group);
         const kind = el.dataset.part;
         const group = (builders[kind] || builders.panel)(w, h, el);
-        rec = { group, w, h, kind };
+        rec = { group, w, h, kind, sig };
         live.set(el, rec);
         scene.add(group);
         el.part3d = group;
+        if (el.__partState) for (const [fn, v] of Object.entries(el.__partState)) if (group.userData[fn]) group.userData[fn](v);
       }
       rec.group.position.set(r.left + r.width / 2, -(r.top + r.height / 2), depth[rec.kind] || 0);
       rec.group.visible = r.bottom > -50 && r.top < H + 50;
@@ -108,12 +113,16 @@ if (renderer) {
   });
 }
 
-// Feed the gauges. In this look sample the numbers are a made-up demo run.
-export function setGauge(id, value) {
-  const el = document.getElementById(id);
+// Drive any part: call(el, 'set', 42). The value is remembered on the element,
+// so it survives the part being rebuilt (resize, switching views).
+export function call(el, fn, value) {
+  if (typeof el === 'string') el = document.getElementById(el);
   if (!el) return;
-  if (el.part3d && el.part3d.userData.set) el.part3d.userData.set(value);
-  if (el.part3d && el.part3d.userData.setLoad) el.part3d.userData.setLoad(value);
+  (el.__partState = el.__partState || {})[fn] = value;
+  if (el.part3d && el.part3d.userData[fn]) el.part3d.userData[fn](value);
+}
+export function setGauge(id, value) {
+  call(id, 'set', value); call(id, 'setLoad', value);
   const out = document.getElementById(id + '-val');
   if (out) out.textContent = Math.round(value);
 }

@@ -169,7 +169,7 @@ class Bridge:
             "tasks": q / "tasks.json", "reviews": q / "reviews.jsonl",
             "approvals": q / "approvals.json", "pitstop": q / "pitstop.jsonl",
             "lock": q / ".lock", "guard_log": self.root / "version-guard.log",
-            "pin": self.pin_file,
+            "pin": self.pin_file, "pin_tries": self.pin_file.with_name(self.pin_file.name + ".tries"),
         }
 
     # ---- low-level file helpers ----
@@ -416,10 +416,14 @@ class Bridge:
             self._save_tasks(data)
         return t
 
-    def task_set(self, task_id, status, by, expected_rev=None):
+    def task_set(self, task_id, status, by, expected_rev=None, pin=None):
         if status not in TASK_STATUSES:
             raise BridgeError("status must be one of: %s" % ", ".join(TASK_STATUSES))
-        if status == "approved":
+        if status == "approved" and pin is not None:
+            if by != "fast":
+                raise BridgeError("refused: only Fast can approve")
+            self.check_pin_limited(pin)   # web board: Fast typed his PIN in the page
+        elif status == "approved":
             self._require_fast(by)
         elif by not in AGENTS + ("fast",):
             raise BridgeError("--by must be muse, claude or fast")
@@ -464,6 +468,90 @@ class Bridge:
         if not self.pin_file.exists():
             raise BridgeError("refused: no approval PIN is set yet. Fast runs: bridge.py set-pin")
         self._check_pin(self._getpass("Fast's approval PIN: "))
+
+    # ---- approval from the web board: Fast types his PIN in the page ----
+    PIN_TRIES = 5
+    PIN_LOCK_SECONDS = 300
+
+    def _pin_guard_path(self):
+        return self.pin_file.with_name(self.pin_file.name + ".tries")
+
+    def check_pin_limited(self, pin):
+        """Check the PIN with a lockout: 5 wrong tries locks approvals for 5 minutes.
+        The counter lives next to the PIN file, outside the repo."""
+        if not self.pin_file.exists():
+            raise BridgeError("refused: no approval PIN is set yet")
+        guard = self._pin_guard_path()
+        try:
+            st = json.loads(guard.read_text(encoding="utf-8"))
+            st = {"n": int(st.get("n", 0)), "at": float(st.get("at", 0))}
+        except (OSError, ValueError, TypeError, AttributeError):
+            st = {"n": 0, "at": 0.0}
+        now = self.now().timestamp()
+        if st["n"] >= self.PIN_TRIES:
+            wait = self.PIN_LOCK_SECONDS - (now - st["at"])
+            if wait > 0:
+                raise BridgeError("refused: too many wrong PINs. Try again in %d seconds." % int(wait + 1))
+            st = {"n": 0, "at": 0.0}
+        try:
+            self._check_pin(str(pin))
+        except BridgeError:
+            self._write_json(guard, {"n": st["n"] + 1, "at": now})
+            raise
+        if st["n"]:
+            self._write_json(guard, {"n": 0, "at": 0.0})
+
+    def set_pin_web(self, new_pin, old_pin=None):
+        if self.pin_file.exists():
+            self.check_pin_limited(old_pin or "")
+        if not isinstance(new_pin, str) or len(new_pin) < 4 or len(new_pin) > 128:
+            raise BridgeError("PIN must be 4 to 128 characters")
+        salt = secrets.token_hex(16)
+        self._write_json(self.pin_file, {"salt": salt, "hash": self._pin_hash(new_pin, salt)})
+
+    def approve_with_pin(self, pin, action, scope):
+        scope = self._check_gate_args(action, scope)
+        self.check_pin_limited(pin)
+        rec = {"action": action, "scope": scope, "approved_by": "fast",
+               "approved_at": fmt_ts(self.now()), "revoked": False}
+        with self._lock():
+            data = self._load_approvals()
+            data["approvals"].append(rec)
+            self._write_json(self.paths["approvals"], data)
+            self._pitstop("approve", action=action, scope=scope, via="web")
+        return rec
+
+    def revoke_with_pin(self, pin, action, scope):
+        scope = self._check_gate_args(action, scope)
+        self.check_pin_limited(pin)
+        with self._lock():
+            data = self._load_approvals()
+            n = 0
+            for a in data["approvals"]:
+                if isinstance(a, dict) and a.get("action") == action and a.get("scope") == scope \
+                        and not a.get("revoked"):
+                    a["revoked"] = True
+                    n += 1
+            self._write_json(self.paths["approvals"], data)
+            self._pitstop("revoke", action=action, scope=scope, count=n, via="web")
+        return n
+
+    def current_approvals(self):
+        """Approvals that would pass the gate right now, newest first."""
+        out, now = [], self.now()
+        for a in self._load_approvals()["approvals"]:
+            if not isinstance(a, dict) or a.get("approved_by") != "fast" or a.get("revoked"):
+                continue
+            try:
+                at = parse_ts(a.get("approved_at"))
+            except BridgeError:
+                continue
+            if at > now + CLOCK_SKEW or now - at >= dt.timedelta(days=APPROVAL_DAYS):
+                continue
+            if a.get("action") in GATED_ACTIONS and isinstance(a.get("scope"), str):
+                out.append({"action": a["action"], "scope": a["scope"], "approved_at": a["approved_at"],
+                            "expires": fmt_ts(at + dt.timedelta(days=APPROVAL_DAYS))})
+        return sorted(out, key=lambda r: r["approved_at"], reverse=True)
 
     @staticmethod
     def _check_gate_args(action, scope):

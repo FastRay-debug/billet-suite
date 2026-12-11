@@ -9,6 +9,8 @@ goes on the tower is built from this repo.
 | `gateway/` | Billet MCP Gateway and Remote Control. The only copy. |
 | `mcp-pro/` | Billet MCP Pro installer, tray app and overlay |
 | `quick-editor/` | Billet Quick Editor, its presets, branding and 3D parts |
+| `web/` | The browser interface for all of it (Windows, Mac, phone), built from live 3D parts |
+| `mac/` | Mac test kit: self-test and a double-click starter |
 | `tools/` | Build helpers |
 
 ## Rules
@@ -38,3 +40,5 @@ Every later commit is a change made here.
     cd bridge  && python test_bridge.py
     cd gateway && python test_billet_mcp.py && python test_fl_premiere.py
     cd gateway && python remote/test_billet_remote.py && python test_security.py
+    cd web     && python test_web.py
+    python mac/selftest.py        # everything above in one go, writes a report to the Desktop

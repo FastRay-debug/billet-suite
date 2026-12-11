@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Billet Suite</title>
+<script type="importmap">{"imports": {"three": "./vendor/three.module.min.js"}}</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+<main>
+  <header data-part="panel">
+    <div class="turbo" data-part="turbo" id="p-turbo"></div>
+    <h1>Billet Audio<br>Works</h1>
+    <div class="gearbox">
+      <div class="shifter" data-part="shifter" data-positions="3" id="p-shift"></div>
+      <nav>
+        <button class="key nav" data-part="key" data-view="control">Control</button>
+        <button class="key nav" data-part="key" data-view="editor">Quick Editor</button>
+        <button class="key nav" data-part="key" data-view="bridge">Bridge</button>
+      </nav>
+    </div>
+    <div class="stats" id="hdr-stats">Starting...</div>
+  </header>
+
+  <!-- ============================ CONTROL ============================ -->
+  <div class="view cols" id="view-control">
+    <section data-part="panel">
+      <h2>Services</h2>
+      <div id="svc-list"></div>
+      <p class="note" id="ctl-level"></p>
+    </section>
+    <section data-part="panel">
+      <h2>This machine</h2>
+      <div class="gauges">
+        <div class="tach" data-part="tach" id="g-gpu" data-label="GPU %"><b id="g-gpu-val">--</b></div>
+        <div class="tach small" data-part="tach" id="g-cpu" data-label="CPU %"><b id="g-cpu-val">--</b></div>
+        <div class="tach small" data-part="tach" id="g-ram" data-label="RAM %"><b id="g-ram-val">--</b></div>
+      </div>
+      <div class="bar-row"><span>GPU memory</span><div class="piston" data-part="piston" id="p-vram"></div><b id="vram-txt">--</b></div>
+      <p class="note" id="sys-note"></p>
+      <div class="ctl">
+        <div class="wheel" data-part="wheel" id="p-wheel"></div>
+        <p>Kill Switch stops every Billet service on this machine.</p>
+        <button class="key" data-part="key" data-primary="yes" id="btn-kill">Kill Switch</button>
+      </div>
+      <p class="msg" id="kill-msg"></p>
+    </section>
+    <section data-part="panel">
+      <h2>Bridge at a glance</h2>
+      <div class="row"><div>Open tasks</div><span class="tag" id="sum-tasks">0</span></div>
+      <div class="row"><div>Unread for Muse</div><span class="tag" id="sum-muse">0</span></div>
+      <div class="row"><div>Unread for Claude</div><span class="tag" id="sum-claude">0</span></div>
+      <div class="row"><div>Pit-lane warnings</div><span class="tag" id="sum-warn">0</span></div>
+      <div class="ctl"><button class="key" data-part="key" data-view="bridge">Open board</button></div>
+    </section>
+  </div>
+
+  <!-- ============================ QUICK EDITOR ============================ -->
+  <div class="view cols" id="view-editor" hidden>
+    <section data-part="panel">
+      <h2>Footage bins</h2>
+      <div class="pathbar"><button class="key sm" data-part="key" id="fs-up">Up</button><input type="text" id="fs-path" aria-label="Footage folder" placeholder="Paste a folder path and press Enter"></div>
+      <div class="scroll" id="fs-dirs"></div>
+      <h3 id="fs-count">Media in this folder</h3>
+      <div class="scroll" id="fs-media"></div>
+    </section>
+    <section data-part="panel">
+      <h2>Edit &bull; Timeline</h2>
+      <div class="modes" id="ed-modes"></div>
+      <div class="form">
+        <label>Clips <input type="number" id="ed-count" min="1" max="200" value="10"></label>
+        <label>Seconds each <input type="number" id="ed-secs" min="0" max="120" step="0.5" value="0" title="0 = let the style decide"></label>
+        <label>Project name <input type="text" id="ed-project" maxlength="60" placeholder="optional"></label>
+        <button class="key" data-part="key" data-primary="yes" id="ed-build">Build my edit</button>
+      </div>
+      <div class="bar-row"><span>Engine</span><div class="piston" data-part="piston" id="p-engine"></div><b id="ed-state">idle</b></div>
+      <div class="timeline" id="ed-timeline"><p class="note">Pick a footage folder on the left, pick a style, then Build my edit.</p></div>
+      <p class="note" id="ed-honest"></p>
+      <p class="msg" id="ed-msg"></p>
+    </section>
+    <section data-part="panel">
+      <h2>Export queue</h2>
+      <div class="scroll tall" id="ed-queue"><p class="note">Nothing built yet.</p></div>
+      <h3>Files written</h3>
+      <div class="scroll" id="ed-files"></div>
+    </section>
+  </div>
+
+  <!-- ============================ BRIDGE ============================ -->
+  <div class="view cols" id="view-bridge" hidden>
+    <section data-part="panel">
+      <h2>Task board</h2>
+      <div class="form">
+        <input type="text" id="tk-title" maxlength="200" placeholder="New task">
+        <select id="tk-owner"><option value="">nobody yet</option><option>muse</option><option>claude</option></select>
+        <button class="key sm" data-part="key" data-primary="yes" id="tk-add">Add</button>
+      </div>
+      <div class="scroll tall" id="tk-list"></div>
+      <p class="msg" id="tk-msg"></p>
+    </section>
+    <section data-part="panel">
+      <h2>Messages</h2>
+      <div class="scroll xtall" id="msg-list"></div>
+    </section>
+    <section data-part="panel">
+      <h2>Fast's approvals</h2>
+      <div id="pin-setup" hidden>
+        <p class="note">Set your approval PIN once. Only someone who knows it can approve a deploy, push, install, run or EXE build.</p>
+        <div class="form"><input type="password" id="pin-new" placeholder="New PIN (4+ characters)" autocomplete="new-password">
+          <button class="key sm" data-part="key" data-primary="yes" id="pin-save">Set PIN</button></div>
+      </div>
+      <div id="pin-approve" hidden>
+        <div class="form">
+          <select id="ap-action"></select>
+          <input type="text" id="ap-scope" maxlength="200" placeholder="What exactly, e.g. gateway v0.6.8">
+          <input type="password" id="ap-pin" placeholder="PIN" autocomplete="off">
+          <button class="key sm" data-part="key" data-primary="yes" id="ap-go">Approve</button>
+        </div>
+      </div>
+      <p class="msg" id="ap-msg"></p>
+      <h3>Approved right now</h3>
+      <div class="scroll" id="ap-list"></div>
+      <h3>Pit-lane warnings</h3>
+      <div class="scroll" id="hl-list"></div>
+      <div class="ctl"><button class="key sm" data-part="key" id="dg-copy">Copy digest</button><span class="note" id="dg-msg"></span></div>
+    </section>
+  </div>
+
+  <footer data-part="panel" data-strip="off">
+    <div class="led" data-part="led" id="foot-led"></div>
+    <span id="foot-txt"><strong>Billet Suite</strong></span>
+  </footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

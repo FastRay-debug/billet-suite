@@ -21,7 +21,11 @@
   h1 { color: var(--orange); font-size: 28px; line-height: .95; font-weight: 800; }
   h2 { font-size: 17px; font-weight: 800; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid rgba(255,107,26,.55); }
   header { display: flex; align-items: center; gap: 26px; min-height: 104px; }
-  nav { display: flex; gap: 8px; flex: 1; }
+  .gearbox { flex: 1; min-width: 280px; display: grid; gap: 4px; }
+  .shifter { height: 54px; width: 360px; max-width: 100%; }
+  nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 360px; max-width: 100%; }
+  .bar-row { display: grid; grid-template-columns: 100px minmax(0, 1fr) 60px; align-items: center; gap: 14px; margin-top: 14px; font-size: 15px; }
+  .bar-row b { color: var(--orange); text-align: right; } .piston { height: 40px; } .wheel { width: 84px; height: 84px; flex: none; }
   .key { position: relative; padding: 12px 22px; font: inherit; font-size: 17px; font-weight: 700; color: var(--ink);
     background: none; border: 0; border-radius: 8px; cursor: pointer; text-shadow: 0 1px 2px #000; }
   .no3d .key { background: #2b2e33; }
@@ -45,6 +49,8 @@
   .ctl .key { margin-left: auto; }
   footer { display: flex; align-items: center; gap: 14px; min-height: 52px; color: var(--dim); font-size: 14px; padding: 12px 26px !important; }
   footer strong { color: var(--orange); }
+  nav .key { min-width: 0; white-space: nowrap; }
+  @media (max-width: 480px) { main { padding: 10px; } [data-part="panel"] { padding: 18px 16px; } nav .key { padding: 12px 4px; font-size: 14px; } .gearbox { min-width: 0; flex-basis: 100%; } }
   @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } header { flex-wrap: wrap; } .stats { text-align: left; } }
 </style>
 </head>
@@ -54,11 +60,14 @@
   <header data-part="panel">
     <div class="turbo" data-part="turbo" id="g-turbo"></div>
     <h1>Billet Audio<br>Works</h1>
-    <nav>
-      <button class="key" data-part="key" data-primary="yes">Control</button>
-      <button class="key" data-part="key">Quick Editor</button>
-      <button class="key" data-part="key">Bridge</button>
-    </nav>
+    <div class="gearbox">
+      <div class="shifter" data-part="shifter" data-positions="3" id="p-shift"></div>
+      <nav>
+        <button class="key nav" data-part="key" data-primary="yes" data-i="0">Control</button>
+        <button class="key nav" data-part="key" data-i="1">Quick Editor</button>
+        <button class="key nav" data-part="key" data-i="2">Bridge</button>
+      </nav>
+    </div>
     <div class="stats">LOOK SAMPLE &bull; DEMO NUMBERS<br>Move the pointer: the light follows it</div>
   </header>
 
@@ -79,7 +88,9 @@
         <div class="tach small" data-part="tach" id="g-cpu" data-label="CPU %"><b id="g-cpu-val">0</b></div>
         <div class="tach small" data-part="tach" id="g-ram" data-label="RAM %"><b id="g-ram-val">0</b></div>
       </div>
+      <div class="bar-row"><span>Render</span><div class="piston" data-part="piston" id="p-render"></div><b id="render-txt">0%</b></div>
       <div class="ctl">
+        <div class="wheel" data-part="wheel" id="p-wheel"></div>
         <div class="knob" data-part="knob" data-out="knob-out" data-value="0.68"></div>
         <p>Motion strength<br><span id="knob-out">68%</span> &bull; drag the knob</p>
         <button class="key" data-part="key" data-primary="yes">Kill Switch</button>
@@ -97,11 +108,16 @@
 
   <footer data-part="panel" data-strip="off">
     <div class="led" data-part="led"></div>
-    <span><strong>Billet Suite</strong> &bull; every panel, bolt, gauge, knob and the turbo on this page is live 3D geometry, not a picture</span>
+    <span><strong>Billet Suite</strong> &bull; every panel, bolt, gauge, knob, piston, wheel, shifter and the turbo here is live 3D geometry, not a picture. Tap Control, Quick Editor or Bridge to throw the shifter</span>
   </footer>
 </main>
 <script type="module">
-  import { setGauge } from './look.js';
+  import { setGauge, call } from './look.js';
+  document.querySelectorAll('.key.nav').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.key.nav').forEach((k) => { k.dataset.primary = k === b ? 'yes' : 'no'; });
+    call('p-shift', 'set', +b.dataset.i);
+  }));
+  call('p-wheel', 'setBusy', true);
   const t0 = performance.now();
   function demo() {
     const t = (performance.now() - t0) / 1000;
@@ -109,6 +125,7 @@
     const cpu = 34 + 18 * Math.sin(t * 0.5 + 1);
     setGauge('g-gpu', gpu); setGauge('g-cpu', cpu); setGauge('g-ram', 51 + 4 * Math.sin(t * 0.2));
     setGauge('g-turbo', gpu);
+    const prog = (t % 12) / 12; call('p-render', 'set', prog); document.getElementById('render-txt').textContent = Math.round(prog * 100) + '%';
   }
   setInterval(demo, 250); setTimeout(demo, 400);
 </script>

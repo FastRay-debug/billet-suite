@@ -276,6 +276,24 @@ def test_task_message_needs_approval(e):
     assert e.b.send("claude", "muse", "note", "FYI")["requires_approval"] is False
 
 
+def test_web_pin_approval_and_lockout(e):
+    assert "no approval PIN" in refused(e.b.approve_with_pin, "x", "deploy", "v1")
+    e.b.set_pin_web("7391")
+    assert "wrong PIN" in refused(e.b.set_pin_web, "0000", "nope")      # changing it needs the old one
+    e.b.approve_with_pin("7391", "deploy", "v1")
+    assert e.b.gate("deploy", "v1")[0] is True
+    assert e.b.current_approvals()[0]["scope"] == "v1"
+    refused(e.b.approve_with_pin, "7391", "format-disk", "v1")
+    for _ in range(5):                                                   # a correct PIN reset the count
+        assert "wrong PIN" in refused(e.b.approve_with_pin, "0000", "push", "v1")
+    assert "too many wrong" in refused(e.b.approve_with_pin, "7391", "push", "v1")   # locked, even with the right PIN
+    assert e.b.gate("push", "v1")[0] is False
+    e.clock = e.clock + dt.timedelta(seconds=301)
+    e.b.approve_with_pin("7391", "push", "v1")
+    assert e.b.revoke_with_pin("7391", "push", "v1") == 1 and e.b.gate("push", "v1")[0] is False
+    assert "7391" not in e.b.paths["approvals"].read_text() + e.b.paths["pitstop"].read_text()
+
+
 def test_notify(e):
     m = e.b.notify("muse", "build-done", "v1.3.11 built")
     assert m["to"] == "claude" and m["subject"] == "[auto-sync] build-done"
@@ -379,7 +397,7 @@ def test_isolation_covers_every_state_file(e):
         other.close()
     for name, p in e.b.paths.items():
         assert e.tmp in p.parents, "%s is outside the test folder: %s" % (name, p)
-        if name not in ("lock", "inbox"):
+        if name not in ("lock", "inbox", "pin_tries"):
             assert p.exists(), "%s was never written: the path list and the code disagree" % name
     assert snapshot() == BEFORE, "a test wrote into the REAL bridge folders"
 

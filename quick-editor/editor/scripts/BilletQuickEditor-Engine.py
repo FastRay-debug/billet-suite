@@ -1461,6 +1461,12 @@ def main():
     if standalone:
         source_files = scan_local_media(job.get("source_dir") or job.get("bin"), log)
     footage = footage_check(job, log, source_files)
+    # Claude fix (suite): a song or voice file is not a picture clip. Audio files found
+    # in the footage folder were being cut into the timeline as if they were video.
+    _AUDIO_EXT = (".mp3", ".wav", ".m4a")
+    clip_files = [f for f in source_files if not f.lower().endswith(_AUDIO_EXT)]
+    if len(clip_files) != len(source_files):
+        log(f"standalone: {len(source_files) - len(clip_files)} audio file(s) kept out of the picture clips")
 
     beats = beat_times(job.get("song"))
     log(f"beat detection: {beats['method']} bpm={beats['bpm']}")
@@ -1471,7 +1477,7 @@ def main():
     clips = []
     t = 0.0
     for i in range(1, clip_count + 1):
-        src = source_files[(i - 1) % len(source_files)] if source_files else None
+        src = clip_files[(i - 1) % len(clip_files)] if clip_files else None
         clips.append({
             "index": i, "seconds": clip_seconds,
             "start": round(t, 3), "end": round(t + clip_seconds, 3),
