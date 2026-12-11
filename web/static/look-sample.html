@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Billet Suite - 3D look sample</title>
+<meta name="claude:search" content="Look sample for the Billet Suite web interface. A dark gunmetal control panel with burnt orange accents where the panels, bolts, tachometer gauges, knob and spinning turbo are live 3D parts lit by a light that follows the pointer. Demo numbers only. Racing dashboard style.">
+<script type="importmap">{"imports": {"three": "./vendor/three.module.min.js"}}</script>
+<style>
+  :root { --orange: #ff6b1a; --ink: #f1f2f3; --dim: #9a9da2; --line: rgba(255,255,255,.08); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #0b0c0d; color: var(--ink);
+    font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif; }
+  body { background: radial-gradient(1200px 700px at 50% -10%, #1b1d20 0%, #0b0c0d 60%); }
+  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+  main { position: relative; z-index: 1; max-width: 1500px; margin: 0 auto; padding: 18px; display: grid; gap: 18px; }
+  [data-part="panel"] { border-radius: 14px; padding: 22px 26px; }
+  .no3d [data-part="panel"] { background: #1c1e21; border: 1px solid #33363b; }
+  h1, h2 { margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+  h1 { color: var(--orange); font-size: 28px; line-height: .95; font-weight: 800; }
+  h2 { font-size: 17px; font-weight: 800; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid rgba(255,107,26,.55); }
+  header { display: flex; align-items: center; gap: 26px; min-height: 104px; }
+  nav { display: flex; gap: 8px; flex: 1; }
+  .key { position: relative; padding: 12px 22px; font: inherit; font-size: 17px; font-weight: 700; color: var(--ink);
+    background: none; border: 0; border-radius: 8px; cursor: pointer; text-shadow: 0 1px 2px #000; }
+  .no3d .key { background: #2b2e33; }
+  .key[data-primary="yes"] { color: #fff; }
+  .stats { color: var(--orange); font-size: 14px; font-weight: 700; text-align: right; line-height: 1.5; }
+  .turbo { width: 96px; height: 96px; flex: none; }
+  .cols { display: grid; grid-template-columns: 330px 1fr 360px; gap: 18px; align-items: start; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
+  .row:last-child { border-bottom: 0; }
+  .row small { display: block; color: var(--dim); font-size: 13px; margin-top: 2px; }
+  .led { width: 26px; height: 26px; flex: none; }
+  .tag { margin-left: auto; font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 4px; background: rgba(255,107,26,.18); color: var(--orange); }
+  .gauges { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 10px; align-items: center; justify-items: center; }
+  .tach { width: 100%; aspect-ratio: 1; max-width: 330px; position: relative; }
+  .tach.small { max-width: 200px; }
+  .tach b { position: absolute; left: 0; right: 0; bottom: 13%; text-align: center; font-size: 30px; font-weight: 800; text-shadow: 0 2px 6px #000; }
+  .tach.small b { font-size: 20px; }
+  .ctl { display: flex; align-items: center; gap: 18px; margin-top: 8px; }
+  .knob { width: 110px; height: 110px; flex: none; cursor: ns-resize; touch-action: none; }
+  .ctl p { margin: 0; font-size: 17px; } .ctl p span { color: var(--orange); font-weight: 800; }
+  .ctl .key { margin-left: auto; }
+  footer { display: flex; align-items: center; gap: 14px; min-height: 52px; color: var(--dim); font-size: 14px; padding: 12px 26px !important; }
+  footer strong { color: var(--orange); }
+  @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } header { flex-wrap: wrap; } .stats { text-align: left; } }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<main>
+  <header data-part="panel">
+    <div class="turbo" data-part="turbo" id="g-turbo"></div>
+    <h1>Billet Audio<br>Works</h1>
+    <nav>
+      <button class="key" data-part="key" data-primary="yes">Control</button>
+      <button class="key" data-part="key">Quick Editor</button>
+      <button class="key" data-part="key">Bridge</button>
+    </nav>
+    <div class="stats">LOOK SAMPLE &bull; DEMO NUMBERS<br>Move the pointer: the light follows it</div>
+  </header>
+
+  <div class="cols">
+    <section data-part="panel">
+      <h2>Services</h2>
+      <div class="row"><div class="led" data-part="led"></div><div>Gateway<small>Port 8001 &bull; Tailscale only</small></div><span class="tag">FULL CONTROL</span></div>
+      <div class="row"><div class="led" data-part="led"></div><div>Studio bridge<small>Port 8000</small></div></div>
+      <div class="row"><div class="led" data-part="led" data-color="red"></div><div>Remote Control<small>Off &bull; click to arm</small></div></div>
+      <div class="row"><div class="led" data-part="led"></div><div>Blender<small>Add-on answering</small></div></div>
+      <div class="row"><div class="led" data-part="led" data-color="off"></div><div>Ollama<small>Not running</small></div></div>
+    </section>
+
+    <section data-part="panel">
+      <h2>Tower</h2>
+      <div class="gauges">
+        <div class="tach" data-part="tach" id="g-gpu" data-label="GPU %"><b id="g-gpu-val">0</b></div>
+        <div class="tach small" data-part="tach" id="g-cpu" data-label="CPU %"><b id="g-cpu-val">0</b></div>
+        <div class="tach small" data-part="tach" id="g-ram" data-label="RAM %"><b id="g-ram-val">0</b></div>
+      </div>
+      <div class="ctl">
+        <div class="knob" data-part="knob" data-out="knob-out" data-value="0.68"></div>
+        <p>Motion strength<br><span id="knob-out">68%</span> &bull; drag the knob</p>
+        <button class="key" data-part="key" data-primary="yes">Kill Switch</button>
+      </div>
+    </section>
+
+    <section data-part="panel">
+      <h2>Bridge board</h2>
+      <div class="row"><div>Review v1.3.11 venv repair<small>Owner: Claude &bull; in progress</small></div><span class="tag">TASK</span></div>
+      <div class="row"><div>[auto-sync] build-done<small>From Muse &bull; unread</small></div><span class="tag">NOTE</span></div>
+      <div class="row"><div>Deploy gateway v0.6.8<small>Waiting for Fast</small></div><span class="tag">APPROVE</span></div>
+      <div class="ctl"><button class="key" data-part="key" data-primary="yes">Approve</button><button class="key" data-part="key">Open board</button></div>
+    </section>
+  </div>
+
+  <footer data-part="panel" data-strip="off">
+    <div class="led" data-part="led"></div>
+    <span><strong>Billet Suite</strong> &bull; every panel, bolt, gauge, knob and the turbo on this page is live 3D geometry, not a picture</span>
+  </footer>
+</main>
+<script type="module">
+  import { setGauge } from './look.js';
+  const t0 = performance.now();
+  function demo() {
+    const t = (performance.now() - t0) / 1000;
+    const gpu = 52 + 34 * Math.sin(t * 0.7) + 8 * Math.sin(t * 2.3);
+    const cpu = 34 + 18 * Math.sin(t * 0.5 + 1);
+    setGauge('g-gpu', gpu); setGauge('g-cpu', cpu); setGauge('g-ram', 51 + 4 * Math.sin(t * 0.2));
+    setGauge('g-turbo', gpu);
+  }
+  setInterval(demo, 250); setTimeout(demo, 400);
+</script>
+</body>
+</html>
