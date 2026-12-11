@@ -48,10 +48,14 @@ Safety (standing rules):
     who turned it on/off, when) and shown in the tray status window.
   - Every command is written to remote-audit.log (time, client IP,
     action, x/y or button name or key - never typed text, never tokens).
-  - Scope: installer windows (Billet MCP Pro Setup, Billet Quick Editor Setup,
-    Billet MCP Gateway) and Studio. Click-by-button only searches those
-    windows. Click-by-x,y only clicks where Muse just saw a screenshot
-    of one of those windows - it never clicks on its own.
+  - Scope (v0.6.3, now enforced by this server, not just promised):
+    by default clicks, keys and typing only work in the listed windows
+    (WINDOW_SCOPE). A click at x,y is refused unless the window under
+    that point is in scope; a key or typed text is refused unless the
+    window in front is in scope. The owner of the PC can turn that off
+    with "allow_remote_anywhere": true in billet_mcp_local.json - then
+    the agent can click and type anywhere on the screen, and /api/status
+    says so in plain words.
   - Rate limit: more than 10 actions in 10 seconds returns 429.
   - Windows only for the real work: screenshots / clicks / keys run
     through the PowerShell helpers next to this file
@@ -76,7 +80,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-VERSION = "0.6.2"
+VERSION = "0.6.3"
 DEFAULT_PORT = 8002
 DEFAULT_FPS = 2
 MAX_FPS = 5
@@ -147,17 +151,87 @@ def load_token():
 
 
 def is_tailscale_or_local(ip_text):
-    """True only for Tailscale (100.64.0.0/10) and localhost."""
+    """True only for Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48) and localhost."""
     try:
-        ip = ipaddress.ip_address(ip_text)
+        ip = ipaddress.ip_address(str(ip_text).split("%")[0])
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
     except Exception:
         return False
     if ip.is_loopback:
         return True
     try:
-        return ip in ipaddress.ip_network("100.64.0.0/10")
+        return any(ip in ipaddress.ip_network(n) for n in ("100.64.0.0/10", "fd7a:115c:a1e0::/48"))
     except Exception:
         return False
+
+
+LOCAL_SETTINGS = r"%LOCALAPPDATA%\Billet Audio Works\MCP\billet_mcp_local.json"
+
+
+def remote_anywhere(path=None):
+    """True only when the owner of this PC turned on whole-screen control."""
+    try:
+        if path is None:
+            base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+            path = os.path.join(base, "Billet Audio Works", "MCP", "billet_mcp_local.json")
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        return isinstance(data, dict) and data.get("allow_remote_anywhere") is True
+    except Exception:
+        return False
+
+
+def _title_of(hwnd):
+    import ctypes
+    u = ctypes.windll.user32
+    root = u.GetAncestor(hwnd, 2) or hwnd            # GA_ROOT: the top-level window, not a button inside it
+    n = u.GetWindowTextLengthW(root)
+    buf = ctypes.create_unicode_buffer(n + 2)
+    u.GetWindowTextW(root, buf, n + 2)
+    return buf.value
+
+
+def window_title_at(x, y):
+    """Title of the top-level window under a screen point. None when it cannot be told
+    (not Windows, or the call failed) - callers treat None as out of scope."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        u.WindowFromPoint.restype = wintypes.HWND
+        u.WindowFromPoint.argtypes = [wintypes.POINT]
+        u.GetAncestor.restype = wintypes.HWND
+        u.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+        hwnd = u.WindowFromPoint(wintypes.POINT(int(x), int(y)))
+        return _title_of(hwnd) if hwnd else ""
+    except Exception:
+        return None
+
+
+def foreground_title():
+    """Title of the window in front (the one that would receive keys)."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        u.GetForegroundWindow.restype = wintypes.HWND
+        u.GetAncestor.restype = wintypes.HWND
+        u.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+        hwnd = u.GetForegroundWindow()
+        return _title_of(hwnd) if hwnd else ""
+    except Exception:
+        return None
+
+
+ON_WINDOWS = os.name == "nt"
+
+
+def in_scope(title):
+    return bool(title) and any(w.lower() in title.lower() for w in WINDOW_SCOPE)
 
 
 def state_path():
@@ -364,6 +438,7 @@ class Handler(BaseHTTPRequestHandler):
         """403 unless Tailscale/local. Returns True if allowed."""
         ip = self._client_ip()
         if not is_tailscale_or_local(ip):
+            self.close_connection = True
             self.remote.audit(ip, "REJECTED-NON-TAILSCALE", self.path)
             self._send_json(403, {"ok": False,
                                   "error": "Billet MCP Pro Remote Control "
@@ -374,6 +449,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _check_auth(self):
         auth = self.headers.get("Authorization", "")
+        self.close_connection = True       # on a refusal the request body is left unread
         if not auth.startswith("Bearer "):
             self._send_json(401, {"ok": False,
                                   "error": "unauthorized: Authorization: "
@@ -383,6 +459,7 @@ class Handler(BaseHTTPRequestHandler):
             self.remote.audit(self._client_ip(), "REJECTED-BAD-TOKEN", self.path)
             self._send_json(401, {"ok": False, "error": "unauthorized: bad token"})
             return False
+        self.close_connection = False
         return True
 
     def _read_json(self):
@@ -396,6 +473,23 @@ class Handler(BaseHTTPRequestHandler):
             return json.loads(self.rfile.read(length).decode() or "{}")
         except Exception:
             return None
+
+    def _scope_ok(self, title, what):
+        """Enforce the window scope unless the owner allowed the whole screen."""
+        if remote_anywhere():
+            return True
+        if title is None and not ON_WINDOWS:
+            return True     # not Windows: there is no screen here; the helper answers with an honest 503
+        if in_scope(title):
+            return True
+        self.remote.audit(self._client_ip(), "REFUSED-OUT-OF-SCOPE", what)
+        self._send_json(403, {"ok": False,
+                              "error": "out of scope: %s. Remote Control on this PC only "
+                              "works in these windows: %s. The owner can allow the whole "
+                              "screen with allow_remote_anywhere in billet_mcp_local.json."
+                              % (("the window there is '%s'" % title[:80]) if title else
+                                 "could not tell which window that is", ", ".join(WINDOW_SCOPE))})
+        return False
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -478,6 +572,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._check_auth():
             return
         if not self.remote.check_rate_limit():
+            self.close_connection = True   # the request body is left unread
             self._send_json(429, {"ok": False,
                                   "error": "too many actions - slow down "
                                   "(max %d actions per %d seconds)"
@@ -503,6 +598,10 @@ class Handler(BaseHTTPRequestHandler):
                                   "exclusion_folders": exclusion_folders(),
                                   "antivirus_steps": AV_WHITELIST_STEPS,
                                   "scope": list(WINDOW_SCOPE),
+                                  "scope_mode": ("WHOLE SCREEN: the owner turned on "
+                                                 "allow_remote_anywhere, so clicks, keys and "
+                                                 "typing work in any window") if remote_anywhere()
+                                  else "listed windows only (enforced)",
                                   "remote_state": read_remote_state(),
                                   "on_off": {"default": "off",
                                              "fast": "tray / Start Menu / "
@@ -528,6 +627,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False,
                                       "error": "click needs integer x and y "
                                       "in 0-10000 (screen pixels)"})
+                return
+            if not self._scope_ok(window_title_at(x, y) if not remote_anywhere() else "", "click x=%d y=%d" % (x, y)):
                 return
             self.remote.audit(ip, "CLICK", "x=%d y=%d" % (x, y))
             ok, out = self.remote.run_click_helper(
@@ -588,6 +689,8 @@ class Handler(BaseHTTPRequestHandler):
                                       "error": "modifiers must be CTRL, ALT "
                                       "or SHIFT (WIN is not supported)"})
                 return
+            if not self._scope_ok(foreground_title() if not remote_anywhere() else "", "key=%s" % key):
+                return
             self.remote.audit(ip, "KEY", "key=%s modifiers=%s"
                               % (key, ",".join(mods)))
             ok, out = self.remote.run_click_helper(
@@ -622,6 +725,8 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(text, str) or not text or len(text) > 2000:
                 self._send_json(400, {"ok": False,
                                       "error": "type needs text, 1-2000 chars"})
+                return
+            if not self._scope_ok(foreground_title() if not remote_anywhere() else "", "type chars=%d" % len(text)):
                 return
             # Typed text is NEVER logged or returned - only its length.
             self.remote.audit(ip, "TYPE", "chars=%d" % len(text))
@@ -665,6 +770,8 @@ def main():
           % hashlib.sha256(token.encode()).hexdigest()[:12], flush=True)
     print("Tailscale only (100.64.0.0/10 + localhost). Audit log: %s"
           % remote.log_path, flush=True)
+    print("Scope: %s" % ("WHOLE SCREEN (owner turned on allow_remote_anywhere)" if remote_anywhere()
+                         else "listed windows only, enforced: " + ", ".join(WINDOW_SCOPE)), flush=True)
     print("Screen: GET /screen.jpg, stream: GET /screen.mjpeg?fps=2 "
           "(near-live stills, 1-5 fps, not true video).", flush=True)
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()

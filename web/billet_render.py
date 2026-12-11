@@ -116,10 +116,11 @@ def probe(path):
             "width": int(v.get("width") or 0) if v else 0, "height": int(v.get("height") or 0) if v else 0}
 
 
-def decode_pcm(path, max_seconds=900):
-    """The song as mono 16-bit samples at 11025 Hz."""
+def decode_pcm(path, max_seconds=900, bass_only=False):
+    """The song as mono 16-bit samples at 11025 Hz. bass_only keeps just the kick and 808 range."""
+    filt = "lowpass=f=140,lowpass=f=140" if bass_only else "highpass=f=40"
     r = subprocess.run([tool("ffmpeg"), "-nostdin", "-v", "error", "-t", str(max_seconds), "-i", str(path), "-vn",
-                        "-ac", "1", "-ar", str(RATE), "-af", "highpass=f=40", "-f", "s16le", "-"],
+                        "-ac", "1", "-ar", str(RATE), "-af", filt, "-f", "s16le", "-"],
                        capture_output=True, timeout=300, **NOWINDOW)
     if r.returncode != 0 or len(r.stdout) < RATE:
         raise RenderError("could not read the audio in %s" % Path(path).name)
@@ -258,8 +259,103 @@ def detect_beats(path, pcm=None):
     beats, t = [], phase % period
     while t < duration:
         beats.append(round(t, 4)); t += period
+    bar, bar_conf = find_bar_start(path, beats, pcm) if path is not None else (0, 0.0)
     return {"bpm": round(bpm, 2), "beats": beats, "duration": round(duration, 3), "confidence": round(min(1.0, score * 3.0), 2),
+            "bar_start": bar, "bar_confidence": bar_conf,
             "method": "detected from the audio (steady-tempo grid fitted to the drum hits)"}
+
+
+def find_bar_start(path, beats, pcm):
+    """Guess which beat is the "one". Two clues, both about how produced music is built:
+    the kick/808 lands hardest on the one, and sections (drops, intros, switch-ups) change
+    on bar lines. Returns (index 0-3 of the first bar start in beats, confidence 0-1).
+    It is a guess: the page lets you shift it by a beat when it is wrong."""
+    if len(beats) < 24:
+        return 0, 0.0
+    try:
+        bass = onset_envelope(decode_pcm(path, bass_only=True))
+    except RenderError:
+        return 0, 0.0
+    reach = max(1, int(0.045 * FPS_ENV))
+    kick = [0.0] * 4
+    count = [0] * 4
+    for i, t in enumerate(beats):
+        c = int(t * FPS_ENV)
+        seg = bass[max(0, c - reach):c + reach + 1]
+        if seg:
+            kick[i % 4] += max(seg); count[i % 4] += 1
+    kick = [k / max(1, n) for k, n in zip(kick, count)]
+    # loudness of each beat, then how much the next 8 beats differ from the last 8
+    level = []
+    for i in range(len(beats) - 1):
+        a, b = int(beats[i] * RATE), int(beats[i + 1] * RATE)
+        seg = pcm[a:b:8]
+        level.append(math.log1p(sum(map(mul, seg, seg)) / max(1, len(seg)) / 2000.0) if len(seg) else 0.0)
+    change = [0.0] * 4
+    for i in range(8, len(level) - 8):
+        d = abs(sum(level[i:i + 8]) - sum(level[i - 8:i])) / 8.0
+        nb = [abs(sum(level[j:j + 8]) - sum(level[j - 8:j])) / 8.0 for j in (i - 1, i + 1) if 8 <= j < len(level) - 8]
+        if all(d >= x for x in nb):
+            change[i % 4] += d
+    def norm(v):
+        hi = max(v) or 1.0
+        return [x / hi for x in v]
+    total = [a + b for a, b in zip(norm(kick), norm(change))]
+    order = sorted(range(4), key=total.__getitem__, reverse=True)
+    conf = (total[order[0]] - total[order[1]]) / (total[order[0]] or 1.0)
+    return order[0], round(max(0.0, min(1.0, conf * 2.5)), 2)
+
+
+def analyze_motion(path, duration, budget=40):
+    """How much is happening in the picture, twice a second. Small greyscale frames, so it is
+    quick; long files are read at their key frames only. Returns None if it cannot be read."""
+    if duration <= 0.6:
+        return None
+    w, h, step = 32, 18, 0.5
+    cmd = [tool("ffmpeg"), "-nostdin", "-v", "error"]
+    if duration > 90:
+        cmd += ["-skip_frame", "nokey"]
+    cmd += ["-i", str(path), "-an", "-vf", "fps=%g,scale=%d:%d,format=gray" % (1 / step, w, h), "-f", "rawvideo", "-"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=budget, **NOWINDOW)
+    except subprocess.TimeoutExpired:
+        return None
+    n = len(r.stdout) // (w * h)
+    if r.returncode != 0 or n < 3:
+        return None
+    scores, prev = [], None
+    for i in range(n):
+        f = r.stdout[i * w * h:(i + 1) * w * h]
+        bright = sum(f) / (w * h)
+        if prev is None:
+            move = 0.0
+        else:
+            move = sum(abs(a - b) for a, b in zip(f, prev)) / (w * h)
+        prev = f
+        scores.append(min(move, 40.0) * (0.25 if bright < 18 else 1.0))   # near-black frames are not a moment
+    if len(scores) > 1:
+        scores[0] = scores[1]
+    return {"step": step, "scores": [round(x, 2) for x in scores]}
+
+
+def best_window(motion, length, duration, taken):
+    """Start time of the liveliest stretch of this length that has not been used yet."""
+    step, sc = motion["step"], motion["scores"]
+    span = max(1, int(round(length / step)))
+    last = min(len(sc) - span, int((duration - length - 0.05) / step))
+    if last < 0:
+        return None
+    best, best_t = -1.0, None
+    run = sum(sc[0:span])
+    for i in range(0, last + 1):
+        if i:
+            run += sc[i + span - 1] - sc[i - 1]
+        t = i * step
+        if any(t < b and a < t + length for a, b in taken):
+            continue
+        if run > best:
+            best, best_t = run, t
+    return best_t
 
 
 def list_media(folder):
@@ -278,14 +374,14 @@ def list_media(folder):
     return vids, auds
 
 
-def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=None, fps=30, style="Social"):
+def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=None, fps=30, style="Social", start_beat=0):
     """videos: probe() results that have picture. Returns clips whose cuts sit on beats."""
     videos = [v for v in videos if v.get("video") and v["duration"] > 0.2]
     if not videos:
         raise RenderError("no video files with a picture were found in that folder")
     if len(beats) < beats_per_clip + 1:
         raise RenderError("the song has too few beats for an edit")
-    cuts = beats[::beats_per_clip]
+    cuts = beats[max(0, int(start_beat)):][::beats_per_clip]
     if max_seconds:
         cuts = [c for c in cuts if c - cuts[0] <= max_seconds + 1e-6]
     if clip_count:
@@ -295,7 +391,7 @@ def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=Non
     if style not in STYLES:
         raise RenderError("unknown style")
     st = STYLES[style]
-    clips, used, frame0 = [], {}, round(cuts[0] * fps)
+    clips, used, taken, frame0 = [], {}, {}, round(cuts[0] * fps)
     for i in range(len(cuts) - 1):
         f_in, f_out = round(cuts[i] * fps) - frame0, round(cuts[i + 1] * fps) - frame0
         frames = f_out - f_in
@@ -306,9 +402,16 @@ def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=Non
         length = frames / fps
         room = max(0.0, v["duration"] - length - 0.1)
         src_in = round(min(room, 0.05 * v["duration"] + ((k * 0.381966) % 1.0) * room * 0.9), 3) if room > 0 else 0.0
+        picked = False
+        if v.get("motion") and room > 0:
+            spans = taken.setdefault(v["path"], [])
+            t = best_window(v["motion"], length, v["duration"], spans)
+            if t is not None:
+                src_in, picked = round(min(room, t), 3), True
+                spans.append((src_in, src_in + length))
         clips.append({"index": len(clips) + 1, "source": v["path"], "source_name": os.path.basename(v["path"]),
                       "source_in": src_in, "frames": frames, "seconds": round(length, 3),
-                      "start": round(f_in / fps, 3), "freeze_tail": v["duration"] < length,
+                      "start": round(f_in / fps, 3), "freeze_tail": v["duration"] < length, "best_moment": picked,
                       "punch": bool(st["every"]) and len(clips) % st["every"] == st["every"] - 1})
     total = sum(c["frames"] for c in clips) / fps
     return {"fps": fps, "song_offset": round(cuts[0], 4), "seconds": round(total, 3), "clips": clips,

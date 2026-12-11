@@ -1,5 +1,6 @@
 {
   "_comment": "Copy to %LOCALAPPDATA%\\Billet Audio Works\\MCP\\billet_mcp_local.json on the machine being controlled. This file is that machine owner's choice: it is never shipped, never overwritten by Setup, and never writable through the gateway. true = the agent holding the token may do it without asking.",
   "allow_code_write": true,
-  "allow_launch_switches": true
+  "allow_launch_switches": true,
+  "allow_remote_anywhere": true
 }

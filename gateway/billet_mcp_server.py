@@ -81,7 +81,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE / "billet_mcp_config.json"
-VERSION = "0.6.8"
+VERSION = "0.6.9"
 
 # Official download links — used whenever an app is NOT found, so the
 # installer / gateway / tray can say where to get it instead of failing
@@ -469,7 +469,7 @@ _PROTECTED_NAMES = (".billet-mcp-token", ".mcp-token", "billet_mcp_config.json",
 # only: it is not in the repo, the installer never overwrites it, and
 # billet_write_file can never write it. Only these keys are read.
 LOCAL_OVERRIDE_DEFAULT = r"%LOCALAPPDATA%\Billet Audio Works\MCP\billet_mcp_local.json"
-_LOCAL_BOOL_KEYS = ("allow_code_write", "allow_launch_switches", "allow_code_exec")
+_LOCAL_BOOL_KEYS = ("allow_code_write", "allow_launch_switches", "allow_code_exec", "allow_remote_anywhere")
 
 
 def apply_local_overrides(cfg, path=None):
@@ -516,6 +516,8 @@ def control_summary(cfg):
                                  ("allow_launch_switches", "launch switches"),
                                  ("allow_code_exec", "Blender code exec"))
           if _gate_on(cfg, key)]
+    if (cfg.get("gateway", {}) or {}).get("allow_remote_anywhere") is True:
+        on.append("whole-screen Remote Control")
     if len(on) >= 2 and _gate_on(cfg, "allow_code_write"):
         return "FULL CONTROL for the token holder (" + ", ".join(on) + " ON)"
     if on:

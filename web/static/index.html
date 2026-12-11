@@ -80,6 +80,8 @@
         <label>Shape <select id="ed-shape"></select></label>
         <label>Beats per clip <select id="ed-bpc"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
         <label>Clips <input type="number" id="ed-count" min="0" max="120" value="0" title="0 = the whole song"></label>
+        <label>Bar start <select id="ed-bar"><option value="0">Auto</option><option value="1">1 beat later</option><option value="2">2 beats later</option><option value="3">3 beats later</option></select></label>
+        <label>Clips from <select id="ed-best"><option value="yes">Best moments</option><option value="no">In order</option></select></label>
         <label>Quality <select id="ed-quality"><option value="preview">Preview (fast, half size)</option><option value="final">Final (full size)</option></select></label>
         <button class="key" data-part="key" data-primary="yes" id="ed-render">Build my edit</button>
         <button class="key sm" data-part="key" id="ed-stop" disabled>Stop</button>

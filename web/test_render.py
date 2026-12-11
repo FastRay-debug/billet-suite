@@ -18,7 +18,7 @@ sys.path.insert(0, str(HERE))
 import billet_render as R  # noqa: E402
 
 
-def make_song(path, bpm, seconds=40, offset=0.31, swing_hats=True, rate=22050, seed=5):
+def make_song(path, bpm, seconds=40, offset=0.31, swing_hats=True, rate=22050, seed=5, bar_from=None):
     """Kick on every beat, snare-ish noise on 2 and 4, quiet hats between, a bass note under it."""
     n = int(seconds * rate)
     buf = [0.0] * n
@@ -34,9 +34,13 @@ def make_song(path, bpm, seconds=40, offset=0.31, swing_hats=True, rate=22050, s
     k, t = 0, offset
     while t < seconds - 0.2:
         s = int(t * rate)
+        one = bar_from is not None and (k - bar_from) % 4 == 0
+        loud = 1.0 if bar_from is None else (1.0 if one else 0.35)   # with bars: the "one" hits hardest
+        if bar_from is not None and ((k - bar_from) // 32) % 2 == 1:
+            loud *= 0.5                                              # and a quieter section every 8 bars
         for j in range(int(0.09 * rate)):                   # kick
             if s + j < n:
-                buf[s + j] += 0.75 * math.sin(2 * math.pi * (110 - 600 * j / rate) * j / rate) * math.exp(-j / (0.03 * rate))
+                buf[s + j] += 0.75 * loud * math.sin(2 * math.pi * (110 - 600 * j / rate) * j / rate) * math.exp(-j / (0.03 * rate))
         if k % 2 == 1:                                      # snare
             for j in range(int(0.07 * rate)):
                 if s + j < n:
@@ -195,6 +199,44 @@ def test_styles_change_the_picture_and_gpu_failure_falls_back(tmp):
     if enc == "libx264":
         assert R._ENCODER.get("v") == "libx264" and R.probe(out)["video"]
     R._ENCODER.clear()
+
+
+def test_finds_the_one(tmp):
+    for bar_from in (0, 1, 2, 3):
+        song = tmp / ("bars%d.wav" % bar_from)
+        make_song(song, 100.0, seconds=90, offset=0.2, bar_from=bar_from)
+        r = R.detect_beats(song)
+        assert abs(r["bpm"] - 100.0) < 0.1
+        first = round((r["beats"][0] - 0.2) / 0.6)          # which true beat the grid starts on
+        want = (bar_from - first) % 4
+        assert r["bar_start"] == want, "bar starts on beat %d, found %d (confidence %s)" % (want, r["bar_start"], r["bar_confidence"])
+        assert r["bar_confidence"] > 0.3
+    make_song(tmp / "flat.wav", 100.0, seconds=40)          # no accents at all: a guess, and it says so
+    assert R.detect_beats(tmp / "flat.wav")["bar_confidence"] < 0.3
+    beats = [i * 0.5 for i in range(40)]
+    make_video(tmp / "v.mp4", 6, "red")
+    e = R.build_edit([R.probe(tmp / "v.mp4")], beats, 4, 3, start_beat=2)
+    assert abs(e["song_offset"] - 1.0) < 1e-6 and len(e["clips"]) == 3
+
+
+def test_picks_the_lively_part(tmp):
+    # 5 seconds of a still grey card, then 5 seconds of moving test pattern, in one file
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=320x180:r=30:d=5",
+                    "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=5", "-filter_complex", "[0:v][1:v]concat=n=2:v=1[v]",
+                    "-map", "[v]", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(tmp / "half.mp4")], check=True)
+    v = R.probe(tmp / "half.mp4")
+    v["motion"] = R.analyze_motion(v["path"], v["duration"])
+    assert v["motion"] and len(v["motion"]["scores"]) >= 18
+    still, moving = sum(v["motion"]["scores"][2:9]), sum(v["motion"]["scores"][11:19])
+    assert moving > still * 5 + 1, (still, moving)
+    beats = [i * 0.5 for i in range(40)]
+    e = R.build_edit([v], beats, 4, 2)
+    assert all(c["best_moment"] and c["source_in"] >= 4.5 for c in e["clips"]), [(c["source_in"], c["best_moment"]) for c in e["clips"]]
+    a, b = e["clips"][0], e["clips"][1]
+    assert abs(a["source_in"] - b["source_in"]) >= a["seconds"] - 0.01, "the two clips overlap"
+    plain = R.build_edit([R.probe(tmp / "half.mp4")], beats, 4, 2)
+    assert not any(c["best_moment"] for c in plain["clips"])           # no analysis: old in-order behaviour
+    assert R.analyze_motion(tmp / "nope.mp4", 10) is None and R.analyze_motion(v["path"], 0.2) is None
 
 
 def test_waveform_and_media_listing(tmp):

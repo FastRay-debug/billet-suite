@@ -38,7 +38,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 HERE = Path(__file__).resolve().parent
 SUITE = HERE.parent
 DEFAULT_PORT = 8010
@@ -436,6 +436,13 @@ class App:
         style = body.get("style") or "Social"
         if style not in R.STYLES:
             raise ApiError("unknown style")
+        try:
+            shift = int(body.get("bar_shift") or 0)
+        except (TypeError, ValueError):
+            raise ApiError("bar shift must be 0 to 3")
+        if not 0 <= shift <= 3:
+            raise ApiError("bar shift must be 0 to 3")
+        best = body.get("best_moments") is not False
         with self._lock:
             if any(j["state"] == "working" for j in self._jobs.values()):
                 raise ApiError("an edit is already being made: wait for it or stop it", 409)
@@ -460,7 +467,23 @@ class App:
                         infos.append(R.probe(v))
                     except R.RenderError:
                         continue
-                edit = R.build_edit(infos, beats["beats"], bpc, count, max_s, style=style)
+                picked = 0
+                if best:
+                    job["step"] = "finding the best moments"
+                    t_end = time.time() + 90                    # never spend more than 90 s looking
+                    for n, info in enumerate(infos[:40]):
+                        if job["stop"]:
+                            raise R.RenderError("stopped")
+                        if time.time() > t_end:
+                            break
+                        info["motion"] = R.analyze_motion(info["path"], info["duration"], budget=max(5, min(40, t_end - time.time())))
+                        picked += 1 if info["motion"] else 0
+                        job["progress"] = 0.08 + 0.07 * (n + 1) / max(1, min(40, len(infos)))
+                start = (beats.get("bar_start", 0) + shift) % 4
+                edit = R.build_edit(infos, beats["beats"], bpc, count, max_s, style=style, start_beat=start)
+                edit["bar"] = {"start_beat": start, "auto": beats.get("bar_start", 0), "shift": shift,
+                               "confidence": beats.get("bar_confidence", 0.0)}
+                edit["best_moments"] = {"asked": bool(best), "files_checked": picked, "files": len(infos)}
                 job["edit"] = dict(edit, bpm=beats["bpm"], confidence=beats["confidence"], song=beats["name"])
                 job["progress"] = 0.15; job["step"] = "cutting and rendering"
                 out_dir = self.data_dir / "jobs" / jid

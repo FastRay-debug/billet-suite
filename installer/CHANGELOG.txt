@@ -1,5 +1,14 @@
 BILLET SUITE - CHANGELOG
 
+0.4.0 (2026-12-11)
+- Quick Editor finds the bar start (the "one") and begins the edit there.
+  It is a guess from the kick and from where sections change; the page says
+  when it is unsure, and "Bar start" shifts it by a beat.
+- Clips now come from the liveliest part of each file (most movement, not
+  too dark), never the same stretch twice. "In order" is still there.
+- Goes with gateway 0.6.9 and Remote Control 0.6.3 (window scope enforced
+  unless the PC's owner allows the whole screen).
+
 0.3.0 (2026-12-11)
 - Beat detection tested on 16 of Fast's real 2025 beats (82 to 206 BPM): the
   tempo matched the BPM in the file name on all 16, within 0.02 BPM (five

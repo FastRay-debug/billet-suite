@@ -132,7 +132,7 @@ async function pickSong(path, name) {
     const a = await api('/api/editor/analyze', { song: path });
     if (ed.song !== path) return;
     ed.beats = a;
-    say('ed-bpm', a.bpm + ' BPM • ' + a.beats.length + ' beats • fit ' + Math.round(a.confidence * 100) + '%' + (a.confidence < 0.3 ? ' (low: the tempo may not be steady)' : ''));
+    say('ed-bpm', a.bpm + ' BPM • ' + a.beats.length + ' beats • fit ' + Math.round(a.confidence * 100) + '%' + (a.confidence < 0.3 ? ' (low: the tempo may not be steady)' : '') + ' \u2022 bar start ' + (a.bar_confidence >= 0.3 ? 'found' : 'is a guess: if cuts feel early or late, change Bar start'));
   } catch (e) { say('ed-bpm', e.message); }
   drawWave(); browse(ed.path);
 }
@@ -192,7 +192,7 @@ async function watch(jid) {
       showEdit(j);
       const v = $('ed-video'); v.src = '/api/editor/video?id=' + encodeURIComponent(jid); v.hidden = false; $('ed-empty').hidden = true;
       say('ed-msg', 'Done: ' + j.output_name);
-      say('ed-honest', j.edit.clips.length + ' clips, ' + j.edit.seconds.toFixed(1) + ' seconds, cut every ' + j.edit.beats_per_clip + ' beats at ' + j.edit.bpm + ' BPM, ' + j.edit.style + ' look, rendered on the ' + (j.edit.encoder || 'CPU') + '. Every cut is on a beat. Clips are taken in order from each file, not picked by how good the moment is. Orange keys have a zoom punch.');
+      say('ed-honest', j.edit.clips.length + ' clips, ' + j.edit.seconds.toFixed(1) + ' seconds, cut every ' + j.edit.beats_per_clip + ' beats at ' + j.edit.bpm + ' BPM, ' + j.edit.style + ' look, rendered on the ' + (j.edit.encoder || 'CPU') + '. Every cut is on a beat and the edit starts on ' + (j.edit.bar.shift ? 'the bar start you shifted by ' + j.edit.bar.shift : 'the bar start it found') + (j.edit.bar.confidence < 0.3 ? ' (a guess for this song)' : '') + '. ' + (j.edit.best_moments.files_checked ? 'Clips come from the liveliest parts of ' + j.edit.best_moments.files_checked + ' of ' + j.edit.best_moments.files + ' files (most movement, not too dark).' : 'Clips are taken in order from each file.') + ' Orange keys have a zoom punch.');
       fill($('ed-files'), [el('p', { class: 'note', text: j.output.slice(0, j.output.length - j.output_name.length) }),
         el('div', { class: 'row' }, el('div', { text: j.output_name }), el('span', { class: 'tag', text: 'video' })),
         el('div', { class: 'row' }, el('div', { text: 'edit.edl' }), el('span', { class: 'tag grey', text: 'for Studio' })),
@@ -210,7 +210,7 @@ $('ed-render').addEventListener('click', async () => {
   try {
     const r = await api('/api/editor/render', { source_dir: ed.path, song: ed.song, beats_per_clip: +$('ed-bpc').value,
       clip_count: +$('ed-count').value, aspect: $('ed-shape').value, quality: $('ed-quality').value, project: $('ed-project').value,
-      style: $('ed-style').value });
+      style: $('ed-style').value, bar_shift: +$('ed-bar').value, best_moments: $('ed-best').value === 'yes' });
     ed.busy = true; ed.job = r.job; ed.edit = null; $('ed-render').disabled = true; $('ed-stop').disabled = false;
     $('ed-video').hidden = true; $('ed-video').removeAttribute('src'); $('ed-empty').hidden = false; call('p-wheel', 'setBusy', true);
     watch(r.job);

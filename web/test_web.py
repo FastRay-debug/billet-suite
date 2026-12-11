@@ -204,6 +204,9 @@ def test_real_edit_end_to_end(e):
         time.sleep(0.25)
     assert j["state"] == "done", j
     assert j["output_name"] == "Test-Run_16x9_preview.mp4" and len(j["edit"]["clips"]) == 4 and abs(j["edit"]["seconds"] - 9.6) < 0.1
+    assert j["edit"]["best_moments"] == {"asked": True, "files_checked": 2, "files": 2} and j["edit"]["bar"]["shift"] == 0
+    assert "bar_start" in an and 0 <= an["bar_start"] <= 3
+    assert e.call("POST", "/api/editor/render", dict(body, bar_shift=7))[0] == 400
     assert Path(j["output"]).parent.parent == e.tmp / "data" / "jobs"
     assert {p.name for p in Path(j["output"]).parent.iterdir()} == {"Test-Run_16x9_preview.mp4", "edit.edl", "edit.json"}
     code, whole = e.call("GET", "/api/editor/video?id=" + r["job"])
