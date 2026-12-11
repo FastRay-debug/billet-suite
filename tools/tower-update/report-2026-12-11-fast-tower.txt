@@ -1,0 +1,35 @@
+Billet Suite update started Fri 12/11/2026 16:56:09.74 
+Setup finished with exit code 0 
+ 
+=== BILLET SUITE CHECK === 
+Windows: 11 10.0.26300, Python 3.12.10
+Installed at: C:\Users\Dell\AppData\Local\Billet Audio Works\Billet Suite
+PASS  installer put every file in place - 12 files present, 2 Start Menu shortcuts, desktop shortcut yes
+PASS  app starts with no window - answering on port 8010, version 0.3.0
+PASS  page and 3D script load - page 7907 bytes, three.js 691648 bytes
+      cpu=2.8 ram={"pct": 65.0, "total_gb": 63.9} gpu={"pct": 100.0, "vram_pct": 69.6, "vram_gb": 12.0, "name": "NVIDIA GeForce RTX 3060"}
+      services up: Gateway, Remote Control, Blender add-on, ComfyUI
+      agent control level: full control for the token holder (older gateway v0.6.7: no limits built in)
+PASS  gauges and service status - CPU and RAM read, GPU read
+PASS  drive and folder listing - home C:\Users\Dell, drives C:\ D:\ E:\ F:\ G:\
+PASS  bridge board opens - 0 tasks, 0 messages, PIN set: False (nothing was added)
+PASS  real edit: beat found, video rendered and streamed - tempo 100.0 BPM, 4 clips, 9.6 s, Goku look, rendered on the graphics card (NVENC), MP4 205 KB in 2.1 s
+PASS  app quits when asked - closed cleanly; test render removed
+RESULT: 8 of 8 checks passed
+ 
+=== GATEWAY UPDATE === 
+Gateway before: answering, version 0.6.6
+Old gateway process: 2316, Python: C:\Python315\python.exe
+Backup: C:\Users\Dell\AppData\Local\Billet Audio Works\Billet Pro\mcp\backup-0.6.7-20261211-165801
+PASS  gateway is now 0.6.8 and answering
+      Token source: env (never printed in full)
+      local settings from C:\Users\Dell\AppData\Local\Billet Audio Works\MCP\billet_mcp_local.json:
+      allow_code_write = ON
+      allow_launch_switches = ON
+      Agent control level: FULL CONTROL for the token holder (script writing, launch switches ON)
+      Allowed networks: 127.0.0.0/8, ::1/128, 100.64.0.0/10, fd7a:115c:a1e0::/48
+      no-token request refused (401): yes
+      Muse's address 100.86.204.118 is inside the allowed Tailscale range: yes
+      to undo by hand: copy the two files from backup-0.6.7-20261211-165801 back into C:\Users\Dell\AppData\Local\Billet Audio Works\Billet Pro\mcp and restart the gateway from the tray
+Gateway step finished with exit code 0 
+DONE 

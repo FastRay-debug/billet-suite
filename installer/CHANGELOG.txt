@@ -10,6 +10,7 @@ BILLET SUITE - CHANGELOG
   and (Anime, Goku, David Martinez) a white flash on the hit. Clean = none.
 - Renders on the NVIDIA graphics card when it works, and falls back to the
   CPU by itself if the card is busy or fails.
+- Checked on Fast's tower (Windows 11, RTX 3060): 8 of 8, rendered on NVENC.
 
 0.2.0 (2026-12-11)
 - First installer.
