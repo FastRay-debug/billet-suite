@@ -1,0 +1,3 @@
+PASS  Remote Control window lock on real Windows (nothing clicked) - display scaling 100%; the window lookup found the Billet test window under its middle ('Billet Audio Works scope test') and it is in scope; the taskbar corner ('') is not; a locked Remote Control refused a click there with 403 and clicked nothing
+RESULT: 1 of 1 extra checks passed
+DONE 

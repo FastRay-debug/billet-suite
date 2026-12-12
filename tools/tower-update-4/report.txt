@@ -1,0 +1,40 @@
+Billet Suite update 4 started Fri 12/11/2026 19:44:47.31 
+Setup file checked: SHA-256 matches 
+Setup finished with exit code 0 
+ 
+=== BILLET SUITE CHECK === 
+Windows: 11 10.0.26300, Python 3.12.10
+Installed at: C:\Users\Dell\AppData\Local\Billet Audio Works\Billet Suite
+PASS  installer put every file in place - 12 files present, 2 Start Menu shortcuts, desktop shortcut yes
+PASS  app starts with no window - answering on port 8010, version 0.5.1
+PASS  page and 3D script load - page 10717 bytes, three.js 691648 bytes
+      cpu=9.3 ram={"pct": 61.0, "total_gb": 63.9} gpu={"pct": 100.0, "vram_pct": 92.6, "vram_gb": 12.0, "name": "NVIDIA GeForce RTX 3060"}
+      services up: Gateway, Remote Control, Blender add-on, ComfyUI
+      agent control level: FULL CONTROL for the token holder (script writing, launch switches, whole-screen Remote Control ON)
+PASS  gauges and service status - CPU and RAM read, GPU read
+PASS  drive and folder listing - home C:\Users\Dell, drives C:\ D:\ E:\ F:\ G:\
+PASS  bridge board opens - 0 tasks, 0 messages, PIN set: False (nothing was added)
+PASS  real edit: beat found, video rendered and streamed - tempo 100.0 BPM, 4 clips, 9.6 s, Goku look, rendered on the graphics card (NVENC), MP4 205 KB in 2.5 s
+PASS  app quits when asked - closed cleanly; test render removed
+RESULT: 8 of 8 checks passed
+ 
+ 
+=== WINDOWS POWERSHELL PARSE CHECK (nothing is run) === 
+PowerShell 5.1.26100.9818: 2 of 2 scripts parse cleanly
+ 
+=== REAL FOOTAGE, EFFECTS, 4K, WINDOW LOCK, SCALING === 
+PASS  OpenCV and face model in Billet Suite - OpenCV 4.14.0, signals: movement, brightness, sharpness, faces
+      fx30.20250927_0589.MP4: 724 s, read to 276 s, faces in 0 of 552 samples, best 2 s starts at 243.0 s, log: s-log3 (42.7 s to read)
+      fx30.20250927_0596.MP4: 300 s, read to 276 s, faces in 47 of 552 samples, best 2 s starts at 199.5 s, log: s-log3 (42.0 s to read)
+      fx30.20250927_0594.MP4: 254 s, read to 254 s, faces in 18 of 508 samples, best 2 s starts at 63.5 s, log: s-log3 (39.0 s to read)
+      clip_01_00m02s-00m10s.mp4: 8 s, read to 8 s, faces in 0 of 16 samples, best 2 s starts at 2.5 s, log: s-log3 (0.5 s to read)
+      clip_01_00m01s-00m09s.mp4: 8 s, read to 8 s, faces in 0 of 16 samples, best 2 s starts at 3.5 s, log: s-log3 (0.4 s to read)
+      clip_01_00m00s-00m04s.mp4: 4 s, read to 4 s, faces in 0 of 7 samples, best 2 s starts at 1.0 s, log: s-log3 (1.4 s to read)
+      clip_01_00m00s-00m04s.mp4: 4 s, read to 4 s, faces in 0 of 7 samples, best 2 s starts at 1.0 s, log: s-log3 (1.8 s to read)
+PASS  best moments on real Bay 8 footage - 7 files scored
+PASS  real edit, every effect, graphics card, and 4K - Afro 3 206.mp3 at 103.00 BPM, 8 clips, 18.6 s, every effect on, graphics card (NVENC) in 19.1 s; hook score 78 {"movement": 1.0, "pace": 0.44, "song energy": 0.86, "bar start": 0.5, "opening effect": 1.0}; 8 of 8 clips from best moments; 4K 3840x2160 on NVENC in 4.9 s; stills saved
+PASS  camera log found and converted on real footage - 261 of 262 clips are S-Log3 by their camera files; before/after stills of clip_01_00m02s-00m10s.mp4 saved
+FAIL  Remote Control window lock on real Windows (nothing clicked) - AssertionError: the test window was not found under its own middle (got 'Coloring pages (sellable)')
+PASS  display scaling: screenshot and clicks use the same pixels - screenshot 1920x1080 = the whole screen in real pixels
+RESULT: 5 of 6 extra checks passed
+DONE 
