@@ -517,16 +517,21 @@ def run_menu():
             self.b_test = rumps.MenuItem("Run Self-Test...", callback=self.run_test)
             self.b_logs = rumps.MenuItem("Open Logs Folder", callback=self.open_logs)
             self.b_login = rumps.MenuItem("Start at Login", callback=self.toggle_login)
+            self.b_awake = rumps.MenuItem("Keep This Mac Awake (so the agent can reach it)", callback=self.toggle_awake)
+            self.awake = None
             self.b_clean = rumps.MenuItem("Clean Up Leftovers", callback=self.clean)
             self.b_uninstall = rumps.MenuItem("Uninstall Billet MCP Gateway...", callback=self.uninstall)
             self.menu = [self.i_gateway, self.i_remote, self.i_level, None,
                          self.b_gateway, self.b_remote, self.b_copy, None,
                          self.b_full, self.b_screen, self.b_access, None,
-                         self.b_apps, self.b_test, self.b_logs, self.b_login, None,
+                         self.b_apps, self.b_test, self.b_logs, self.b_login, self.b_awake, None,
                          self.b_clean, self.b_uninstall, None,
                          rumps.MenuItem("Quit (stops the gateway and Remote Control)", callback=self.quit)]
             self.i_gateway.set_callback(None); self.i_remote.set_callback(None); self.i_level.set_callback(None)
             self.b_login.state = LAUNCH_AGENT.exists()
+            if read_local().get("keep_awake"):
+                self.awake = subprocess.Popen(["/usr/bin/caffeinate", "-ims", "-w", str(os.getpid())])
+                self.b_awake.state = True
             cleanup_leftovers()
             ok, msg = start("gateway")
             if not ok:
@@ -653,6 +658,17 @@ def run_menu():
             set_start_at_login(not sender.state, app_path)
             sender.state = LAUNCH_AGENT.exists()
 
+        def toggle_awake(self, sender):
+            if self.awake and self.awake.poll() is None:
+                self.awake.terminate()
+                self.awake = None
+            else:
+                # caffeinate (built into macOS) keeps the Mac from sleeping while this app runs; the
+                # screen may still turn off. It stops by itself when the app quits.
+                self.awake = subprocess.Popen(["/usr/bin/caffeinate", "-ims", "-w", str(os.getpid())])
+            sender.state = bool(self.awake)
+            d = read_local(); d["keep_awake"] = bool(self.awake); write_local(d)
+
         def clean(self, _):
             removed = cleanup_leftovers()
             rumps.alert("Clean up done", ("Removed %d leftover items (old logs and jobs, stuck processes)." % len(removed))
@@ -671,6 +687,8 @@ def run_menu():
             rumps.quit_application()
 
         def quit(self, _):
+            if self.awake and self.awake.poll() is None:
+                self.awake.terminate()
             stop_port(REMOTE_PORT); stop_port(GATEWAY_PORT)
             rumps.quit_application()
 

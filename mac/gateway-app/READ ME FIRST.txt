@@ -19,6 +19,8 @@ INSTALL (2 minutes, once)
        macOS) - so the agent can see the screen,
      Accessibility - so the agent can click and type.
    Then choose Quit in the Billet menu and open the app again.
+   If macOS asks "accept incoming network connections?", press Allow
+   (the agent connects over Tailscale).
 
 CONNECT THE AGENT
 - Install Tailscale on this Mac and sign in (free): https://tailscale.com/download
@@ -34,9 +36,15 @@ THE MENU
   Logic Pro, FL Studio, Ableton Live, Pro Tools, OBS, Ollama, ComfyUI...).
 - Run Self-Test: checks everything and puts a report on the Desktop.
 - Start at Login, Open Logs Folder.
+- Keep This Mac Awake: a sleeping Mac cannot be reached, so turn this on
+  while the agent works (the screen can still turn off).
 - Clean Up Leftovers: removes old logs, old jobs and stuck processes.
 - Uninstall Billet MCP Gateway: stops it and removes everything it put on
   this Mac (its folder, token, logs, start-at-login, permissions, the app).
+
+UPDATING
+Install a newer version over this one. macOS may ask for the two
+permissions again, because it is a new build.
 
 FILES IT KEEPS
 ~/Library/Application Support/Billet Audio Works/MCP  (token, logs, settings)

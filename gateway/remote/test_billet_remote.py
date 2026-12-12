@@ -93,6 +93,7 @@ class TestHttp(unittest.TestCase):
                       body={}, token="wrong")
         self.assertEqual(code, 401)
 
+    @unittest.skipIf(remote.ON_MAC, "Linux-only: checks the honest 'no screen here' answers; the Mac has a screen (see the app self-test)")
     def test_screen_503_on_linux_not_fake(self):
         code, body = req(self.httpd, "/screen.jpg")
         self.assertEqual(code, 503)
@@ -100,6 +101,7 @@ class TestHttp(unittest.TestCase):
         self.assertFalse(data["ok"])
         self.assertIn("Windows", data["error"])
 
+    @unittest.skipIf(remote.ON_MAC, "Linux-only: checks the honest 'no screen here' answers; the Mac has a screen (see the app self-test)")
     def test_click_validation(self):
         # Bad coordinates: 400, not a click.
         code, _ = req(self.httpd, "/api/click", method="POST",
@@ -123,6 +125,7 @@ class TestHttp(unittest.TestCase):
         self.assertEqual(code, 403)
         self.assertIn("out of scope", body.decode())
 
+    @unittest.skipIf(remote.ON_MAC, "Linux-only: checks the honest 'no screen here' answers; the Mac has a screen (see the app self-test)")
     def test_key_validation(self):
         code, _ = req(self.httpd, "/api/key", method="POST",
                       body={"key": "F13"})
@@ -135,11 +138,13 @@ class TestHttp(unittest.TestCase):
         self.assertEqual(code, 503)  # Linux: honest, no fake key press
         self.assertFalse(json.loads(body)["ok"])
 
+    @unittest.skipIf(remote.ON_MAC, "Linux-only: checks the honest 'no screen here' answers; the Mac has a screen (see the app self-test)")
     def test_mjpeg_503_on_linux_not_empty_stream(self):
         code, body = req(self.httpd, "/screen.mjpeg?fps=2")
         self.assertEqual(code, 503)
         self.assertIn("Windows", body.decode())
 
+    @unittest.skipIf(remote.ON_MAC, "Linux-only: checks the honest 'no screen here' answers; the Mac has a screen (see the app self-test)")
     def test_type_validation_and_no_text_in_response(self):
         code, _ = req(self.httpd, "/api/type", method="POST",
                       body={"text": ""})
@@ -149,6 +154,7 @@ class TestHttp(unittest.TestCase):
         self.assertEqual(code, 503)
         self.assertNotIn("secret-password", body.decode())
 
+    @unittest.skipIf(remote.ON_MAC, "Linux-only: checks the honest 'no screen here' answers; the Mac has a screen (see the app self-test)")
     def test_audit_log_written(self):
         req(self.httpd, "/api/click", method="POST",
             body={"x": 100, "y": 200})

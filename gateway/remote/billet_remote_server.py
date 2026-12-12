@@ -676,21 +676,22 @@ class Handler(BaseHTTPRequestHandler):
                                   else "listed windows only (enforced)",
                                   "remote_state": read_remote_state(),
                                   "on_off": {"default": "off",
-                                             "fast": "tray / Start Menu / "
-                                             "Kill Switch",
+                                             "fast": ("the Billet menu (menu bar)" if ON_MAC else
+                                                      "tray / Start Menu / Kill Switch"),
                                              "muse_off": "POST /api/shutdown "
                                              "or gateway remote_stop",
                                              "muse_on": "gateway remote_start "
                                              "while the gateway is up; if "
                                              "the gateway is down too, "
-                                             "Fast must turn it on locally"},
+                                             "the owner must turn it on locally"},
                                   "fps_default": DEFAULT_FPS,
                                   "fps_max": MAX_FPS,
                                   "audit_log": str(self.remote.log_path),
                                   "note": "Live screen is near-live stills "
                                   "(MJPEG, 1-5 fps), not true video. "
-                                  "Remote Control only runs when Fast "
-                                  "turns it on; Kill Switch kills it."})
+                                  "Remote Control only runs when the owner "
+                                  + ("turns it on in the Billet menu." if ON_MAC else
+                                     "turns it on; Kill Switch kills it.")})
             return
         if self.path == "/api/click":
             x, y = body.get("x"), body.get("y")
@@ -787,9 +788,8 @@ class Handler(BaseHTTPRequestHandler):
                                   "by": by,
                                   "note": "Billet MCP Pro Remote Control "
                                   "is stopping. Turn it on again locally "
-                                  "(tray / Start Menu) or, while the "
-                                  "gateway is up, with gateway "
-                                  "remote_start."})
+                                  + ("(the Billet menu) " if ON_MAC else "(tray / Start Menu) ")
+                                  + "or, while the gateway is up, with gateway remote_start."})
             threading.Timer(0.5, lambda: threading.Thread(
                 target=self.server.shutdown, daemon=True).start()).start()
             return

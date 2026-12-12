@@ -82,6 +82,9 @@ jobs:
           echo "gateway after double-click: $(curl -s http://127.0.0.1:8001/health)" >> $N
           sleep 4
           screencapture -x out/1-after-launch.png
+          # answer the first-run welcome with "Later" (Esc), so the menu is live for the picture
+          osascript -e "tell application \"System Events\" to tell process \"$APP\" to key code 53" >/dev/null 2>&1
+          sleep 1
           for mb in 1 2; do
             r=$(osascript -e "tell application \"System Events\" to tell process \"$APP\" to click menu bar item 1 of menu bar $mb" 2>&1)
             echo "open menu (menu bar $mb): ${r:-ok}" >> $N
@@ -98,7 +101,7 @@ jobs:
           for c in 'remote_start {}' 'remote_status {}' 'remote_screenshot {}' 'blender_status {}' 'app_launch {"app":"logic","wait_seconds":2}' 'remote_stop {}'; do
             name=${c%% *}; args=${c#* }
             call "$name" "$args" > "out/tool-$name.json"
-            echo "$name: $(python3 -c "import json; d=json.load(open('out/tool-$name.json')); print({k: d.get(k) for k in ('ok','error','note','started_by','version','screenshot_available','mac_permissions','saved','found','fix') if k in d})" 2>&1 | head -c 700)" >> $N
+            echo "$name: $(python3 mac/gateway-app/ci_summary.py "out/tool-$name.json" 2>&1 | head -c 700)" >> $N
           done
           SHOT=$(python3 -c "import json; print(json.load(open('out/tool-remote_screenshot.json')).get('saved',''))" 2>/dev/null)
           [ -n "$SHOT" ] && cp "$SHOT" out/3-remote-screenshot.jpg

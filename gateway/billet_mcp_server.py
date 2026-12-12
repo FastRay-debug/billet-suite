@@ -130,6 +130,24 @@ _APP_SETUP_STEPS = {
     "ollama": "Open the Ollama desktop app on the tower — it must be running (127.0.0.1:11434) for any ollama_* tool. Models are already downloaded (qwen3-coder:30b, qwen2.5-coder:14b); check ollama_list_models before pulling anything.",
 }
 
+_MAC_SETUP_STEPS = {
+    "studio": "Studio (DaVinci Resolve) tools pass through to a DaVinci Resolve MCP bridge on port 8000. That bridge is part of Billet MCP Pro on Windows and is NOT included in the Mac app yet, so studio_* / fusion_* tools answer 'not reachable' on a Mac.",
+    "blender": "Open Blender once. If blender_status says the add-on is missing, run blender_fix_addon (it copies the add-on into every Blender version), then quit and reopen Blender: it starts its 127.0.0.1:9877 server by itself.",
+    "comfyui": "Install Comfy Desktop (ComfyUI.app) and open it; it must listen on port 8188.",
+    "ableton": "Copy bridges/ableton/device_BilletMCPGateway.py into a folder named BilletMCPGateway inside ~/Music/Ableton/User Library/Remote Scripts, then in Live > Settings > Link, Tempo & MIDI choose BilletMCPGateway as a Control Surface, and restart Live.",
+    "flstudio": "Open Audio MIDI Setup > Window > Show MIDI Studio > IAC Driver: tick 'Device is online' and add a port named 'FL MCP'. In FL Studio > Options > MIDI settings enable 'FL MCP' with Controller type BilletMCPGateway, then restart FL Studio.",
+    "obs": "Open OBS, then Tools > WebSocket Server Settings: enable the server on port 4455 and set a password.",
+    "ollama": "Install Ollama (Ollama.app) and open it - it must be running (127.0.0.1:11434) for any ollama_* tool.",
+    "aftereffects": "After Effects and Photoshop are driven through Windows COM on the tower; the Mac app does not drive them yet (their tools answer honestly that nothing ran). app_launch still opens them.",
+    "photoshop": "After Effects and Photoshop are driven through Windows COM on the tower; the Mac app does not drive them yet (their tools answer honestly that nothing ran). app_launch still opens them.",
+    "logic": "Logic Pro: app_launch opens it; there is no Logic bridge yet (use Remote Control to work in it).",
+    "garageband": "GarageBand: app_launch opens it; there is no GarageBand bridge (use Remote Control to work in it).",
+    "finalcut": "Final Cut Pro: app_launch opens it; there is no Final Cut bridge (use Remote Control to work in it).",
+}
+if BP.IS_MAC:
+    _APP_SETUP_STEPS.update(_MAC_SETUP_STEPS)
+
+
 # Glob patterns (relative to a Program Files / app-data root) used by
 # general detection, so a custom install on another drive or an older
 # version is found instead of reported "not found".
@@ -633,8 +651,8 @@ def detect_blender(cfg):
             startup_installed = True
     if not live and not addon_installed:
         fix = ("Blender add-on is NOT installed in any Blender version. "
-               "One-click fix: run blender_fix_addon (tray: Fix Blender "
-               "add-on) - it installs + enables it for every Blender "
+               "One-click fix: run blender_fix_addon" + ("" if BP.IS_MAC else " (tray: Fix Blender "
+               "add-on)") + " - it installs + enables it for every Blender "
                "found, no manual steps. Blender itself is not installed "
                "either" if not found else
                "Blender is installed - the add-on just is not in it yet. "
@@ -659,9 +677,11 @@ def detect_blender(cfg):
             "start_menu_found": _blender_general["start_menu_found"],
             "path_found": _blender_general["path_found"],
             "install_warning": ("" if found else
-                "Blender is NOT installed (checked config paths, every "
-                "drive C:-G:, registry, Start Menu, PATH). This is a "
-                "warning, not a failed install — download it from "
+                ("Blender is NOT installed (checked /Applications, ~/Applications, PATH). "
+                 if BP.IS_MAC else
+                 "Blender is NOT installed (checked config paths, every "
+                 "drive C:-G:, registry, Start Menu, PATH). ") +
+                "This is a warning, not a failed install — download it from "
                 "https://www.blender.org/download/ and install it."),
             "fix": fix}
 
@@ -2413,7 +2433,11 @@ def launch_app(cfg, key, extra_args=None, wait_seconds=120, as_admin=False):
         exe_label = target
     else:
         if found is None:
-            if key in ("aftereffects", "photoshop", "premiere"):
+            if BP.IS_MAC:
+                note = ("Install it from " + download_url + " (into Applications), then try again. "
+                        "An app in another folder: set custom_paths." + key + "_exe to its .app in "
+                        "billet_mcp_config.json.")
+            elif key in ("aftereffects", "photoshop", "premiere"):
                 note = ("Set custom_paths." + key + "_exe in billet_mcp_config.json. "
                         "Adobe apps are NEVER auto-downloaded — install from Creative Cloud: "
                         + download_url)
@@ -2421,7 +2445,7 @@ def launch_app(cfg, key, extra_args=None, wait_seconds=120, as_admin=False):
                 note = ("Set custom_paths." + key + "_exe in billet_mcp_config.json, "
                         "or let the smart installer download the app from "
                         + download_url)
-            return {"ok": False, "app": key, "error": f"{key} exe not found — nothing launched.",
+            return {"ok": False, "app": key, "error": f"{key} {'app' if BP.IS_MAC else 'exe'} not found — nothing launched.",
                     "checked": checked, "note": note,
                     "download_url": download_url, "setup_step": setup_step,
                     "install_warning": (f"{key} is not installed — this is a "
