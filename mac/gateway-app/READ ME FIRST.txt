@@ -19,8 +19,9 @@ INSTALL (2 minutes, once)
        macOS) - so the agent can see the screen,
      Accessibility - so the agent can click and type.
    Then choose Quit in the Billet menu and open the app again.
-   If macOS asks "accept incoming network connections?", press Allow
-   (the agent connects over Tailscale).
+   macOS may also ask to let it "find devices on local network" and/or
+   "accept incoming network connections": press Allow for both (the agent
+   connects over Tailscale).
 
 CONNECT THE AGENT
 - Install Tailscale on this Mac and sign in (free): https://tailscale.com/download

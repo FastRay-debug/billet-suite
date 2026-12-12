@@ -107,6 +107,7 @@ PLIST="$BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :LSMinimumSystemVersion string 11.0" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSHumanReadableCopyright string 'Billet Audio Works'" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'So the agent you connected over Tailscale can reach Billet MCP Gateway on this Mac.'" "$PLIST"
 
 # Ad-hoc signature (free; Apple's paid Developer ID is what removes the 'unidentified developer' step).
 codesign --force --deep --sign - "$BUNDLE"
