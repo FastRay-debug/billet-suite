@@ -3410,44 +3410,79 @@ def _studio_session(url, token, timeout, fresh=False):
     return sid
 
 
+def _studio_live_token(port):
+    """The token the running Studio bridge is actually using: it records it (with its port)
+    in its own private state file. Read only to call that bridge; never printed or logged."""
+    d = os.environ.get("DAVINCI_RESOLVE_MCP_STATE_DIR") or os.path.join(os.path.expanduser("~"), ".davinci-resolve-mcp")
+    try:
+        st = json.loads(Path(d, "mcp_transport.json").read_text(encoding="utf-8"))
+        if int(st.get("port") or 0) == int(port):
+            return str(st.get("token") or "").strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _studio_tokens(r):
+    toks = [os.environ.get(r.get("token_env", "DAVINCI_MCP_TOKEN"), "")]
+    tf = expand_win(r.get("token_file", ""))
+    try:
+        toks.append(Path(tf).read_text().strip() if tf else "")
+    except Exception:
+        pass
+    toks.append(_studio_live_token(r.get("port", 8000)))
+    out = []
+    for t in toks:
+        t = (t or "").strip()
+        if t and t not in out:
+            out.append(t)
+    return out or [""]
+
+
+def _studio_call(url, token, body, timeout):
+    # The Studio bridge (streamable HTTP) wants an MCP session first; one is opened
+    # and kept, and opened again if the bridge restarted and forgot it.
+    for attempt in (0, 1):
+        sid = _studio_session(url, token, timeout, fresh=attempt == 1)
+        try:
+            status, _sid, raw = _studio_post(url, token, body, session=sid, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            if exc.code in (400, 404) and attempt == 0:
+                continue
+            raise
+        msg = _studio_json(raw)
+        out = {"ok": True, "status": status, "data": raw[:4000]}
+        if isinstance(msg, dict):
+            if "error" in msg:
+                out.update(ok=False, error=msg["error"].get("message") if isinstance(msg["error"], dict) else msg["error"])
+            else:
+                res = msg.get("result") or {}
+                out["result"] = res
+                if res.get("isError"):
+                    out["ok"] = False
+        return out
+
+
 def resolve_passthrough(cfg, tool, arguments, timeout=60):
     r = dict(cfg.get("studio", {}))
     r["port"] = get_bridge_port(cfg)
-    token = os.environ.get(r.get("token_env", "DAVINCI_MCP_TOKEN"), "")
-    if not token:
-        tf = expand_win(r.get("token_file", ""))
-        try:
-            token = Path(tf).read_text().strip()
-        except Exception:
-            token = ""
     url = f"http://{r.get('host', '127.0.0.1')}:{r.get('port', 8000)}" \
           f"{r.get('mcp_path', '/mcp')}"
     body = {"jsonrpc": "2.0", "id": str(uuid.uuid4()), "method": "tools/call",
             "params": {"name": tool, "arguments": arguments}}
     try:
-        # The Resolve bridge (streamable HTTP) wants an MCP session first; one is opened
-        # and kept, and opened again if the bridge restarted and forgot it.
+        # The configured token first, then the one the running bridge recorded for
+        # itself (a bridge started with its own token refuses the configured one).
         last = None
-        for attempt in (0, 1):
-            sid = _studio_session(url, token, timeout, fresh=attempt == 1)
+        for token in _studio_tokens(r):
             try:
-                status, _sid, raw = _studio_post(url, token, body, session=sid, timeout=timeout)
+                return _studio_call(url, token, body, timeout)
             except urllib.error.HTTPError as exc:
                 last = exc
-                if exc.code in (400, 404) and attempt == 0:
+                _STUDIO_SESSION.pop(url, None)
+                if exc.code == 401:
                     continue
                 raise
-            msg = _studio_json(raw)
-            out = {"ok": True, "status": status, "data": raw[:4000]}
-            if isinstance(msg, dict):
-                if "error" in msg:
-                    out.update(ok=False, error=msg["error"].get("message") if isinstance(msg["error"], dict) else msg["error"])
-                else:
-                    res = msg.get("result") or {}
-                    out["result"] = res
-                    if res.get("isError"):
-                        out["ok"] = False
-            return out
         raise last
     except Exception as exc:
         return {"ok": False, "error": f"Billet MCP Pro passthrough failed "

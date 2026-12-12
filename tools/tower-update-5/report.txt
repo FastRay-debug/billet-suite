@@ -1,0 +1,14 @@
+Billet Gateway update 5 started Sat 12/12/2026 15:49:41.05 
+Studio bridge port 8000: answering
+BEFORE (0.6.11): Studio call: other answer: {"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\n  \"ok\": false,\n  \"error\": \"Billet MCP Pro passthrough failed (http://127.0.0.1:8000/mcp): HTTP Error 401: Unauthorized. Is the Studio bridge running on port 8000? (Default 8000 - the tray status window shows the cu
+--- Gateway ---
+Before: answering, version 0.6.11
+PASS  Gateway is now 0.6.12 and answering; no-token request refused (401)
+      Agent control level: FULL CONTROL for the token holder (script writing, launch switches, whole-screen Remote Control ON)
+      Allowed networks: 127.0.0.0/8, ::1/128, 100.64.0.0/10, fd7a:115c:a1e0::/48
+      Token source: env (never printed in full)
+      backup: C:\Users\Dell\AppData\Local\Billet Audio Works\Billet Pro\mcp\backup-0.6.11-20261212-154941
+AFTER (0.6.12): Studio call: WORKS - the Studio bridge answered through the gateway (help topics listed)
+RESULT: PASS - Studio calls through the gateway work
+Update step finished with exit code 0 
+DONE 
