@@ -20,8 +20,10 @@ IS_WINDOWS = os.name == "nt" and not IS_MAC
 
 
 def support_root():
-    """~/Library/Application Support on a Mac (BILLET_SUPPORT_ROOT overrides, for tests)."""
-    return Path(os.environ.get("BILLET_SUPPORT_ROOT") or (Path.home() / "Library" / "Application Support"))
+    """~/Library/Application Support on a Mac. BILLET_SUPPORT_ROOT overrides it (self-test), and so
+    does LOCALAPPDATA when someone set it on purpose (a Mac never sets it itself; the tests do)."""
+    return Path(os.environ.get("BILLET_SUPPORT_ROOT") or os.environ.get("LOCALAPPDATA")
+                or (Path.home() / "Library" / "Application Support"))
 
 
 def billet_dir():

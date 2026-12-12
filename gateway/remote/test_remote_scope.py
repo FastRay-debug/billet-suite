@@ -95,7 +95,11 @@ check("key rules still apply (no WIN key)", post("/api/key", {"key": "R", "modif
 check("tailscale v6 accepted, LAN refused", S.is_tailscale_or_local("fd7a:115c:a1e0::5") and S.is_tailscale_or_local("::ffff:100.86.204.118")
       and not S.is_tailscale_or_local("192.168.1.20") and not S.is_tailscale_or_local("::ffff:192.168.1.20"))
 settings.unlink(); S.ON_WINDOWS = False; screen["under"] = None
-check("off Windows an unknown window falls through to the helper's honest answer", post("/api/click", {"x": 1, "y": 1})[0] == 200)
+if S.ON_MAC:
+    # A Mac can always tell the window under a point, so an unlisted one is refused.
+    check("on a Mac an unlisted window is refused", post("/api/click", {"x": 1, "y": 1})[0] == 403)
+else:
+    check("off Windows an unknown window falls through to the helper's honest answer", post("/api/click", {"x": 1, "y": 1})[0] == 200)
 check("in_scope(None) is False", S.in_scope(None) is False and S.in_scope("") is False)
 httpd.shutdown()
 shutil.rmtree(tmp, ignore_errors=True)

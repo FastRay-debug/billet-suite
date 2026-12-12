@@ -33,11 +33,15 @@ jobs:
           PY=/Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12
           mkdir -p out
           cd gateway
-          for t in test_security.py test_billet_mcp.py test_fl_premiere.py remote/test_remote_scope.py; do
-            (cd "$(dirname $t)" && $PY "$(basename $t)") > "../out/unit-$(basename $t .py).txt" 2>&1
-            echo "::notice title=unit $(basename $t)::$(tail -1 ../out/unit-$(basename $t .py).txt)"
-            grep -E "^ *FAIL" "../out/unit-$(basename $t .py).txt" | head -8 | while read -r l; do echo "::warning title=unit fail $(basename $t)::$l"; done
+          SUM=""
+          for t in test_security.py test_billet_mcp.py test_fl_premiere.py remote/test_remote_scope.py remote/test_billet_remote.py; do
+            n=$(basename $t .py)
+            (cd "$(dirname $t)" && $PY "$(basename $t)") > "../out/unit-$n.txt" 2>&1
+            SUM="$SUM $n: $(tail -1 ../out/unit-$n.txt) |"
+            F=$(grep -E "^ *FAIL" "../out/unit-$n.txt" | head -8 | tr '\n' '|')
+            [ -n "$F" ] && echo "::warning title=unit fails $n::$F"
           done
+          echo "::notice title=unit tests on a real Mac::$SUM"
           exit 0
       - name: Self-test the built app (Apple Silicon)
         if: always()
@@ -47,7 +51,7 @@ jobs:
           mkdir -p out
           "mac/gateway-app/dist/$APP.app/Contents/MacOS/$APP" --selftest out/selftest-apple-silicon.txt > /dev/null 2>out/selftest-apple-silicon.err
           echo "exit $?" >> out/selftest-apple-silicon.txt
-          while read -r l; do echo "::notice title=arm64::$l"; done < out/selftest-apple-silicon.txt
+          echo "::notice title=arm64 self-test::$(tr '\n' '|' < out/selftest-apple-silicon.txt)"
           tail -5 out/selftest-apple-silicon.err | while read -r l; do echo "::warning title=arm64 stderr::$l"; done
           exit 0
       - name: Self-test the built app as Intel code (Rosetta)
@@ -58,7 +62,7 @@ jobs:
           if ! arch -x86_64 /usr/bin/true 2>/dev/null; then softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1; fi
           arch -x86_64 "mac/gateway-app/dist/$APP.app/Contents/MacOS/$APP" --selftest out/selftest-intel-rosetta.txt > /dev/null 2>out/selftest-intel-rosetta.err
           echo "exit $?" >> out/selftest-intel-rosetta.txt
-          while read -r l; do echo "::notice title=x86_64 Rosetta::$l"; done < out/selftest-intel-rosetta.txt
+          echo "::notice title=Rosetta self-test::$(tr '\n' '|' < out/selftest-intel-rosetta.txt)"
           tail -5 out/selftest-intel-rosetta.err | while read -r l; do echo "::warning title=rosetta stderr::$l"; done
           exit 0
       - name: Install from the DMG, run the menu-bar app, screenshot, uninstall
@@ -66,56 +70,45 @@ jobs:
         shell: bash
         run: |
           set +e
+          N=out/menu-app.txt
           DMG="mac/gateway-app/dist/Billet-MCP-Gateway-$VERSION-Mac.dmg"
           MNT=$(hdiutil attach -nobrowse -readonly "$DMG" | awk -F'\t' '/\/Volumes\//{print $NF}')
-          echo "::notice title=dmg::mounted at $MNT: $(ls "$MNT" | tr '\n' ',')"
+          echo "DMG holds: $(ls "$MNT" | tr '\n' ',')" > $N
           cp -R "$MNT/$APP.app" /Applications/
           hdiutil detach -quiet "$MNT"
-          echo "::notice title=gatekeeper::$(spctl -a -vv "/Applications/$APP.app" 2>&1 | tr '\n' ' ')"
+          echo "Gatekeeper: $(spctl -a -vv "/Applications/$APP.app" 2>&1 | tr '\n' ' ')" >> $N
           open -a "/Applications/$APP.app"
           for i in $(seq 1 40); do curl -sf http://127.0.0.1:8001/health >/dev/null && break; sleep 0.5; done
-          echo "::notice title=menu app::gateway health after launch: $(curl -s http://127.0.0.1:8001/health)"
-          echo "::notice title=menu app::processes: $(ps -axo pid,command | grep -c "[B]illet MCP Gateway")"
+          echo "gateway after double-click: $(curl -s http://127.0.0.1:8001/health)" >> $N
           sleep 4
           screencapture -x out/1-after-launch.png
-          # open the Billet menu in the menu bar and photograph it (needs Accessibility for osascript)
-          osascript -e 'tell application "System Events" to tell process "Billet MCP Gateway" to click menu bar item 1 of menu bar 2' > out/menu-click.txt 2>&1
-          echo "::notice title=menu click::$(cat out/menu-click.txt)"
+          for mb in 1 2; do
+            r=$(osascript -e "tell application \"System Events\" to tell process \"$APP\" to click menu bar item 1 of menu bar $mb" 2>&1)
+            echo "open menu (menu bar $mb): ${r:-ok}" >> $N
+            [ -z "$r" ] || [[ "$r" == menu* ]] && break
+          done
           sleep 2
           screencapture -x out/2-menu-open.png
           osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1
-          ls -la "$HOME/Library/Application Support/Billet Audio Works/MCP" > out/support-folder.txt 2>&1
-          stat -f "%Sp %N" "$HOME/Library/Application Support/Billet Audio Works/MCP/.billet-mcp-token" >> out/support-folder.txt 2>&1
-          echo "::notice title=token file::$(tail -1 out/support-folder.txt)"
-          # Remote Control through the real gateway, the way the agent uses it
+          echo "token file: $(stat -f '%Sp' "$HOME/Library/Application Support/Billet Audio Works/MCP/.billet-mcp-token" 2>&1)" >> $N
           TOKEN=$(cat "$HOME/Library/Application Support/Billet Audio Works/MCP/.billet-mcp-token")
           call() { curl -s -X POST http://127.0.0.1:8001/mcp -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-                    -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}"; }
-          call remote_start '{}' > out/remote_start.json
-          echo "::notice title=remote_start via gateway::$(head -c 600 out/remote_start.json)"
-          call remote_status '{}' > out/remote_status.json
-          echo "::notice title=remote_status::$(head -c 900 out/remote_status.json)"
-          call remote_screenshot '{}' > out/remote_screenshot.json
-          echo "::notice title=remote_screenshot::$(head -c 500 out/remote_screenshot.json)"
-          SHOT=$(python3 -c "import json,sys; d=json.load(open('out/remote_screenshot.json')); t=json.loads(d['result']['content'][0]['text']); print(t.get('saved',''))" 2>/dev/null)
+                    -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}" \
+                  | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['result']['content'][0]['text'])" 2>&1; }
+          for c in 'remote_start {}' 'remote_status {}' 'remote_screenshot {}' 'blender_status {}' 'app_launch {"app":"logic","wait_seconds":2}' 'remote_stop {}'; do
+            name=${c%% *}; args=${c#* }
+            call "$name" "$args" > "out/tool-$name.json"
+            echo "$name: $(python3 -c "import json; d=json.load(open('out/tool-$name.json')); print({k: d.get(k) for k in ('ok','error','note','started_by','version','screenshot_available','mac_permissions','saved','found','fix') if k in d})" 2>&1 | head -c 700)" >> $N
+          done
+          SHOT=$(python3 -c "import json; print(json.load(open('out/tool-remote_screenshot.json')).get('saved',''))" 2>/dev/null)
           [ -n "$SHOT" ] && cp "$SHOT" out/3-remote-screenshot.jpg
-          call blender_status '{}' | head -c 400 > out/blender_status.json
-          echo "::notice title=blender_status::$(cat out/blender_status.json)"
-          call app_launch '{"app":"logic","wait_seconds":2}' | head -c 400 > out/app_launch_logic.json
-          echo "::notice title=app_launch logic::$(cat out/app_launch_logic.json)"
-          call remote_stop '{}' | head -c 300 > out/remote_stop.json
-          echo "::notice title=remote_stop::$(cat out/remote_stop.json)"
-          # uninstall exactly the way the menu does, then check nothing is left
           "/Applications/$APP.app/Contents/MacOS/$APP" --uninstall > out/uninstall.txt 2>&1
           pkill -f "/Applications/$APP.app/Contents/MacOS/$APP" ; sleep 2
           {
-            echo "port 8001 listening: $(lsof -nP -iTCP:8001 -sTCP:LISTEN -t | wc -l | tr -d ' ')"
-            echo "port 8002 listening: $(lsof -nP -iTCP:8002 -sTCP:LISTEN -t | wc -l | tr -d ' ')"
-            echo "MCP folder exists: $([ -e "$HOME/Library/Application Support/Billet Audio Works/MCP" ] && echo YES || echo no)"
-            echo "launch agent exists: $([ -e "$HOME/Library/LaunchAgents/com.billetaudioworks.mcpgateway.plist" ] && echo YES || echo no)"
-            echo "Billet processes left: $(ps -axo command | grep -c "[B]illet MCP Gateway")"
-          } >> out/uninstall.txt
-          while read -r l; do echo "::notice title=uninstall::$l"; done < out/uninstall.txt
+            echo "uninstall said: $(tr '\n' ';' < out/uninstall.txt)"
+            echo "after uninstall - port 8001 listening: $(lsof -nP -iTCP:8001 -sTCP:LISTEN -t | wc -l | tr -d ' '), port 8002: $(lsof -nP -iTCP:8002 -sTCP:LISTEN -t | wc -l | tr -d ' '), MCP folder: $([ -e "$HOME/Library/Application Support/Billet Audio Works/MCP" ] && echo STILL THERE || echo gone), launch agent: $([ -e "$HOME/Library/LaunchAgents/com.billetaudioworks.mcpgateway.plist" ] && echo STILL THERE || echo gone), Billet processes: $(ps -axo command | grep -c "[B]illet MCP Gateway")"
+          } >> $N
+          echo "::notice title=menu-bar app, tools, uninstall::$(tr '\n' '|' < $N)"
           exit 0
       - uses: actions/upload-artifact@v4
         if: always()
@@ -135,9 +128,10 @@ jobs:
           cp mac/gateway-app/build.log mac/gateway-app/work/pyinstaller.log out/ 2>/dev/null
           cp mac/gateway-app/dist/*.dmg mac/gateway-app/dist/*.sha256 out/ 2>/dev/null
           (cd out && zip -q -r ../results.zip . -x '*.dmg')
-          gh release create "$TAG" --prerelease --target "${{ github.sha }}" --title "Mac gateway test build ${{ github.run_number }}" \
-             --notes "Built and tested on GitHub's Mac machines. Commit ${{ github.sha }}." results.zip out/*.dmg out/*.sha256 out/*.png out/*.jpg
-          echo "::notice title=release::$TAG $?"
+          FILES="results.zip $(ls out/*.dmg out/*.sha256 out/*.png out/*.jpg 2>/dev/null | tr '\n' ' ')"
+          R=$(gh release create "$TAG" --prerelease --target "${{ github.sha }}" --title "Mac gateway test build ${{ github.run_number }}" \
+             --notes "Built and tested on GitHub's Mac machines. Commit ${{ github.sha }}." $FILES 2>&1)
+          echo "::notice title=release::$TAG exit $? $R"
           exit 0
 
   intel-mac:
@@ -161,7 +155,7 @@ jobs:
           uname -m
           "/tmp/$APP.app/Contents/MacOS/$APP" --selftest selftest-intel-mac.txt > /dev/null 2>selftest-intel-mac.err
           echo "exit $?" >> selftest-intel-mac.txt
-          while read -r l; do echo "::notice title=Intel Mac::$l"; done < selftest-intel-mac.txt
+          echo "::notice title=Intel Mac self-test::$(tr '\n' '|' < selftest-intel-mac.txt)"
           tail -5 selftest-intel-mac.err | while read -r l; do echo "::warning title=intel stderr::$l"; done
           gh release upload "mac-gateway-${VERSION}-run${{ github.run_number }}" selftest-intel-mac.txt --clobber -R "${{ github.repository }}"
           exit 0

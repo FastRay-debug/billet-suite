@@ -105,9 +105,10 @@ check("blender detection reports addon install state",
       and det["addon_installed"] is False and det["fix"] != "")
 check("tool present: blender_fix_addon", "blender_fix_addon" in names)
 res = srv.call_tool(cfg, "blender_fix_addon", {})
-check("blender_fix_addon fails honestly on Linux (no Windows tower)",
+check("blender_fix_addon fails honestly with no Windows tower / no Blender",
       res.get("ok") is False and "not found" in res.get("error", "")
-      or res.get("ok") is False and "only runs on" in res.get("error", ""))
+      or res.get("ok") is False and "only runs on" in res.get("error", "")
+      or res.get("ok") is False and "not installed on this Mac" in res.get("error", ""))
 
 # v0.6.4 VIRTUAL DISPLAY: status must say whether a virtual display
 # driver is present, and there must be a one-click fix tool. On Linux
@@ -203,7 +204,7 @@ check("aftereffects job is queued honestly, not faked",
       res.get("ok") is False and "job_file" in res)
 # The job file the dispatch wrote must carry the BRIDGE action name
 # (add_text_layer), not the gateway tool name — the .jsx switches on it.
-_job = json.loads((HERE / "jobs" / "ae_job.json").read_text())
+_job = json.loads((Path(srv._adobe_jobs_dir(cfg)) / "ae_job.json").read_text())
 check("aftereffects job file carries the bridge action + params",
       _job.get("action") == "add_text_layer"
       and _job.get("params", {}).get("text") == "Hi", str(_job)[:200])
