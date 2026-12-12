@@ -39,7 +39,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 HERE = Path(__file__).resolve().parent
 SUITE = HERE.parent
 DEFAULT_PORT = 8010
@@ -492,6 +492,9 @@ class App:
         if not 0 <= shift <= 3:
             raise ApiError("bar shift must be 0 to 3")
         best = body.get("best_moments") is not False
+        footage = body.get("footage") or "auto"
+        if footage not in ("auto", "log", "normal"):
+            raise ApiError("camera footage must be auto, log or normal")
         effects = body.get("effects")
         if effects is not None:
             if not isinstance(effects, dict):
@@ -541,12 +544,13 @@ class App:
                         job["progress"] = 0.08 + 0.07 * (n + 1) / max(1, min(40, len(infos)))
                 start = (beats.get("bar_start", 0) + shift) % 4
                 edit = R.build_edit(infos, beats["beats"], bpc, count, max_s, style=style, start_beat=start,
-                                    effects=effects, strength=strength)
+                                    effects=effects, strength=strength, footage=footage)
                 edit["bar"] = {"start_beat": start, "auto": beats.get("bar_start", 0), "shift": shift,
                                "confidence": beats.get("bar_confidence", 0.0)}
                 edit["best_moments"] = {"asked": bool(best), "files_checked": picked, "files": len(infos),
                                         "signals": R.moment_signals() if picked else [],
                                         "faces": sum(1 for i in infos if (i.get("motion") or {}).get("faces"))}
+                edit["log_clips"] = sum(1 for c in edit["clips"] if c.get("log"))
                 edit["hook"] = R.hook_score(edit, beats, {i["path"]: i.get("motion") for i in infos})
                 job["edit"] = dict(edit, bpm=beats["bpm"], confidence=beats["confidence"], song=beats["name"])
                 job["progress"] = 0.15; job["step"] = "cutting and rendering"

@@ -811,7 +811,7 @@ function New-ProToolsAdminShortcut {
         $lnk = $shellObj.CreateShortcut($lnkPath)
         $lnk.TargetPath = $psExe
         $ptQuoted = $ptExe.Replace("'", "''")
-        $lnk.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"Start-Process -FilePath '$ptQuoted' -Verb RunAs`"
+        $lnk.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"Start-Process -FilePath '$ptQuoted' -Verb RunAs`""
         $lnk.WorkingDirectory = Split-Path $ptExe -Parent
         $lnk.Description = 'Launch Pro Tools as administrator (Pro Tools needs admin for PTSL - WinError 740 otherwise)'
         $lnk.Save()

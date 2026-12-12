@@ -1,5 +1,14 @@
 BILLET SUITE - CHANGELOG
 
+0.5.1 (2026-12-12)
+- Camera log footage (Sony S-Log3, like the FX30 Bay 8 footage) is found from
+  the camera's own XML file and turned into normal colour in the edit and in
+  the bins, instead of coming out grey and flat. "Camera footage" in Cut
+  settings can force Log or Normal.
+- Very long camera files are scored as far as the time allows, instead of
+  being skipped.
+- Colour looks now work the same on 8-bit and 10-bit footage.
+
 0.5.0 (2026-12-12)
 - Quick Editor rebuilt on the approved v3 layout: Footage Bins with picture
   thumbnails, lengths, sizes, search and a USED tag; Preview with an AI BEST

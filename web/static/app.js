@@ -295,7 +295,7 @@ async function watch(jid) {
       api('/api/editor/media-info', { paths: ed.media.filter((m) => m.kind === 'video').map((m) => m.path).slice(0, 60) }).then((r) => { Object.assign(ed.info, r.files); drawBins(); }).catch(() => {});
       say('ed-msg', 'Done: ' + j.output_name);
       const bm = j.edit.best_moments;
-      say('ed-honest', j.edit.clips.length + ' clips, ' + j.edit.seconds.toFixed(1) + ' s, cut every ' + j.edit.beats_per_clip + ' beats at ' + j.edit.bpm + ' BPM, ' + j.edit.style + ' look, rendered on the ' + (j.edit.encoder || 'CPU') + '. Every cut is on a beat; the edit starts on ' + (j.edit.bar.shift ? 'the bar start shifted by ' + j.edit.bar.shift : 'the bar start it found') + (j.edit.bar.confidence < 0.3 ? ' (a guess for this song)' : '') + '. ' + (bm.files_checked ? 'Clips come from the best parts of ' + bm.files_checked + ' of ' + bm.files + ' files, judged by ' + bm.signals.join(', ') + (bm.faces ? ' (faces seen in ' + bm.faces + ')' : '') + '.' : 'Clips are taken in order from each file.') + ' Orange keys have an effect hit.');
+      say('ed-honest', j.edit.clips.length + ' clips, ' + j.edit.seconds.toFixed(1) + ' s, cut every ' + j.edit.beats_per_clip + ' beats at ' + j.edit.bpm + ' BPM, ' + j.edit.style + ' look, rendered on the ' + (j.edit.encoder || 'CPU') + '. Every cut is on a beat; the edit starts on ' + (j.edit.bar.shift ? 'the bar start shifted by ' + j.edit.bar.shift : 'the bar start it found') + (j.edit.bar.confidence < 0.3 ? ' (a guess for this song)' : '') + '. ' + (bm.files_checked ? 'Clips come from the best parts of ' + bm.files_checked + ' of ' + bm.files + ' files, judged by ' + bm.signals.join(', ') + (bm.faces ? ' (faces seen in ' + bm.faces + ')' : '') + '.' : 'Clips are taken in order from each file.') + (j.edit.log_clips ? ' ' + j.edit.log_clips + ' clips were camera log (S-Log3) and were converted to normal colour.' : '') + ' Orange keys have an effect hit.');
       break;
     }
     if (j.state !== 'working') { call('p-engine', 'set', 0); say('ed-msg', j.state === 'stopped' ? 'Stopped.' : (j.error || 'It failed.')); break; }
@@ -309,7 +309,7 @@ async function startEdit(over = {}) {
   const body = Object.assign({ source_dir: ed.path, song: ed.song, beats_per_clip: +$('ed-bpc').value,
     clip_count: +$('ed-count').value, aspect: TARGETS[ed.target].shape, quality: $('ed-quality').value, project: $('ed-project').value,
     style: $('ed-style').value, bar_shift: +$('ed-bar').value, best_moments: $('ed-best').value === 'yes',
-    effects: ed.fx, strength: +($('k-motion').dataset.value || 0.5) }, over);
+    effects: ed.fx, strength: +($('k-motion').dataset.value || 0.5), footage: $('ed-footage').value }, over);
   try {
     const r = await api('/api/editor/render', body);
     ed.busy = true; ed.job = r.job; ed.edit = null; for (const id of ['ed-render', 'ed-brainless', 'ed-export']) $(id).disabled = true; $('ed-stop').disabled = false;

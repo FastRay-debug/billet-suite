@@ -120,7 +120,7 @@ function Set-ShortcutBinding {
 
 function Export-Shortcuts {
     param([string]$Path)
-    Save-Shortcuts -PresetName ($script:CurrentPreset ? $script:CurrentPreset : 'Custom')
+    Save-Shortcuts -PresetName $(if ($script:CurrentPreset) { $script:CurrentPreset } else { 'Custom' })   # Windows PowerShell 5.1 has no ?: operator
     Copy-Item (Join-Path $script:ShortcutDir 'shortcuts.json') $Path -Force
 }
 function Import-ShortcutsFile {

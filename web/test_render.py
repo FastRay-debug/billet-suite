@@ -294,6 +294,48 @@ def test_hook_score_and_thumbnail_and_4k(tmp):
     assert any("scale=3840:2160" in a for a in args)
 
 
+def test_camera_log_found_and_converted(tmp):
+    """S-Log3 is read from the camera's XML (next to the file, or next to the camera file a clip was cut
+    from) and converted: the same frame comes out with real blacks and more contrast."""
+    xml = '<NonRealTimeMeta><AcquisitionRecord><Group name="CameraUnitMetadataSet">' \
+          '<Item name="CaptureGammaEquation" value="s-log3-cine"/></Group></AcquisitionRecord></NonRealTimeMeta>'
+    (tmp / "C0001M01.XML").write_text(xml)
+    # a flat, grey "log" picture: a ramp squeezed into code values 95..600 of 1023
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-f", "lavfi", "-i", "gradients=s=320x180:c0=0x2a2a2a:c1=0xa0a0a0:x0=0:y0=0:x1=320:y1=0:d=3:r=30",
+                    "-pix_fmt", "yuv420p", str(tmp / "C0001.MP4")], check=True)
+    (tmp / "C0001_clips").mkdir()
+    shutil.copy(tmp / "C0001.MP4", tmp / "C0001_clips" / "clip_01.mp4")
+    shutil.copy(tmp / "C0001.MP4", tmp / "other.mp4")
+    assert R.camera_log(tmp / "C0001.MP4") == "s-log3"
+    assert R.camera_log(tmp / "C0001_clips" / "clip_01.mp4") == "s-log3"
+    assert R.camera_log(tmp / "other.mp4") == ""
+    assert R.probe(tmp / "C0001.MP4")["log"] == "s-log3"
+    make_song(tmp / "s.wav", 120.0, seconds=6)
+    beats = R.detect_beats(tmp / "s.wav")
+    v = R.probe(tmp / "C0001.MP4")
+    spread = {}
+    for mode in ("auto", "normal"):
+        edit = R.build_edit([v], beats["beats"], 4, 1, style="Clean", effects={}, footage=mode)
+        assert edit["clips"][0]["log"] == ("s-log3" if mode == "auto" else "")
+        out, _e = R.render(edit, None, tmp / (mode + ".mp4"), (320, 180), "final", encoder="libx264")
+        px = _frame(out, 0.5, (64, 1))
+        lum = [px[i] for i in range(0, len(px), 3)]
+        spread[mode] = (min(lum), max(lum))
+    assert spread["auto"][0] <= spread["normal"][0], spread                   # blacks no higher
+    assert spread["auto"][1] - spread["auto"][0] > spread["normal"][1] - spread["normal"][0] + 40, spread   # far more contrast
+    jpg_log = R.thumbnail(tmp / "C0001.MP4", width=160)
+    jpg_plain = R.thumbnail(tmp / "other.mp4", width=160)
+    assert jpg_log != jpg_plain                                              # the bins show it converted too
+
+
+def test_long_file_is_scored_as_far_as_time_allows(tmp):
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=40",
+                    "-pix_fmt", "yuv420p", "-preset", "ultrafast", str(tmp / "long.mp4")], check=True)
+    m = R.analyze_motion(tmp / "long.mp4", 40.0, budget=0.6)
+    assert m is not None and 1.5 <= len(m["scores"]) * m["step"] < 40, (m and len(m["scores"]))   # partial, not nothing
+    assert R.best_window(m, 1.0, 40.0, []) is not None
+
+
 def main():
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         print("SKIPPED: ffmpeg/ffprobe not installed on this computer"); return 0

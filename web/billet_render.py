@@ -22,6 +22,7 @@ import math
 import os
 import shutil
 import subprocess
+import time
 from array import array
 from operator import mul
 from pathlib import Path
@@ -63,8 +64,47 @@ def grade_filter(style):
         return ""
     chan = []
     for name, sl, off, pw in zip("rgb", st["slope"], st["offset"], st["power"]):
-        chan.append("%s='clip(pow(clip(val/255*%.4f+%.4f,0,1),%.4f)*255,0,255)'" % (name, sl, off, pw))
+        chan.append("%s='clip(pow(clip(val/maxval*%.4f+%.4f,0,1),%.4f)*maxval,0,maxval)'" % (name, sl, off, pw))
     return "format=rgb24,lutrgb=%s,format=yuv420p,eq=saturation=%.3f" % (":".join(chan), st["sat"])
+
+
+# Camera log footage (Sony S-Log3 and the like) looks grey and flat until it is turned into
+# normal video. The camera writes what it shot in a small XML file next to each clip.
+def _slog3_expr(exposure=1.5):
+    code = "(clip(val/maxval,0,1)*1023)"
+    lin = ("if(gte(%s,171.2102946929),pow(10,(%s-420)/261.5)*0.19-0.01,(%s-95)*0.01125/76.2102946929)"
+           % (code, code, code))
+    # scene light -> picture: a soft highlight roll-off (Reinhard, white at 4) and display gamma
+    return ("st(0,max(0,%s)*%.3f);clip(pow(clip(ld(0)*(1+ld(0)/16)/(1+ld(0)),0,1),1/2.2)*maxval,0,maxval)" % (lin, exposure))
+
+
+LOG_TO_VIDEO = "format=rgb24,lutrgb=r='{e}':g='{e}':b='{e}',eq=saturation=1.28".format(e=_slog3_expr())
+
+
+def camera_log(path):
+    """'s-log3' when the camera's own XML says the clip was shot in S-Log3, else ''.
+    Looks next to the file and, for clips cut from a camera file (a "<name>_clips" folder or a
+    file named after the camera file), next to that camera file."""
+    path = Path(path)
+    names = {path.stem}
+    if path.parent.name.endswith("_clips"):
+        names.add(path.parent.name[:-6])
+    for folder in (path.parent, path.parent.parent):
+        try:
+            xmls = [x for x in folder.iterdir() if x.suffix.lower() == ".xml"]
+        except OSError:
+            continue
+        for x in xmls:
+            stem = x.stem[:-3] if x.stem.upper().endswith("M01") else x.stem
+            if not stem or not any(n == stem or n.startswith(stem + "_") or n.startswith(stem + ".") for n in names):
+                continue
+            try:
+                text = x.read_text(encoding="utf-8", errors="ignore")[:20000].lower()
+            except OSError:
+                continue
+            if "s-log3" in text:
+                return "s-log3"
+    return ""
 
 
 _ENCODER = {}
@@ -114,7 +154,8 @@ def probe(path):
     if not streams or dur <= 0:
         raise RenderError("could not read %s (not a media file, or it is damaged)" % Path(path).name)
     return {"path": str(path), "duration": dur, "video": bool(v), "audio": bool(a),
-            "width": int(v.get("width") or 0) if v else 0, "height": int(v.get("height") or 0) if v else 0}
+            "width": int(v.get("width") or 0) if v else 0, "height": int(v.get("height") or 0) if v else 0,
+            "log": camera_log(path) if v else ""}
 
 
 def decode_pcm(path, max_seconds=900, bass_only=False):
@@ -339,14 +380,24 @@ def _frames(path, duration, w, h, step, budget):
     if duration > 90:
         cmd += ["-skip_frame", "nokey"]
     cmd += ["-i", str(path), "-an", "-vf", "fps=%g,scale=%d:%d,format=gray" % (1 / step, w, h), "-f", "rawvideo", "-"]
+    # Read as it comes and stop at the time budget: a huge camera file is scored as far as it
+    # got (and the rest is simply not used), instead of giving nothing at all.
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **NOWINDOW)
+    out, deadline, frame = bytearray(), time.time() + budget, w * h
     try:
-        r = subprocess.run(cmd, capture_output=True, timeout=budget, **NOWINDOW)
-    except subprocess.TimeoutExpired:
+        while time.time() < deadline:
+            chunk = p.stdout.read(frame * 8)
+            if not chunk:
+                break
+            out += chunk
+    finally:
+        if p.poll() is None:
+            p.kill()
+        p.wait()
+    n = len(out) // frame
+    if n < 3:
         return None
-    n = len(r.stdout) // (w * h)
-    if r.returncode != 0 or n < 3:
-        return None
-    return r.stdout, n
+    return bytes(out[:n * frame]), n
 
 
 def analyze_motion(path, duration, budget=40):
@@ -378,7 +429,8 @@ def analyze_motion(path, duration, budget=40):
         scores.append(min(move, 40.0) * (0.25 if bright < 18 else 1.0))   # near-black frames are not a moment
     if len(scores) > 1:
         scores[0] = scores[1]
-    return {"step": step, "scores": [round(x, 2) for x in scores], "signals": ["movement", "brightness"], "faces": 0}
+    return {"step": step, "scores": [round(x, 2) for x in scores], "signals": ["movement", "brightness"], "faces": 0,
+            "read_to": round(n * step, 1)}
 
 
 def _analyze_cv(path, duration, step, budget):
@@ -414,7 +466,7 @@ def _analyze_cv(path, duration, step, budget):
     score = (move + 1.0) * (0.55 + 0.45 * focus) * (1.0 + 0.8 * steady)
     score = _np.where(bright < 18, score * 0.25, score)
     return {"step": step, "scores": [round(float(x), 2) for x in score], "signals": moment_signals(),
-            "faces": int((steady > 0).sum())}
+            "faces": int((steady > 0).sum()), "read_to": round(n * step, 1)}
 
 
 def best_window(motion, length, duration, taken):
@@ -444,6 +496,8 @@ def thumbnail(path, at=None, width=320, style=None):
         raise RenderError("that file has no picture")
     t = min(max(0.0, info["duration"] - 0.1), info["duration"] * 0.1 if at is None else max(0.0, float(at)))
     vf = "scale=%d:-2" % (int(width) // 2 * 2)
+    if info.get("log"):
+        vf += "," + LOG_TO_VIDEO
     look = grade_filter(style) if style in STYLES else ""
     if look:
         vf += "," + look
@@ -527,7 +581,7 @@ def list_media(folder):
 
 
 def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=None, fps=30, style="Social", start_beat=0,
-               effects=None, strength=0.5):
+               effects=None, strength=0.5, footage="auto"):
     """videos: probe() results that have picture. Returns clips whose cuts sit on beats."""
     videos = [v for v in videos if v.get("video") and v["duration"] > 0.2]
     if not videos:
@@ -572,6 +626,7 @@ def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=Non
         clips.append({"index": len(clips) + 1, "source": v["path"], "source_name": os.path.basename(v["path"]),
                       "source_in": src_in, "frames": frames, "seconds": round(length, 3),
                       "start": round(f_in / fps, 3), "freeze_tail": v["duration"] < length, "best_moment": picked,
+                      "log": (v.get("log") or "") if footage == "auto" else ("s-log3" if footage == "log" else ""),
                       "punch": bool(every) and (len(clips) % every == every - 1 or (len(clips) == 0 and effects is not None))})
     total = sum(c["frames"] for c in clips) / fps
     return {"fps": fps, "song_offset": round(cuts[0], 4), "seconds": round(total, 3), "clips": clips,
@@ -609,9 +664,10 @@ def ffmpeg_args(edit, song, out, size, quality="final", encoder="libx264"):
                 sh, -sh, max(1, sh // 3), int(10 + 30 * min(1.0, k)))
         if hit and fx["flash"] and c["frames"] > 6:
             tail += ",fade=t=in:st=0:d=%.3f:color=white" % (3.0 / fps)
-        parts.append("[%d:v:0]scale=%d:%d:force_original_aspect_ratio=increase,%s%s%s,setsar=1,fps=%d,"
+        tolog = (LOG_TO_VIDEO + ",") if c.get("log") else ""
+        parts.append("[%d:v:0]scale=%d:%d:force_original_aspect_ratio=increase,%s%s%s,%ssetsar=1,fps=%d,"
                      "tpad=stop_mode=clone:stop_duration=%.3f,trim=end_frame=%d,setpts=PTS-STARTPTS,format=yuv420p%s[v%d]"
-                     % (i, w, h, zoom, grow, where, fps, c["seconds"] + 1.0, c["frames"], tail, i))
+                     % (i, w, h, zoom, grow, where, tolog, fps, c["seconds"] + 1.0, c["frames"], tail, i))
         labels.append("[v%d]" % i)
     look = grade_filter(edit.get("style") or "Social")
     parts.append("%sconcat=n=%d:v=1:a=0%s[vout]" % ("".join(labels), len(labels), ("," + look) if look else ""))
