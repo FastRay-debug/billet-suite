@@ -81,7 +81,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE / "billet_mcp_config.json"
-VERSION = "0.6.9"
+VERSION = "0.6.10"
 
 # Official download links — used whenever an app is NOT found, so the
 # installer / gateway / tray can say where to get it instead of failing
@@ -3875,7 +3875,8 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
-        sys.stderr.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), a[0] % a[1:]))
+        ip = self.client_address[0] if self.client_address else "?"
+        sys.stderr.write("[%s] %s %s\n" % (time.strftime("%H:%M:%S"), ip, a[0] % a[1:]))
 
     def _send(self, code, obj, ctype="application/json"):
         body = json.dumps(obj).encode()
@@ -3920,6 +3921,12 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, {"error": "not found"})
             return
         if not self._auth():
+            # Who knocked, so a wrong or old token can be traced. Never the token itself.
+            auth = self.headers.get("Authorization", "")
+            sys.stderr.write("[%s] REFUSED %s: %s, user agent %r\n" % (
+                time.strftime("%H:%M:%S"), self.client_address[0] if self.client_address else "?",
+                "wrong token" if auth.startswith("Bearer ") else "no token",
+                (self.headers.get("User-Agent") or "none")[:80]))
             self.close_connection = True  # the request body is left unread
             self._send(401, {"error": "unauthorized: Authorization: Bearer "
                                       "<token> required"})

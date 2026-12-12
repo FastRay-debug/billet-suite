@@ -26,6 +26,9 @@ param(
     [int]$Quality = 70
 )
 $ErrorActionPreference = 'Stop'
+# Display scaling (125%, 150%...): without this, Windows hands a script scaled
+# coordinates and a cropped screen, so clicks land in the wrong place. Real pixels everywhere.
+try { Add-Type -Namespace BilletDpi -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();' -ErrorAction Stop; [void][BilletDpi.Native]::SetProcessDPIAware() } catch { }
 try {
     Add-Type -AssemblyName System.Drawing
     Add-Type -AssemblyName System.Windows.Forms

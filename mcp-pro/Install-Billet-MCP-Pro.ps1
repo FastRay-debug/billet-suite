@@ -541,6 +541,17 @@ Write-Host "    Bridge port: $($script:BridgePort) (default 8000 - Muse connects
 # 'The term Add-BilletAntivirusExclusions is not recognized', which under $ErrorActionPreference='Stop'
 # hit the trap and killed the whole install with exit 1. The functions now live HERE, before their call.
 # The call below is also wrapped in try/catch, so an AV failure can never kill the install again.
+function Test-BilletSignedBy {
+    # A downloaded installer runs only when Windows says its signature is valid AND it is the expected publisher.
+    param([string]$Path, [string]$Publisher)
+    try {
+        $sig = Get-AuthenticodeSignature -FilePath $Path -ErrorAction Stop
+        if ($sig.Status -eq 'Valid' -and $sig.SignerCertificate.Subject -match [regex]::Escape($Publisher)) { return $true }
+        Write-Warn "Signature check FAILED for $(Split-Path $Path -Leaf): $($sig.Status), signer $($sig.SignerCertificate.Subject). It will NOT be run."
+    } catch { Write-Warn "Signature check could not run for $(Split-Path $Path -Leaf): $($_.Exception.Message). It will NOT be run." }
+    try { Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue } catch { }
+    return $false
+}
 function Get-BilletAntivirusExclusionFolders {
     # The two folders Windows Defender must leave alone. A folder
     # exclusion is recursive, so excluding 'Billet Audio Works' covers
@@ -584,7 +595,7 @@ function Add-BilletAntivirusExclusions {
         $have = @()
         try { $have = @((Get-MpPreference -ErrorAction SilentlyContinue).ExclusionPath) } catch { }
         $missing = @($folders | Where-Object { $have -notcontains $_ })
-        if ($missing.Count -eq 0) { return 'added' }
+        if ($missing.Count -eq 0) { try { New-Item -Path 'HKCU:\Software\Billet Audio Works' -Force -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty -Path 'HKCU:\Software\Billet Audio Works' -Name 'DefenderExclusions' -Value 1 -ErrorAction SilentlyContinue } catch { }; return 'added' }
         return ('added, but Defender does not list these yet: ' + ($missing -join ', '))
     } catch { return ('failed: ' + $_.Exception.Message) }
 }
@@ -799,7 +810,8 @@ function New-ProToolsAdminShortcut {
         $shellObj = New-Object -ComObject WScript.Shell
         $lnk = $shellObj.CreateShortcut($lnkPath)
         $lnk.TargetPath = $psExe
-        $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -Command `"Start-Process -FilePath '$ptExe' -Verb RunAs`""
+        $ptQuoted = $ptExe.Replace("'", "''")
+        $lnk.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"Start-Process -FilePath '$ptQuoted' -Verb RunAs`"
         $lnk.WorkingDirectory = Split-Path $ptExe -Parent
         $lnk.Description = 'Launch Pro Tools as administrator (Pro Tools needs admin for PTSL - WinError 740 otherwise)'
         $lnk.Save()
@@ -1863,6 +1875,7 @@ if ($pythonExe) {
         if ($dlChoice -eq 'Abort') { throw "Install stopped by you at step 'Python 3.12 download' (you chose Abort)." }
         if ($dlChoice -eq 'Retry') { try { Invoke-WebRequest -Uri $pythonUrl -OutFile $pythonInstaller -UseBasicParsing; $pythonDownloaded = $true } catch { Write-Warn "Python download retry also failed: $($_.Exception.Message)" } }
     }
+    if ($pythonDownloaded -and (Test-Path $pythonInstaller) -and -not (Test-BilletSignedBy -Path $pythonInstaller -Publisher 'Python Software Foundation')) { $pythonDownloaded = $false }
     if ($pythonDownloaded -and (Test-Path $pythonInstaller)) {
     Write-Host '    Installing Python 3.12.10 for the current user (silent, this takes a minute)...' -ForegroundColor Yellow
     # PITFALL (v1.2.7 audit): -Wait had NO timeout - a hung Python
@@ -1937,6 +1950,7 @@ if ($nodeExe) {
         if ($dlChoice -eq 'Abort') { throw "Install stopped by you at step 'Node.js 26 LTS download' (you chose Abort)." }
         if ($dlChoice -eq 'Retry') { try { Invoke-WebRequest -Uri $nodeUrl -OutFile $nodeMsi -UseBasicParsing; $nodeDownloaded = $true } catch { Write-Warn "Node.js download retry also failed: $($_.Exception.Message)" } }
     }
+    if ($nodeDownloaded -and (Test-Path $nodeMsi) -and -not (Test-BilletSignedBy -Path $nodeMsi -Publisher 'OpenJS Foundation')) { $nodeDownloaded = $false }
     if ($nodeDownloaded -and (Test-Path $nodeMsi)) {
     Write-Host '    Installing Node.js 26 LTS (silent, this takes a minute)...' -ForegroundColor Yellow
     # PITFALL (v1.2.7 audit): -Wait had NO timeout - a hung msiexec hung

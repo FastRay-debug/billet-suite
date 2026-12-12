@@ -248,6 +248,52 @@ def test_waveform_and_media_listing(tmp):
     assert [Path(x).name for x in v] == ["v.mp4"] and [Path(x).name for x in a] == ["s.wav"]
 
 
+def _frame(path, t, size=(64, 36)):
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", "%.3f" % t, "-i", str(path), "-frames:v", "1",
+                        "-vf", "scale=%d:%d,format=rgb24" % size, "-f", "rawvideo", "-"], capture_output=True)
+    return r.stdout
+
+
+def test_effects_render_and_change_the_picture(tmp):
+    """Every effect switch renders, and each one really changes the first frames of a hit clip."""
+    make_song(tmp / "s.wav", 120.0, seconds=8)
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=6",
+                    "-pix_fmt", "yuv420p", str(tmp / "v.mp4")], check=True)
+    beats = R.detect_beats(tmp / "s.wav")
+    vids = [R.probe(tmp / "v.mp4")]
+    base = None
+    outs = {}
+    for name in ("none",) + R.EFFECTS:
+        fx = {k: (k == name) for k in R.EFFECTS}
+        edit = R.build_edit(vids, beats["beats"], 4, 2, style="Clean", effects=fx, strength=0.8)
+        assert edit["clips"][0]["punch"] == (name != "none"), name       # effects asked for: the opening clip hits
+        out, _enc = R.render(edit, tmp / "s.wav", tmp / (name + ".mp4"), (320, 180), "final", encoder="libx264")
+        info = R.probe(out)
+        assert abs(info["duration"] - edit["seconds"]) < 0.12, (name, info["duration"], edit["seconds"])
+        outs[name] = _frame(out, 0.04)
+    for name in R.EFFECTS:
+        diff = sum(abs(a - b) for a, b in zip(outs[name], outs["none"])) / len(outs["none"])
+        assert diff > 2.0, (name, diff)
+
+
+def test_hook_score_and_thumbnail_and_4k(tmp):
+    make_song(tmp / "s.wav", 100.0, seconds=12)
+    make_video(tmp / "v.mp4", 6, "blue")
+    beats = dict(R.detect_beats(tmp / "s.wav"))
+    beats["waveform"] = R.waveform(R.decode_pcm(tmp / "s.wav"))
+    v = R.probe(tmp / "v.mp4")
+    fast = R.build_edit([v], beats["beats"], 2, 4, style="Goku")
+    slow = R.build_edit([v], beats["beats"], 16, 1, style="Clean", effects={})
+    hf, hs = R.hook_score(fast, beats, {}), R.hook_score(slow, beats, {})
+    assert 0 <= hs["score"] < hf["score"] <= 100, (hf, hs)                # quick cuts + a hit beat one long take
+    jpg = R.thumbnail(tmp / "v.mp4", width=200)
+    assert jpg[:2] == b"\xff\xd8" and len(jpg) > 300
+    graded = R.thumbnail(tmp / "v.mp4", width=200, style="Goku")
+    assert graded != jpg
+    args = R.ffmpeg_args(fast, None, tmp / "o.mp4", R.SIZES["16:9"], "4k")
+    assert any("scale=3840:2160" in a for a in args)
+
+
 def main():
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         print("SKIPPED: ffmpeg/ffprobe not installed on this computer"); return 0

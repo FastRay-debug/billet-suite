@@ -119,7 +119,7 @@ function Invoke-BilletDownload {
     # an Authenticode signature that is Valid. A bad signature is a
     # FAILED download, not a warning to ignore: the file is deleted
     # and the manual link is recorded instead.
-    param([string]$Url, [string]$OutFile, [string]$Description, [int]$MinBytes = 102400)
+    param([string]$Url, [string]$OutFile, [string]$Description, [int]$MinBytes = 102400, [string]$Signer = '', [string]$Sha256Url = '')
     for ($attempt = 1; $attempt -le 2; $attempt++) {
         Write-DepLog "Downloading $Description (attempt $attempt of 2): $Url" 'DOWNLOAD'
         try {
@@ -142,9 +142,35 @@ function Invoke-BilletDownload {
                     try { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue } catch { }
                     return $false
                 }
+                # A valid signature from ANYONE is not enough: it must be the publisher we expect.
+                if ($Signer -and ($sig.SignerCertificate.Subject -notmatch [regex]::Escape($Signer))) {
+                    Write-DepLog "Signature check FAILED for $Description`: signed by $($sig.SignerCertificate.Subject), expected $Signer. Deleting the file - it will NOT be installed." 'FAIL'
+                    try { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue } catch { }
+                    return $false
+                }
                 Write-DepLog "Signature OK for $Description (signed by $($sig.SignerCertificate.Subject))." 'OK'
             } catch {
-                Write-DepLog "Signature check could not run for $Description`: $($_.Exception.Message) - continuing, size check passed." 'WARN'
+                # Fail closed: an installer whose signature cannot be checked is not run.
+                Write-DepLog "Signature check could not run for $Description`: $($_.Exception.Message). Deleting the file - it will NOT be installed." 'FAIL'
+                try { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue } catch { }
+                return $false
+            }
+        }
+        if ($Sha256Url) {
+            # Archives carry no signature: compare against the publisher's own SHA-256 file.
+            try {
+                $want = ((Invoke-WebRequest -Uri $Sha256Url -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop).Content | Out-String).Trim().Split(' ')[0].ToLowerInvariant()
+                $have = (Get-FileHash -Path $OutFile -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($want -notmatch '^[0-9a-f]{64}$' -or $want -ne $have) {
+                    Write-DepLog "Checksum FAILED for $Description (expected $want, got $have). Deleting the file - it will NOT be installed." 'FAIL'
+                    try { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue } catch { }
+                    return $false
+                }
+                Write-DepLog "Checksum OK for $Description (SHA-256 matches the publisher's file)." 'OK'
+            } catch {
+                Write-DepLog "Checksum could not be checked for $Description`: $($_.Exception.Message). Deleting the file - it will NOT be installed." 'FAIL'
+                try { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue } catch { }
+                return $false
             }
         }
         Write-DepLog "Downloaded $Description ($([math]::Round($size / 1MB, 1)) MB) -> $OutFile" 'OK'
@@ -317,11 +343,11 @@ function Find-BilletStudio {
 # --- Catalog (official sources only) --------------------------------------
 function Get-BilletDependencyCatalog {
     return @(
-        @{ Kind = 'Python';        Name = 'Python 3.12';                          Min = '3.10';  Required = $true;  WingetId = 'Python.Python.3.12';        DownloadUrl = 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe'; ManualUrl = 'https://www.python.org/downloads/windows/'; InstallerType = 'exe'; InstallerArgs = @('/quiet','/norestart','InstallAllUsers=0','PrependPath=1','Include_pip=1') },
-        @{ Kind = 'Node';          Name = 'Node.js 26 LTS';                      Min = '20.9';  Required = $true;  WingetId = 'OpenJS.NodeJS.LTS';          DownloadUrl = 'https://nodejs.org/dist/v26.13.1/node-v26.13.1-x64.msi';              ManualUrl = 'https://nodejs.org/en/download';                  InstallerType = 'msi'; InstallerArgs = @() },
-        @{ Kind = 'FFmpeg';        Name = 'FFmpeg (gyan.dev build)';            Min = '';      Required = $false; WingetId = 'Gyan.FFmpeg';               DownloadUrl = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip';  ManualUrl = 'https://www.gyan.dev/ffmpeg/builds/';             InstallerType = 'zip'; InstallerArgs = @() },
-        @{ Kind = 'VCRedist';     Name = 'Visual C++ 2015-2022 Redist (x64)'; Min = '';      Required = $false; WingetId = 'Microsoft.VCRedist.2015+.x64'; DownloadUrl = 'https://aka.ms/vc14/vc_redist.x64.exe';               ManualUrl = 'https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist'; InstallerType = 'exe'; InstallerArgs = @('/install','/passive','/norestart') },
-        @{ Kind = 'DotNetDesktop'; Name = '.NET 8 Desktop Runtime (x64)';      Min = '8.0';  Required = $false; WingetId = '';                           DownloadUrl = 'https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe'; ManualUrl = 'https://dotnet.microsoft.com/download/dotnet/8.0'; InstallerType = 'exe'; InstallerArgs = @('/install','/passive','/norestart') },
+        @{ Kind = 'Python';        Name = 'Python 3.12';                          Min = '3.10';  Required = $true;  WingetId = 'Python.Python.3.12';        DownloadUrl = 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe'; ManualUrl = 'https://www.python.org/downloads/windows/'; InstallerType = 'exe'; InstallerArgs = @('/quiet','/norestart','InstallAllUsers=0','PrependPath=1','Include_pip=1'); Signer = 'Python Software Foundation' },
+        @{ Kind = 'Node';          Name = 'Node.js 26 LTS';                      Min = '20.9';  Required = $true;  WingetId = 'OpenJS.NodeJS.LTS';          DownloadUrl = 'https://nodejs.org/dist/v26.13.1/node-v26.13.1-x64.msi';              ManualUrl = 'https://nodejs.org/en/download';                  InstallerType = 'msi'; InstallerArgs = @(); Signer = 'OpenJS Foundation' },
+        @{ Kind = 'FFmpeg';        Name = 'FFmpeg (gyan.dev build)';            Min = '';      Required = $false; WingetId = 'Gyan.FFmpeg';               DownloadUrl = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip';  ManualUrl = 'https://www.gyan.dev/ffmpeg/builds/';             InstallerType = 'zip'; InstallerArgs = @(); Sha256Url = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256' },
+        @{ Kind = 'VCRedist';     Name = 'Visual C++ 2015-2022 Redist (x64)'; Min = '';      Required = $false; WingetId = 'Microsoft.VCRedist.2015+.x64'; DownloadUrl = 'https://aka.ms/vc14/vc_redist.x64.exe';               ManualUrl = 'https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist'; InstallerType = 'exe'; InstallerArgs = @('/install','/passive','/norestart'); Signer = 'Microsoft Corporation' },
+        @{ Kind = 'DotNetDesktop'; Name = '.NET 8 Desktop Runtime (x64)';      Min = '8.0';  Required = $false; WingetId = '';                           DownloadUrl = 'https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe'; ManualUrl = 'https://dotnet.microsoft.com/download/dotnet/8.0'; InstallerType = 'exe'; InstallerArgs = @('/install','/passive','/norestart'); Signer = 'Microsoft Corporation' },
         @{ Kind = 'Blender';       Name = 'Blender 4.0+ (Blender Foundation)';  Min = '4.0';  Required = $false; WingetId = 'BlenderFoundation.Blender'; DownloadUrl = ''; ManualUrl = 'https://www.blender.org/download/'; InstallerType = 'winget-only'; InstallerArgs = @() },
         @{ Kind = 'ComfyUI';      Name = 'ComfyUI Desktop';                     Min = '';      Required = $false; WingetId = '';                           DownloadUrl = ''; ManualUrl = 'https://comfy.org/download'; InstallerType = 'manual'; InstallerArgs = @() },
         @{ Kind = 'OBS';          Name = 'OBS Studio';                          Min = '';      Required = $false; WingetId = 'OBSProject.OBSStudio';      DownloadUrl = ''; ManualUrl = 'https://obsproject.com/download'; InstallerType = 'winget-only'; InstallerArgs = @() },
@@ -421,7 +447,7 @@ function Install-BilletDependency {
     }
     $fileName = Split-Path $entry.DownloadUrl -Leaf
     $outFile = Join-Path $script:BilletDepsDownloadDir $fileName
-    if (-not (Invoke-BilletDownload -Url $entry.DownloadUrl -OutFile $outFile -Description $name)) {
+    if (-not (Invoke-BilletDownload -Url $entry.DownloadUrl -OutFile $outFile -Description $name -Signer ([string]$entry.Signer) -Sha256Url ([string]$entry.Sha256Url))) {
         Add-BilletMissing -Name $name -Why 'The download failed (tried twice) or the file failed its signature/size check.' -ManualUrl $entry.ManualUrl -Required ([bool]$Required)
         $r = @{ Ok = $false; Status = 'missing'; Path = $null; Version = $null; Name = $name; ManualUrl = $entry.ManualUrl }
         if ($FailIfMissing) { throw "$name could not be downloaded from $($entry.DownloadUrl). Download it yourself from $($entry.ManualUrl), then run this installer again." }
@@ -514,7 +540,7 @@ function Install-BilletComfyUIPortable {
         return @{ Ok = $false; Status = 'missing'; Path = $null; Version = $null; Name = 'ComfyUI Desktop'; ManualUrl = 'https://comfy.org/download' }
     }
     try {
-        $dest = 'C:\ComfyUI'
+        $dest = Join-Path $env:LOCALAPPDATA 'ComfyUI'          # per-user: no admin rights, works on any drive layout
         & $sevenZip.Source x $out "-o$dest" -y | Out-Null
         $d = Find-BilletComfyUI
         if ($d.Found) { Write-DepLog "ComfyUI portable extracted to $dest." 'OK'; return @{ Ok = $true; Status = 'downloaded'; Path = $d.Path; Version = $null; Name = 'ComfyUI Desktop'; ManualUrl = 'https://comfy.org/download' } }

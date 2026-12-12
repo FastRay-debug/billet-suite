@@ -204,7 +204,8 @@ def test_real_edit_end_to_end(e):
         time.sleep(0.25)
     assert j["state"] == "done", j
     assert j["output_name"] == "Test-Run_16x9_preview.mp4" and len(j["edit"]["clips"]) == 4 and abs(j["edit"]["seconds"] - 9.6) < 0.1
-    assert j["edit"]["best_moments"] == {"asked": True, "files_checked": 2, "files": 2} and j["edit"]["bar"]["shift"] == 0
+    assert {k: j["edit"]["best_moments"][k] for k in ("asked", "files_checked", "files")} == {"asked": True, "files_checked": 2, "files": 2} \
+        and 0 <= j["edit"]["hook"]["score"] <= 100 and j["edit"]["bar"]["shift"] == 0
     assert "bar_start" in an and 0 <= an["bar_start"] <= 3
     assert e.call("POST", "/api/editor/render", dict(body, bar_shift=7))[0] == 400
     assert Path(j["output"]).parent.parent == e.tmp / "data" / "jobs"
@@ -216,6 +217,31 @@ def test_real_edit_end_to_end(e):
     assert e.call("GET", "/api/editor/video?id=" + r["job"], headers={"Range": "bytes=99999999-"})[0] == 416
     assert e.call("GET", "/api/editor/video?id=../../etc/passwd")[0] == 404
     assert e.call("GET", "/api/editor/job?id=nope")[0] == 404
+    # v0.5: bins (thumbnails, lengths, USED), clip preview, effects, strength, 4K
+    code, info = e.call("POST", "/api/editor/media-info", {"paths": [str(src / "a.mp4"), str(src / "beat.wav"), "/etc/passwd"]})
+    assert code == 200 and abs(info["files"][str(src / "a.mp4")]["duration"] - 5) < 0.2, info
+    assert info["files"][str(src / "a.mp4")]["used"] is True and info["files"]["/etc/passwd"] is None
+    code, jpg = e.call("GET", "/api/editor/thumb?w=200&path=" + str(src / "a.mp4"))
+    assert code == 200 and jpg[:2] == b"\xff\xd8"
+    assert len(list((e.tmp / "data" / "thumbs").glob("*.jpg"))) == 1                               # cached on disk
+    assert e.call("GET", "/api/editor/thumb?path=/etc/passwd")[0] == 404
+    assert e.call("GET", "/api/editor/thumb?path=" + str(src / "beat.wav"))[0] == 404                # no picture in a song
+    assert e.call("GET", "/api/editor/thumb?w=abc&path=" + str(src / "a.mp4"))[0] == 400
+    code, part = e.call("GET", "/api/editor/source?path=" + str(src / "a.mp4"), headers={"Range": "bytes=0-99"})
+    assert code == 206 and len(part) == 100 and part[4:8] == b"ftyp"
+    assert e.call("GET", "/api/editor/source?path=" + str(src / "beat.wav"))[0] == 404
+    assert e.call("POST", "/api/editor/render", dict(body, effects=["zoom"]))[0] == 400
+    assert e.call("POST", "/api/editor/render", dict(body, strength=2))[0] == 400
+    code, r2 = e.call("POST", "/api/editor/render", dict(body, quality="4k", clip_count=1, effects={"shake": True, "glitch": True}, strength=1.0, project="Big"))
+    assert code == 200, r2
+    for _ in range(400):
+        code, j2 = e.call("GET", "/api/editor/job?id=" + r2["job"])
+        if j2["state"] != "working":
+            break
+        time.sleep(0.25)
+    assert j2["state"] == "done" and j2["edit"]["effects"] == {"zoom": False, "shake": True, "flash": False, "glitch": True}, j2
+    import billet_render as RR
+    assert RR.probe(j2["output"])["width"] == 3840
 
 
 def test_quit_and_separate_queue(e):

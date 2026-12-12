@@ -30,6 +30,9 @@ $ErrorActionPreference = 'Stop'
 # Scope: only these windows may be clicked by button name.
 $script:WindowScope = @('Billet MCP Pro Setup', 'Billet Quick Editor Setup', 'Billet MCP Gateway', 'Billet Audio Works', 'DaVinci Resolve', 'Studio')
 
+# Display scaling (125%, 150%...): without this, Windows hands a script scaled
+# coordinates and a cropped screen, so clicks land in the wrong place. Real pixels everywhere.
+try { Add-Type -Namespace BilletDpi -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();' -ErrorAction Stop; [void][BilletDpi.Native]::SetProcessDPIAware() } catch { }
 Add-Type -AssemblyName System.Windows.Forms
 $mouseCode = @'
 using System;

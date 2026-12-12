@@ -115,7 +115,7 @@ function Add-BilletAntivirusExclusions {
         $have = @()
         try { $have = @((Get-MpPreference -ErrorAction SilentlyContinue).ExclusionPath) } catch { }
         $missing = @($folders | Where-Object { $have -notcontains $_ })
-        if ($missing.Count -eq 0) { return 'added' }
+        if ($missing.Count -eq 0) { try { New-Item -Path 'HKCU:\Software\Billet Audio Works' -Force -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty -Path 'HKCU:\Software\Billet Audio Works' -Name 'DefenderExclusions' -Value 1 -ErrorAction SilentlyContinue } catch { }; return 'added' }
         return ('added, but Defender does not list these yet: ' + ($missing -join ', '))
     } catch { return ('failed: ' + $_.Exception.Message) }
 }

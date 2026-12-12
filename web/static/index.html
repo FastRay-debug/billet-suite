@@ -59,47 +59,93 @@
   </div>
 
   <!-- ============================ QUICK EDITOR ============================ -->
-  <div class="view cols" id="view-editor" hidden>
-    <section data-part="panel">
-      <h2>Footage bins</h2>
-      <div class="pathbar"><button class="key sm" data-part="key" id="fs-up">Up</button><input type="text" id="fs-path" aria-label="Footage folder" placeholder="Paste a folder path and press Enter"></div>
-      <div class="scroll" id="fs-dirs"></div>
-      <h3 id="fs-count">Media in this folder</h3>
-      <div class="scroll" id="fs-media"></div>
+  <div class="view ed3" id="view-editor" hidden>
+    <section data-part="panel" class="bins">
+      <h2><span class="ico">&#128193;</span> Footage bins</h2>
+      <input type="search" id="bin-search" class="search" placeholder="Search bins..." aria-label="Search bins">
+      <div class="pathbar">
+        <button class="key sm" data-part="key" id="fs-import">+ Import</button>
+        <button class="key sm" data-part="key" id="fs-up">Up</button>
+        <input type="text" id="fs-path" aria-label="Footage folder" placeholder="Paste a folder path, press Enter">
+      </div>
+      <div class="scroll dirs" id="fs-dirs" hidden></div>
+      <div class="scroll binlist" id="bin-list"></div>
+      <h3 id="song-head">Songs</h3>
+      <div class="scroll songs" id="song-list"></div>
+      <p class="binfoot" id="bin-foot">No folder open yet.</p>
     </section>
-    <section data-part="panel">
-      <h2>Preview &bull; Timeline</h2>
-      <p class="songline">Song: <b id="ed-song">none yet</b> <span class="note" id="ed-bpm">tap an audio file in the footage list</span></p>
+
+    <section data-part="panel" class="center">
+      <div class="titlebar">
+        <button class="key brainless" data-part="key" data-primary="no" id="ed-brainless" title="Picks the song, the clips, the cut length and the look, and builds a 30-second preview">&#10022; Brainless Mode</button>
+        <h2>Preview &bull; Timeline</h2>
+        <button class="key" data-part="key" data-primary="yes" id="ed-export">Export 4K &rarr;</button>
+      </div>
       <div class="stage" id="ed-stage">
         <video id="ed-video" controls playsinline preload="metadata" hidden></video>
-        <p class="note" id="ed-empty">Your finished edit plays here.</p>
+        <span class="badge" id="ed-badge" hidden>&#10022; AI BEST MOMENT</span>
+        <p class="note" id="ed-empty">Tap a clip in the bins to preview it. Your finished edit plays here.</p>
       </div>
-      <canvas id="ed-wave" height="110" aria-label="Song waveform with beats and cuts"></canvas>
-      <div class="form">
-        <label>Style <select id="ed-style"></select></label>
-        <label>Shape <select id="ed-shape"></select></label>
-        <label>Beats per clip <select id="ed-bpc"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
-        <label>Clips <input type="number" id="ed-count" min="0" max="120" value="0" title="0 = the whole song"></label>
-        <label>Bar start <select id="ed-bar"><option value="0">Auto</option><option value="1">1 beat later</option><option value="2">2 beats later</option><option value="3">3 beats later</option></select></label>
-        <label>Clips from <select id="ed-best"><option value="yes">Best moments</option><option value="no">In order</option></select></label>
-        <label>Quality <select id="ed-quality"><option value="preview">Preview (fast, half size)</option><option value="final">Final (full size)</option></select></label>
+      <div class="tlbar">
+        <b>TIMELINE</b>
+        <span>Snap: On</span>
+        <span class="hot">Beat Sync: <b id="tl-sync">waiting</b></span>
+        <span class="hot">AI Cuts: <b id="tl-cuts">0</b></span>
+        <span class="song">Song: <b id="ed-song">none yet</b></span>
+      </div>
+      <canvas id="ed-wave" height="120" aria-label="Song waveform with beats and cuts"></canvas>
+      <p class="note bpm" id="ed-bpm">Tap a song in the bins.</p>
+      <div class="timeline" id="ed-timeline"></div>
+      <div class="lower">
+        <div class="fxbox">
+          <h3>AI Effects</h3>
+          <div class="fx" id="fx-cards"></div>
+        </div>
+        <div class="hook">
+          <h3>AI Hook Score</h3>
+          <div class="tach" data-part="tach" id="g-hook" data-label="HOOK"><b id="g-hook-val">--</b></div>
+          <p class="hooktxt" id="hook-txt">Build an edit to score its first 3 seconds.</p>
+        </div>
+        <div class="motion">
+          <div class="knob" data-part="knob" id="k-motion" data-value="0.5" data-out="k-motion-val"></div>
+          <p>Motion Strength<br><b id="k-motion-val">50%</b></p>
+        </div>
+      </div>
+      <details class="more">
+        <summary>Cut settings</summary>
+        <div class="form">
+          <label>Style <select id="ed-style"></select></label>
+          <label>Beats per clip <select id="ed-bpc"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
+          <label>Clips <input type="number" id="ed-count" min="0" max="120" value="0" title="0 = the whole song"></label>
+          <label>Bar start <select id="ed-bar"><option value="0">Auto</option><option value="1">1 beat later</option><option value="2">2 beats later</option><option value="3">3 beats later</option></select></label>
+          <label>Clips from <select id="ed-best"><option value="yes">Best moments</option><option value="no">In order</option></select></label>
+        </div>
+      </details>
+      <div class="form go">
         <button class="key" data-part="key" data-primary="yes" id="ed-render">Build my edit</button>
         <button class="key sm" data-part="key" id="ed-stop" disabled>Stop</button>
       </div>
       <div class="bar-row"><span>Engine</span><div class="piston" data-part="piston" id="p-engine"></div><b id="ed-state">idle</b></div>
-      <div class="timeline" id="ed-timeline"></div>
-      <p class="note" id="ed-honest"></p>
       <p class="msg" id="ed-msg"></p>
+      <p class="note" id="ed-honest"></p>
     </section>
-    <section data-part="panel">
-      <h2>Output</h2>
-      <div class="scroll" id="ed-files"><p class="note">Nothing built yet.</p></div>
-      <h3>Studio plan (no render)</h3>
-      <p class="note">Writes a cut list, EDL and export queue in a Billet style, for building the edit inside Studio.</p>
-      <div class="modes" id="ed-modes"></div>
-      <div class="form"><label>Project name <input type="text" id="ed-project" maxlength="60" placeholder="optional"></label>
-        <button class="key sm" data-part="key" id="ed-build">Write Studio plan</button></div>
-      <div class="scroll" id="ed-queue"></div>
+
+    <section data-part="panel" class="social">
+      <h2><span class="ico">&#9654;</span> Export &bull; Social</h2>
+      <div class="targets" id="ed-targets"></div>
+      <div class="form">
+        <label>Quality <select id="ed-quality"><option value="preview">Preview (fast, half size)</option><option value="final" selected>Final (1080)</option><option value="4k">4K (2160)</option></select></label>
+        <label>Project name <input type="text" id="ed-project" maxlength="60" placeholder="optional"></label>
+      </div>
+      <h3>Finished edits</h3>
+      <div class="scroll outs" id="ed-files"><p class="note">Nothing built yet.</p></div>
+      <details class="more">
+        <summary>Studio plan (no render)</summary>
+        <p class="note">Writes a cut list, EDL and export queue in a Billet style, for building the edit inside Studio.</p>
+        <div class="modes" id="ed-modes"></div>
+        <button class="key sm" data-part="key" id="ed-build">Write Studio plan</button>
+        <div class="scroll" id="ed-queue"></div>
+      </details>
     </section>
   </div>
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scope tests for Remote Control v0.6.3. Run: python3 test_remote_scope.py
+"""Scope tests for Remote Control v0.6.4. Run: python3 test_remote_scope.py
 No screen is touched: the window lookups are replaced with pretend ones."""
 import http.client
 import json
@@ -79,7 +79,7 @@ audit = (tmp / "remote-audit.log").read_text()
 check("refusals are in the audit log", audit.count("REFUSED-OUT-OF-SCOPE") == 16, audit.count("REFUSED-OUT-OF-SCOPE"))
 check("typed text is not in the audit log", "calc" not in audit)
 code, st = post("/api/status", {})
-check("status says listed windows only", code == 200 and st["scope_mode"].startswith("listed windows only") and st["version"] == "0.6.3")
+check("status says listed windows only", code == 200 and st["scope_mode"].startswith("listed windows only") and st["version"] == "0.6.4")
 check("bad token still refused", post("/api/click", {"x": 1, "y": 1}, token="wrong")[0] == 401)
 # the owner turns on whole-screen control
 for bad in ('{"allow_remote_anywhere": "yes"}', "{broken", '["x"]', '{"allow_remote_anywhere": 1}'):

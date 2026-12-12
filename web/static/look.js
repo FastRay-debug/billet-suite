@@ -55,6 +55,8 @@ if (renderer) {
     }
     const seen = new Set();
     document.querySelectorAll('[data-part]').forEach((el) => {
+      // inside a closed <details>, or otherwise not shown: no part (Chrome still lays those out)
+      if (el.closest('details:not([open]) > :not(summary)') || (el.checkVisibility && !el.checkVisibility())) return;
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) return;
       seen.add(el);
@@ -102,15 +104,6 @@ if (renderer) {
     aim(window.innerWidth * (0.5 + e.gamma / 90), window.innerHeight * (0.4 + (e.beta - 45) / 120));
   });
 
-  // Knobs turn by dragging up and down.
-  document.querySelectorAll('[data-part="knob"]').forEach((el) => {
-    let v = parseFloat(el.dataset.value || '0.68'), y0 = null;
-    const show = () => { if (el.part3d) el.part3d.userData.setValue(v); const o = document.getElementById(el.dataset.out); if (o) o.textContent = Math.round(v * 100) + '%'; };
-    el.addEventListener('pointerdown', (e) => { y0 = e.clientY; el.setPointerCapture(e.pointerId); });
-    el.addEventListener('pointermove', (e) => { if (y0 == null) return; v = Math.max(0, Math.min(1, v + (y0 - e.clientY) / 160)); y0 = e.clientY; show(); });
-    el.addEventListener('pointerup', () => { y0 = null; });
-    setTimeout(show, 300);
-  });
 }
 
 // Drive any part: call(el, 'set', 42). The value is remembered on the element,
@@ -127,3 +120,23 @@ export function setGauge(id, value) {
   if (out) out.textContent = Math.round(value);
 }
 window.setGauge = setGauge;
+
+// Knobs turn by dragging up and down (or with the arrow keys). The value lives on the
+// element (data-value, 0..1), so the page reads it whether or not 3D is running.
+document.querySelectorAll('[data-part="knob"]').forEach((el) => {
+  let v = parseFloat(el.dataset.value || '0.5'), y0 = null;
+  el.tabIndex = 0; el.setAttribute('role', 'slider'); el.setAttribute('aria-valuemin', '0'); el.setAttribute('aria-valuemax', '100');
+  const show = () => {
+    el.dataset.value = v.toFixed(3); el.setAttribute('aria-valuenow', String(Math.round(v * 100)));
+    call(el, 'setValue', v);
+    const o = document.getElementById(el.dataset.out); if (o) o.textContent = Math.round(v * 100) + '%';
+  };
+  el.addEventListener('pointerdown', (e) => { y0 = e.clientY; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', (e) => { if (y0 == null) return; v = Math.max(0, Math.min(1, v + (y0 - e.clientY) / 160)); y0 = e.clientY; show(); });
+  el.addEventListener('pointerup', () => { y0 = null; });
+  el.addEventListener('keydown', (e) => {
+    const d = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
+    if (d) { e.preventDefault(); v = Math.max(0, Math.min(1, v + d)); show(); }
+  });
+  show();
+});

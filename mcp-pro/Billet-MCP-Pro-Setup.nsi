@@ -763,6 +763,7 @@ Section "Billet MCP Pro (required)" SecBridge
   File "Run-Billet-Silent-Install.ps1"
   File "Start-After-Install.ps1"
   File "Billet-Antivirus-Exclusions.ps1"
+  File "Billet-Remove-Exclusions.ps1"
   File "Billet-Test-Silent-Install.py"
   File "Run-Billet-Silent-Install.ps1"
   File "Billet-Test-Silent-Install.py"
@@ -1047,7 +1048,7 @@ Section "Billet MCP Gateway - all 13 apps (port 8001)" SecBilletMCPPro
   File "Repair-Billet-Bridge-Venv.ps1"
   SetOutPath "$INSTDIR\mcp\bridges"
   File /r /x __pycache__ "mcp\bridges\*.*"
-  DetailPrint "Billet MCP Gateway v0.6.9 (port 8001, 209 tools, fixed token, Tailscale only): Muse drives Studio (8000) + Blender + ComfyUI + OBS + Spotify + After Effects + Photoshop + Pro Tools + Ableton Live + LUNA + FL Studio + Premiere Pro through one endpoint. New in v0.6.7: app_launch ollama starts the local Ollama server (ollama serve, OLLAMA_MODELS pointed at the already-downloaded models, so it serves qwen3-coder:30b instead of an empty default dir). New in v0.6.6: billet_write_file copies files onto the machine silently through the gateway (Billet folders only, logged, no shell, no visible PowerShell), billet_activity reports what background work is running (the tray icon lights up orange while a job runs), and the Ollama bridge (5 tools) talks to the local Qwen model on the machine. OBS, Spotify, After Effects, Photoshop, Pro Tools, Ableton Live, LUNA, FL Studio and Premiere Pro bridge files ship with this component and are also installed by their own tickable sections below; all nine are built and mock-tested on Linux but need a live Windows test with the app open before they are claimed working. Start the gateway on the tower with mcp\Start-Billet-MCP.ps1 (generates the fixed token once). ComfyUI checkpoint names are CONFIRMED (2026-12-09, from Fast's screenshots: Qwen qwen_image_2512_fp8_e4m3fn.safetensors, ZImageTurbo z_image_turbo_int8_convrot.safetensors, Hunyuan3D v2.1 hunyuan_3d_v2.1.safetensors). OBS password: the gateway reads it from OBS's own config file (no setup needed) - see mcp\bridges\obs\OBS_SETUP.md and Passwords / Connections in the tray."
+  DetailPrint "Billet MCP Gateway v0.6.10 (port 8001, 209 tools, fixed token, Tailscale only): Muse drives Studio (8000) + Blender + ComfyUI + OBS + Spotify + After Effects + Photoshop + Pro Tools + Ableton Live + LUNA + FL Studio + Premiere Pro through one endpoint. New in v0.6.7: app_launch ollama starts the local Ollama server (ollama serve, OLLAMA_MODELS pointed at the already-downloaded models, so it serves qwen3-coder:30b instead of an empty default dir). New in v0.6.6: billet_write_file copies files onto the machine silently through the gateway (Billet folders only, logged, no shell, no visible PowerShell), billet_activity reports what background work is running (the tray icon lights up orange while a job runs), and the Ollama bridge (5 tools) talks to the local Qwen model on the machine. OBS, Spotify, After Effects, Photoshop, Pro Tools, Ableton Live, LUNA, FL Studio and Premiere Pro bridge files ship with this component and are also installed by their own tickable sections below; all nine are built and mock-tested on Linux but need a live Windows test with the app open before they are claimed working. Start the gateway on the tower with mcp\Start-Billet-MCP.ps1 (generates the fixed token once). ComfyUI checkpoint names are CONFIRMED (2026-12-09, from Fast's screenshots: Qwen qwen_image_2512_fp8_e4m3fn.safetensors, ZImageTurbo z_image_turbo_int8_convrot.safetensors, Hunyuan3D v2.1 hunyuan_3d_v2.1.safetensors). OBS password: the gateway reads it from OBS's own config file (no setup needed) - see mcp\bridges\obs\OBS_SETUP.md and Passwords / Connections in the tray."
 SectionEnd
 Section "Blender MCP add-on (for Blender 4.0+)" SecBlenderAddon
   AddSize 16
@@ -2360,6 +2361,11 @@ Section "un.Billet MCP Pro (required)" unSecBridge
   ; 1. Stop the server and the tray app first.
   DetailPrint "Stopping the Billet MCP Pro server..."
   nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Stop-Billet-MCP-Pro.ps1"'
+  ; Take the Defender exclusions back out if this install added them and no other Billet product still needs them.
+  IfFileExists "$INSTDIR\Billet-Remove-Exclusions.ps1" 0 +3
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Billet-Remove-Exclusions.ps1" -Uninstalling ResolveMCPBridge'
+    Pop $0
+  Delete "$INSTDIR\Billet-Remove-Exclusions.ps1"
 
   ; 2. Remove the downloaded bridge folder? Default: NO.
   MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION|MB_TOPMOST|MB_SETFOREGROUND "Also remove the downloaded Billet MCP Pro bridge folder?$\n$\n($LOCALAPPDATA\davinci-resolve-mcp)$\n$\nChoose No to keep it, so reinstalling is fast. Your Studio projects are never touched either way." IDYES removeBridge IDNO keepBridge

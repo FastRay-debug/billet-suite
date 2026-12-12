@@ -1,5 +1,22 @@
 BILLET SUITE - CHANGELOG
 
+0.5.0 (2026-12-12)
+- Quick Editor rebuilt on the approved v3 layout: Footage Bins with picture
+  thumbnails, lengths, sizes, search and a USED tag; Preview with an AI BEST
+  MOMENT badge; a timeline bar (Beat Sync, AI Cuts); the song waveform with
+  every cut marked; AI Effects (Zoom Punch, Shake, Flash, Glitch) you can
+  switch on and off; an AI Hook Score gauge; a Motion Strength knob; and an
+  Export / Social panel (TikTok, Reels/Shorts, YouTube, Square, Feed post).
+- Brainless Mode: one press picks the song, a cut length that suits the
+  tempo, the best moments and the look, and builds a 30-second preview.
+- Export 4K renders at 2160 (3840 x 2160 for YouTube).
+- Best moments now also look at focus and faces (OpenCV, bundled), not
+  just movement and brightness. Without OpenCV it falls back by itself.
+- The Hook Score is measured from the cut (movement in the opening clips,
+  how soon the first cut comes, how hard the song hits there, bar start,
+  opening effect). It is a guide, not a prediction of views.
+- Tap a clip in the bins to preview it before cutting.
+
 0.4.0 (2026-12-11)
 - Quick Editor finds the bar start (the "one") and begins the edit there.
   It is a guess from the kick and from where sections change; the page says

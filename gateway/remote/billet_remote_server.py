@@ -80,7 +80,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-VERSION = "0.6.3"
+VERSION = "0.6.4"
 DEFAULT_PORT = 8002
 DEFAULT_FPS = 2
 MAX_FPS = 5
@@ -228,6 +228,20 @@ def foreground_title():
 
 
 ON_WINDOWS = os.name == "nt"
+
+
+def _dpi_aware():
+    """Real pixels, the same ones the screenshot and click helpers use (see their DPI line)."""
+    if not ON_WINDOWS:
+        return
+    try:
+        import ctypes
+        ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
+
+
+_dpi_aware()
 
 
 def in_scope(title):
@@ -421,7 +435,8 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
-        sys.stderr.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), a[0] % a[1:]))
+        ip = self.client_address[0] if self.client_address else "?"
+        sys.stderr.write("[%s] %s %s\n" % (time.strftime("%H:%M:%S"), ip, a[0] % a[1:]))
 
     def _client_ip(self):
         return self.client_address[0] if self.client_address else "?"

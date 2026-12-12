@@ -12,9 +12,10 @@ Plain limits:
   * The beat grid assumes a steady tempo (produced music). A live take that
     speeds up and slows down will drift; the confidence number says how
     well the grid fits.
-  * It finds beats, not bar starts: the first cut is on a beat, which may
-    not be the "one".
-  * Clips are picked in order from each file, not by how good the moment is.
+  * The bar start is worked out from the bass and from where sections change.
+    Its confidence number says how sure it is; the user can shift it.
+  * "Best moments" are scored from movement, brightness and, when OpenCV is
+    installed, sharpness and faces. It does not understand what is happening.
 """
 import json
 import math
@@ -306,12 +307,34 @@ def find_bar_start(path, beats, pcm):
     return order[0], round(max(0.0, min(1.0, conf * 2.5)), 2)
 
 
-def analyze_motion(path, duration, budget=40):
-    """How much is happening in the picture, twice a second. Small greyscale frames, so it is
-    quick; long files are read at their key frames only. Returns None if it cannot be read."""
-    if duration <= 0.6:
-        return None
-    w, h, step = 32, 18, 0.5
+try:                                    # optional: sharper clip picking (faces, focus)
+    import cv2 as _cv2
+    import numpy as _np
+except Exception:                       # not installed, or a broken install: the plain scorer is used
+    _cv2 = _np = None
+_FACES = {}
+
+
+def moment_signals():
+    """What 'best moments' can look at on this machine."""
+    return ["movement", "brightness", "sharpness", "faces"] if _cv2 is not None else ["movement", "brightness"]
+
+
+def _face_finder():
+    if "c" not in _FACES:
+        c = None
+        try:
+            xml = os.path.join(_cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+            c = _cv2.CascadeClassifier(xml) if os.path.isfile(xml) else None
+            if c is not None and c.empty():
+                c = None
+        except Exception:
+            c = None
+        _FACES["c"] = c
+    return _FACES["c"]
+
+
+def _frames(path, duration, w, h, step, budget):
     cmd = [tool("ffmpeg"), "-nostdin", "-v", "error"]
     if duration > 90:
         cmd += ["-skip_frame", "nokey"]
@@ -323,9 +346,29 @@ def analyze_motion(path, duration, budget=40):
     n = len(r.stdout) // (w * h)
     if r.returncode != 0 or n < 3:
         return None
+    return r.stdout, n
+
+
+def analyze_motion(path, duration, budget=40):
+    """How good each half second of a clip is. Always: how much the picture moves, and not too
+    dark. With OpenCV also: in focus, and a face in shot. Long files are read at their key
+    frames only. Returns None if the file cannot be read."""
+    if duration <= 0.6:
+        return None
+    step = 0.5
+    if _cv2 is not None:
+        try:
+            return _analyze_cv(path, duration, step, budget)
+        except Exception:
+            pass                                    # fall back to the plain scorer
+    w, h = 32, 18
+    got = _frames(path, duration, w, h, step, budget)
+    if not got:
+        return None
+    raw, n = got
     scores, prev = [], None
     for i in range(n):
-        f = r.stdout[i * w * h:(i + 1) * w * h]
+        f = raw[i * w * h:(i + 1) * w * h]
         bright = sum(f) / (w * h)
         if prev is None:
             move = 0.0
@@ -335,7 +378,43 @@ def analyze_motion(path, duration, budget=40):
         scores.append(min(move, 40.0) * (0.25 if bright < 18 else 1.0))   # near-black frames are not a moment
     if len(scores) > 1:
         scores[0] = scores[1]
-    return {"step": step, "scores": [round(x, 2) for x in scores]}
+    return {"step": step, "scores": [round(x, 2) for x in scores], "signals": ["movement", "brightness"], "faces": 0}
+
+
+def _analyze_cv(path, duration, step, budget):
+    w, h = 320, 180
+    got = _frames(path, duration, w, h, step, budget)
+    if not got:
+        return None
+    raw, n = got
+    frames = _np.frombuffer(raw, dtype=_np.uint8, count=n * w * h).reshape(n, h, w)
+    small = frames[:, ::5, ::5].astype(_np.int16)                      # 64 x 36 for movement
+    move = _np.zeros(n)
+    move[1:] = _np.abs(small[1:] - small[:-1]).mean(axis=(1, 2))
+    if n > 1:
+        move[0] = move[1]
+    move = _np.minimum(move, 40.0)
+    bright = frames.reshape(n, -1).mean(axis=1)
+    sharp = _np.array([_cv2.Laplacian(f, _cv2.CV_64F).var() for f in frames])
+    ref = float(_np.percentile(sharp, 80)) or 1.0
+    focus = _np.clip(sharp / ref, 0.0, 1.0)                              # 1 = as sharp as this clip gets
+    face = _np.zeros(n)
+    finder = _face_finder()
+    if finder is not None:
+        for i in range(n):
+            found = finder.detectMultiScale(frames[i], scaleFactor=1.15, minNeighbors=6, minSize=(28, 28))
+            if len(found):
+                biggest = max(int(fw) * int(fh) for (_x, _y, fw, fh) in found)
+                face[i] = min(1.0, biggest / (w * h * 0.06))               # a face filling 6% of the frame = full marks
+    # a face only counts if it is there for two samples in a row (one-frame hits are usually false)
+    steady = face.copy()
+    for i in range(n):
+        if face[i] and not ((i and face[i - 1]) or (i + 1 < n and face[i + 1])):
+            steady[i] = 0.0
+    score = (move + 1.0) * (0.55 + 0.45 * focus) * (1.0 + 0.8 * steady)
+    score = _np.where(bright < 18, score * 0.25, score)
+    return {"step": step, "scores": [round(float(x), 2) for x in score], "signals": moment_signals(),
+            "faces": int((steady > 0).sum())}
 
 
 def best_window(motion, length, duration, taken):
@@ -358,6 +437,79 @@ def best_window(motion, length, duration, taken):
     return best_t
 
 
+def thumbnail(path, at=None, width=320, style=None):
+    """One JPEG frame of a video (bytes), a tenth of the way in unless told where."""
+    info = probe(path)
+    if not info["video"]:
+        raise RenderError("that file has no picture")
+    t = min(max(0.0, info["duration"] - 0.1), info["duration"] * 0.1 if at is None else max(0.0, float(at)))
+    vf = "scale=%d:-2" % (int(width) // 2 * 2)
+    look = grade_filter(style) if style in STYLES else ""
+    if look:
+        vf += "," + look
+    r = subprocess.run([tool("ffmpeg"), "-nostdin", "-v", "error", "-ss", "%.3f" % t, "-i", str(path), "-frames:v", "1",
+                        "-vf", vf, "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "5", "-"],
+                       capture_output=True, timeout=30, **NOWINDOW)
+    if r.returncode != 0 or len(r.stdout) < 200:
+        raise RenderError("could not read a picture from %s" % Path(path).name)
+    return r.stdout
+
+
+EFFECTS = ("zoom", "shake", "flash", "glitch")
+
+
+def style_effects(style):
+    """The effects a look turns on by itself."""
+    st = STYLES[style]
+    return {"zoom": bool(st["every"]) and st["punch"] > 1.0, "shake": False, "flash": bool(st["flash"]), "glitch": False}
+
+
+def hook_score(edit, beats=None, motions=None):
+    """0-100 for how strong the first three seconds are, from things that can be measured:
+    movement in the opening clips, how soon the first cut comes, how hard the song is hitting
+    there, and whether it opens on a sure bar start. It is a guide, not a prediction of views."""
+    clips = edit["clips"]
+    if not clips:
+        return {"score": 0, "parts": {}}
+    window = min(3.0, edit["seconds"])
+    # movement: the opening clips' source windows against the liveliest part of all the footage
+    move, top = [], 0.0
+    for m in (motions or {}).values():
+        if m:
+            top = max(top, max(m["scores"]))
+    t = 0.0
+    for c in clips:
+        if t >= window:
+            break
+        m = (motions or {}).get(c["source"])
+        if m:
+            a = int(c["source_in"] / m["step"]); b = max(a + 1, int((c["source_in"] + c["seconds"]) / m["step"]))
+            seg = m["scores"][a:b]
+            if seg:
+                move.append(sum(seg) / len(seg))
+        t += c["seconds"]
+    movement = min(1.0, (sum(move) / len(move)) / (top * 0.6)) if move and top > 0 else 0.5
+    # pace: a first cut inside 1.5 s is full marks, none inside 3 s is zero
+    first = clips[0]["seconds"]
+    pace = max(0.0, min(1.0, (3.0 - first) / 1.5))
+    # energy: the song under the opening against the song's loud parts
+    energy = 0.5
+    wf = (beats or {}).get("waveform")
+    if wf and beats.get("duration"):
+        a = int(edit["song_offset"] / beats["duration"] * len(wf)); b = max(a + 1, int((edit["song_offset"] + window) / beats["duration"] * len(wf)))
+        seg = wf[a:b]
+        loud = sorted(wf)[int(len(wf) * 0.9)] or 1.0
+        if seg:
+            energy = min(1.0, (sum(seg) / len(seg)) / loud)
+    bar = min(1.0, 0.5 + (edit.get("bar") or {}).get("confidence", 0.0))
+    fx = edit.get("effects") or {}
+    hit = 1.0 if clips[0].get("punch") and any(fx.get(k) for k in EFFECTS) else 0.6
+    score = 100 * (0.34 * movement + 0.24 * pace + 0.24 * energy + 0.10 * bar + 0.08 * hit)
+    return {"score": int(round(max(0.0, min(100.0, score)))),
+            "parts": {"movement": round(movement, 2), "pace": round(pace, 2), "song energy": round(energy, 2),
+                      "bar start": round(bar, 2), "opening effect": round(hit, 2)}}
+
+
 def list_media(folder):
     vids, auds = [], []
     for root, _dirs, files in os.walk(str(folder)):
@@ -374,7 +526,8 @@ def list_media(folder):
     return vids, auds
 
 
-def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=None, fps=30, style="Social", start_beat=0):
+def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=None, fps=30, style="Social", start_beat=0,
+               effects=None, strength=0.5):
     """videos: probe() results that have picture. Returns clips whose cuts sit on beats."""
     videos = [v for v in videos if v.get("video") and v["duration"] > 0.2]
     if not videos:
@@ -391,6 +544,13 @@ def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=Non
     if style not in STYLES:
         raise RenderError("unknown style")
     st = STYLES[style]
+    fx = style_effects(style)
+    if effects is not None:
+        fx = {k: bool(effects.get(k)) for k in EFFECTS}
+    strength = max(0.0, min(1.0, float(strength)))
+    every = st["every"] or (2 if any(fx.values()) else 0)      # effects asked for on a look that has none: every 2nd clip
+    if not any(fx.values()):
+        every = 0
     clips, used, taken, frame0 = [], {}, {}, round(cuts[0] * fps)
     for i in range(len(cuts) - 1):
         f_in, f_out = round(cuts[i] * fps) - frame0, round(cuts[i + 1] * fps) - frame0
@@ -412,27 +572,46 @@ def build_edit(videos, beats, beats_per_clip=4, clip_count=None, max_seconds=Non
         clips.append({"index": len(clips) + 1, "source": v["path"], "source_name": os.path.basename(v["path"]),
                       "source_in": src_in, "frames": frames, "seconds": round(length, 3),
                       "start": round(f_in / fps, 3), "freeze_tail": v["duration"] < length, "best_moment": picked,
-                      "punch": bool(st["every"]) and len(clips) % st["every"] == st["every"] - 1})
+                      "punch": bool(every) and (len(clips) % every == every - 1 or (len(clips) == 0 and effects is not None))})
     total = sum(c["frames"] for c in clips) / fps
     return {"fps": fps, "song_offset": round(cuts[0], 4), "seconds": round(total, 3), "clips": clips,
-            "beats_per_clip": beats_per_clip, "style": style}
+            "beats_per_clip": beats_per_clip, "style": style, "effects": fx, "strength": strength}
 
 
 def ffmpeg_args(edit, song, out, size, quality="final", encoder="libx264"):
     w, h = size
     if quality == "preview":
         w, h = (w // 2) // 2 * 2, (h // 2) // 2 * 2
+    elif quality == "4k":
+        w, h = w * 2, h * 2                                   # 2160 on the short side (4K UHD for 16:9)
     fps = edit["fps"]
     st = STYLES[edit.get("style") or "Social"]
+    fx = edit.get("effects") or style_effects(edit.get("style") or "Social")
+    strength = float(edit.get("strength", 0.5))
     args = [tool("ffmpeg"), "-nostdin", "-y", "-v", "error", "-progress", "pipe:1", "-nostats"]
     parts, labels = [], []
     for i, c in enumerate(edit["clips"]):
         args += ["-ss", "%.3f" % c["source_in"], "-t", "%.3f" % (c["seconds"] + 1.0), "-i", c["source"]]
-        zoom = ("scale=iw*%.2f:ih*%.2f," % (st["punch"], st["punch"])) if c["punch"] and st["punch"] > 1.0 else ""
-        flash = ",fade=t=in:st=0:d=%.3f:color=white" % (3.0 / fps) if st["flash"] and c["punch"] and c["frames"] > 6 else ""
-        parts.append("[%d:v:0]scale=%d:%d:force_original_aspect_ratio=increase,%scrop=%d:%d,setsar=1,fps=%d,"
+        hit = c["punch"]
+        k = 2.0 * strength                                   # 0.5 on the knob = the look's own amount
+        amount = 1.0 + (max(st["punch"], 1.08) - 1.0) * k
+        zoom = ("scale=iw*%.3f:ih*%.3f," % (amount, amount)) if hit and fx["zoom"] and amount > 1.004 else ""
+        grow, where = "", "crop=%d:%d" % (w, h)
+        if hit and fx["shake"] and k > 0.02:
+            px = max(2, int(round(min(w, h) * 0.022 * k)))     # how far it throws the frame, in pixels
+            grow = "scale=iw+%d:ih+%d," % (px * 4, px * 4)
+            where = ("crop=%d:%d:x='(iw-ow)/2+%d*sin(t*61)*max(0,1-t/0.35)':y='(ih-oh)/2+%d*cos(t*47)*max(0,1-t/0.35)'"
+                     % (w, h, px, px))
+        tail = ""
+        if hit and fx["glitch"] and c["frames"] > 6 and k > 0.02:
+            sh = max(2, int(round(w * 0.012 * k)))
+            tail += ",rgbashift=rh=%d:bh=%d:gv=%d:enable='lt(t,0.2)',noise=alls=%d:allf=t:enable='lt(t,0.2)'" % (
+                sh, -sh, max(1, sh // 3), int(10 + 30 * min(1.0, k)))
+        if hit and fx["flash"] and c["frames"] > 6:
+            tail += ",fade=t=in:st=0:d=%.3f:color=white" % (3.0 / fps)
+        parts.append("[%d:v:0]scale=%d:%d:force_original_aspect_ratio=increase,%s%s%s,setsar=1,fps=%d,"
                      "tpad=stop_mode=clone:stop_duration=%.3f,trim=end_frame=%d,setpts=PTS-STARTPTS,format=yuv420p%s[v%d]"
-                     % (i, w, h, zoom, w, h, fps, c["seconds"] + 1.0, c["frames"], flash, i))
+                     % (i, w, h, zoom, grow, where, fps, c["seconds"] + 1.0, c["frames"], tail, i))
         labels.append("[v%d]" % i)
     look = grade_filter(edit.get("style") or "Social")
     parts.append("%sconcat=n=%d:v=1:a=0%s[vout]" % ("".join(labels), len(labels), ("," + look) if look else ""))
@@ -445,11 +624,11 @@ def ffmpeg_args(edit, song, out, size, quality="final", encoder="libx264"):
     if song:
         args += ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"]
     if encoder == "h264_nvenc":
-        args += ["-c:v", "h264_nvenc", "-preset", "p5" if quality == "final" else "p2", "-rc", "vbr",
-                 "-cq", "21" if quality == "final" else "28", "-b:v", "0"]
+        args += ["-c:v", "h264_nvenc", "-preset", "p2" if quality == "preview" else "p5", "-rc", "vbr",
+                 "-cq", "28" if quality == "preview" else "21", "-b:v", "0"]
     else:
-        args += ["-c:v", "libx264", "-preset", "veryfast" if quality == "final" else "ultrafast",
-                 "-crf", "20" if quality == "final" else "27"]
+        args += ["-c:v", "libx264", "-preset", "ultrafast" if quality == "preview" else "veryfast",
+                 "-crf", "27" if quality == "preview" else "20"]
     args += ["-pix_fmt", "yuv420p", "-r", str(fps), "-t", "%.3f" % total, "-movflags", "+faststart", str(out)]
     return args
 

@@ -575,6 +575,7 @@ Section "Billet Quick Editor (required)" SecEditor
   File "scripts\Run-Billet-Silent-Install.ps1"
   File "scripts\Billet-Dependencies.ps1"
   File "scripts\Billet-Antivirus-Exclusions.ps1"
+  File "scripts\Billet-Remove-Exclusions.ps1"
   File "BilletAudioWorks-License.txt"
   File "README-Billet-Quick-Editor.md"
   File "school-mode-spec.md"
@@ -1289,6 +1290,11 @@ Section "un.Billet Quick Editor (required)" unSecEditor
   Delete "$INSTDIR\BilletQuickEditor-Engine.py"
   Delete "$INSTDIR\Billet-Kill-Switch.ps1"
   Delete "$INSTDIR\BilletHelp.ps1"
+  ; Take the Defender exclusions back out if this install added them and no other Billet product still needs them.
+  IfFileExists "$INSTDIR\Billet-Remove-Exclusions.ps1" 0 +3
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Billet-Remove-Exclusions.ps1" -Uninstalling BilletEditor'
+    Pop $0
+  Delete "$INSTDIR\Billet-Remove-Exclusions.ps1"
   Delete "$INSTDIR\Billet-Antivirus-Exclusions.ps1"
   Delete "$INSTDIR\Run-Billet-Silent-Install.ps1"
   Delete "$INSTDIR\Billet-Dependencies.ps1"

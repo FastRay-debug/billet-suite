@@ -67,7 +67,9 @@ async function loadState() {
     el('span', { class: 'tag ' + (v.up ? '' : 'grey'), text: v.up ? 'up' : 'down' }))), 'No services.');
   say('ctl-level', 'Agent control level: ' + s.control);
   const up = s.services.filter((v) => v.up).length;
-  say('hdr-stats', up + ' of ' + s.services.length + ' services up • ' + (sys.platform || '') + ' • ' + (sys.cores || '?') + ' cores');
+  const pct = (v) => (v == null ? '--' : Math.round(v) + '%');
+  const ram = sys.ram ? (sys.ram.total_gb * sys.ram.pct / 100).toFixed(1) + '/' + Math.round(sys.ram.total_gb) + 'GB' : '--';
+  say('hdr-stats', 'CPU ' + pct(sys.cpu) + ' \u2022 GPU ' + pct(sys.gpu && sys.gpu.pct) + ' \u2022 RAM ' + ram + ' \u2022 ' + new Date().toLocaleTimeString() + '\n' + up + ' of ' + s.services.length + ' services up');
   $('foot-led').dataset.color = up ? 'green' : 'off';
   say('sum-tasks', s.bridge.open_tasks); say('sum-muse', s.bridge.unread.muse || 0);
   say('sum-claude', s.bridge.unread.claude || 0); say('sum-warn', s.bridge.warnings);
@@ -82,64 +84,137 @@ $('btn-kill').addEventListener('click', async () => {
 });
 
 // ---------------------------------------------------------------- editor
-const ed = { mode: 'Social', path: '', busy: false, song: null, beats: null, edit: null, job: null };
+const TARGETS = [
+  { name: 'TikTok', shape: '9:16', note: '1080 x 1920 vertical' },
+  { name: 'Reels / Shorts', shape: '9:16', note: 'same vertical cut' },
+  { name: 'YouTube', shape: '16:9', note: '1920 x 1080 wide' },
+  { name: 'Square', shape: '1:1', note: '1080 x 1080' },
+  { name: 'Feed post', shape: '4:5', note: '1080 x 1350' },
+];
+const FX_NAMES = { zoom: 'Zoom Punch', shake: 'Shake', flash: 'Flash', glitch: 'Glitch' };
+const ed = { mode: 'Social', path: '', parent: null, busy: false, song: null, beats: null, edit: null, job: null,
+  media: [], info: {}, pick: null, target: 0, fx: {}, styleFx: {}, effects: [], outs: [], opts: null };
+const thumbUrl = (path, extra = '') => '/api/editor/thumb?w=224&path=' + encodeURIComponent(path) + extra;
+const fmtTime = (s) => { s = Math.max(0, Math.round(s || 0)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const fmtSize = (mb) => (mb >= 1024 ? (mb / 1024).toFixed(1) + 'GB' : Math.round(mb) + 'MB');
+function thumb(path, label, extra) {
+  const img = el('img', { alt: '', loading: 'lazy', decoding: 'async' });
+  img.src = thumbUrl(path, extra);
+  img.addEventListener('error', () => { img.remove(); }, { once: true });
+  return el('div', { class: 'thumb' }, img, label ? el('i', { text: label }) : null);
+}
+
 async function loadEditor() {
-  if ($('ed-modes').children.length) return;
+  if (ed.opts) return;
   const o = await api('/api/editor/options');
+  ed.opts = o; ed.styleFx = o.style_effects; ed.effects = o.effects;
   $('ed-modes').replaceChildren(...o.modes.map((m) => {
     const b = el('button', { class: 'key sm mode', 'data-part': 'key', 'data-primary': m === ed.mode ? 'yes' : 'no', text: m });
     b.addEventListener('click', () => { ed.mode = m; document.querySelectorAll('.key.mode').forEach((k) => { k.dataset.primary = k.textContent === m ? 'yes' : 'no'; }); });
     return b;
   }));
-  for (const sh of o.shapes) $('ed-shape').append(el('option', { text: sh, value: sh }));
   for (const st of o.styles) $('ed-style').append(el('option', { text: st, value: st, selected: st === 'Social' }));
+  $('ed-style').addEventListener('change', () => { ed.fx = Object.assign({}, ed.styleFx[$('ed-style').value]); drawFx(); });
+  ed.fx = Object.assign({}, ed.styleFx.Social);
+  drawTargets(); drawFx();
   if (!o.ffmpeg) say('ed-msg', 'FFmpeg is not installed on this machine, so edits cannot be rendered yet. Get it from ffmpeg.org or run the Billet dependency installer.');
   drawWave();
   if (!browseSeq) await browse(o.home);
 }
+
+function drawTargets() {
+  $('ed-targets').replaceChildren(...TARGETS.map((t, i) => {
+    const b = el('div', { class: 'target', 'data-part': 'key', 'data-primary': i === ed.target ? 'yes' : 'no' }, el('span', { text: t.name }), el('small', { text: t.shape + ' • ' + t.note }));
+    b.addEventListener('click', () => { ed.target = i; drawTargets(); });
+    return b;
+  }));
+}
+function drawFx() {
+  const src = ed.pick || (ed.media.find((m) => m.kind === 'video') || {}).path;
+  $('fx-cards').replaceChildren(...ed.effects.map((k) => {
+    const on = !!ed.fx[k];
+    const c = el('div', { class: 'fxcard', 'data-part': 'key', 'data-primary': on ? 'yes' : 'no', title: on ? 'On: click to turn off' : 'Off: click to turn on' },
+      src ? thumb(src, '', '&style=' + encodeURIComponent($('ed-style').value || 'Social')) : el('div', { class: 'thumb' }), el('span', { text: FX_NAMES[k] || k }));
+    c.addEventListener('click', () => { ed.fx[k] = !ed.fx[k]; drawFx(); });
+    return c;
+  }));
+}
+
 let browseSeq = 0;
 async function browse(path) {
   const mine = ++browseSeq;            // a slow older answer must never replace a newer folder
   let d;
   try { d = await api('/api/fs?path=' + encodeURIComponent(path)); } catch (e) { if (mine === browseSeq) say('ed-msg', e.message); return; }
   if (mine !== browseSeq) return;
-  ed.path = d.path; ed.parent = d.parent;
+  ed.path = d.path; ed.parent = d.parent; ed.media = d.media;
   $('fs-path').value = d.path;
   $('fs-up').disabled = !d.parent;
   const sep = d.path.includes('\\') ? '\\' : '/';
   const rows = (d.parent ? [] : d.roots).map((r) => pickRow(r, r));
   fill($('fs-dirs'), rows.concat(d.dirs.map((n) => pickRow(n, d.path + (d.path.endsWith(sep) ? '' : sep) + n))), 'No folders inside this one.');
-  const vids = d.media.filter((m) => m.kind === 'video').length;
-  say('fs-count', vids + ' video' + (vids === 1 ? '' : 's') + ', ' + (d.media.length - vids) + ' audio in this folder');
-  fill($('fs-media'), d.media.map((m) => {
+  if (!d.media.some((m) => m.kind === 'video')) $('fs-dirs').hidden = false;
+  drawBins();
+  const vids = d.media.filter((m) => m.kind === 'video').map((m) => m.path);
+  if (vids.length) {
+    try { const r = await api('/api/editor/media-info', { paths: vids.slice(0, 60) }); if (mine === browseSeq) { Object.assign(ed.info, r.files); drawBins(); } } catch (e) { /* lengths are a nicety */ }
+  }
+  if (!ed.song) { const a = d.media.filter((m) => m.kind === 'audio'); if (a.length === 1) pickSong(a[0].path, a[0].name); }
+  drawFx();
+}
+function drawBins() {
+  const q = $('bin-search').value.trim().toLowerCase();
+  const vids = ed.media.filter((m) => m.kind === 'video' && (!q || m.name.toLowerCase().includes(q)));
+  fill($('bin-list'), vids.map((m) => {
+    const inf = ed.info[m.path];
+    const used = inf && inf.used;
+    const card = el('div', { class: 'clipcard' + (ed.pick === m.path ? ' on' : '') },
+      thumb(m.path, inf ? fmtTime(inf.duration) : ''),
+      el('div', {}, el('div', { class: 'nm', text: m.name }), el('span', { class: 'tag ' + (used ? '' : 'grey'), text: used ? 'USED' : fmtSize(m.mb) })));
+    card.addEventListener('click', () => previewClip(m.path));
+    return card;
+  }), q ? 'No clips match that search.' : 'No video here. Press + Import and open the folder that holds your footage.');
+  const songs = ed.media.filter((m) => m.kind === 'audio' && (!q || m.name.toLowerCase().includes(q)));
+  fill($('song-list'), songs.map((m) => {
     const isSong = ed.song === m.path;
-    const r = el('div', { class: 'row' + (m.kind === 'audio' ? ' pick' : '') + (isSong ? ' song' : '') },
-      el('div', { text: m.name }), el('span', { class: 'tag ' + (isSong ? '' : 'grey'), text: isSong ? 'song' : (m.kind === 'audio' ? 'use as song' : m.mb + ' MB') }));
-    if (m.kind === 'audio') r.addEventListener('click', () => pickSong(m.path, m.name));
+    const r = el('div', { class: 'row pick' + (isSong ? ' song' : '') }, el('div', { text: '♫ ' + m.name }), el('span', { class: 'tag ' + (isSong ? '' : 'grey'), text: isSong ? 'song' : 'use' }));
+    r.addEventListener('click', () => pickSong(m.path, m.name));
     return r;
-  }), 'No video or audio here. Open the folder that holds your footage.');
-  if (!ed.song) { const first = d.media.find((m) => m.kind === 'audio'); if (first && d.media.filter((m) => m.kind === 'audio').length === 1) pickSong(first.path, first.name); }
+  }), 'No songs in this folder.');
+  const all = ed.media.filter((m) => m.kind === 'video');
+  const gb = all.reduce((t, m) => t + m.mb, 0) / 1024;
+  const secs = all.reduce((t, m) => t + ((ed.info[m.path] || {}).duration || 0), 0);
+  say('bin-foot', all.length + ' clip' + (all.length === 1 ? '' : 's') + ' • ' + gb.toFixed(1) + 'GB' + (secs ? ' • ' + fmtTime(secs) + ' total' : ''));
 }
 const pickRow = (label, path) => { const r = el('div', { class: 'row pick' }, el('div', { text: '▸ ' + label })); r.addEventListener('click', () => browse(path)); return r; };
 $('fs-up').addEventListener('click', () => ed.parent && browse(ed.parent));
+$('fs-import').addEventListener('click', () => { $('fs-dirs').hidden = !$('fs-dirs').hidden; });
 $('fs-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') browse($('fs-path').value); });
+$('bin-search').addEventListener('input', drawBins);
+
+function previewClip(path) {
+  ed.pick = path; drawBins(); drawFx();
+  const v = $('ed-video');
+  v.src = '/api/editor/source?path=' + encodeURIComponent(path); v.hidden = false; $('ed-empty').hidden = true; $('ed-badge').hidden = true;
+  v.dataset.mode = 'clip';
+}
 
 async function pickSong(path, name) {
   ed.song = path; ed.beats = null; ed.edit = null;
-  say('ed-song', name); say('ed-bpm', 'listening for the beat...'); drawWave();
+  say('ed-song', name); say('ed-bpm', 'Listening for the beat...'); say('tl-sync', 'listening'); drawWave(); drawBins();
   call('p-wheel', 'setBusy', true);
   try {
     const a = await api('/api/editor/analyze', { song: path });
     if (ed.song !== path) return;
     ed.beats = a;
-    say('ed-bpm', a.bpm + ' BPM • ' + a.beats.length + ' beats • fit ' + Math.round(a.confidence * 100) + '%' + (a.confidence < 0.3 ? ' (low: the tempo may not be steady)' : '') + ' \u2022 bar start ' + (a.bar_confidence >= 0.3 ? 'found' : 'is a guess: if cuts feel early or late, change Bar start'));
-  } catch (e) { say('ed-bpm', e.message); }
-  drawWave(); browse(ed.path);
+    say('tl-sync', 'ON • ' + a.bpm + ' BPM');
+    say('ed-bpm', a.beats.length + ' beats • grid fit ' + Math.round(a.confidence * 100) + '%' + (a.confidence < 0.3 ? ' (low: the tempo may not be steady)' : '') + ' • bar start ' + (a.bar_confidence >= 0.3 ? 'found' : 'is a guess: if cuts feel early or late, change Bar start in Cut settings'));
+  } catch (e) { say('ed-bpm', e.message); say('tl-sync', 'off'); }
+  drawWave();
 }
 
 function drawWave() {
   const c = $('ed-wave'), dpr = Math.min(2, window.devicePixelRatio || 1);
-  const W = c.clientWidth || 600, H = 110;
+  const W = c.clientWidth || 600, H = 120;
   if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   const b = ed.beats;
@@ -147,17 +222,18 @@ function drawWave() {
   const x = (t) => t / b.duration * W;
   if (ed.edit) { g.fillStyle = 'rgba(255,107,26,.13)'; g.fillRect(x(ed.edit.song_offset), 0, x(ed.edit.seconds), H); }
   const wf = b.waveform, bw = W / wf.length;
-  g.fillStyle = '#c96a2e';
-  for (let i = 0; i < wf.length; i++) { const h = Math.max(1, wf[i] * (H - 26)); g.fillRect(i * bw, (H - h) / 2, Math.max(1, bw - 0.5), h); }
+  const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, '#ffb05c'); grad.addColorStop(0.5, '#ff7a1f'); grad.addColorStop(1, '#ffb05c');
+  g.fillStyle = grad;
+  for (let i = 0; i < wf.length; i++) { const h = Math.max(1, wf[i] * (H - 34)); g.fillRect(i * bw, (H - h) / 2, Math.max(1, bw - 0.5), h); }
   g.fillStyle = 'rgba(255,255,255,.35)';
-  for (const t of b.beats) g.fillRect(x(t), H - 9, 1, 9);
+  for (const t of b.beats) { g.fillRect(x(t), 0, 1, 7); g.fillRect(x(t), H - 7, 1, 7); }
   if (ed.edit) {
-    g.fillStyle = '#ff6b1a';
     let t = ed.edit.song_offset;
-    for (const cl of ed.edit.clips) { g.fillRect(x(t), 0, 2, H); t += cl.seconds; }
-    g.fillRect(x(t), 0, 2, H);
+    const mark = (px) => { g.fillStyle = '#ff6b1a'; g.fillRect(px, 8, 2, H - 16); g.beginPath(); g.moveTo(px + 1, 2); g.lineTo(px + 6, 9); g.lineTo(px - 4, 9); g.fill(); g.beginPath(); g.moveTo(px + 1, H - 2); g.lineTo(px + 6, H - 9); g.lineTo(px - 4, H - 9); g.fill(); };
+    for (const cl of ed.edit.clips) { mark(x(t)); t += cl.seconds; }
+    mark(x(t));
     const v = $('ed-video');
-    if (!v.hidden) { g.fillStyle = '#fff'; g.fillRect(x(ed.edit.song_offset + v.currentTime) - 1, 0, 2, H); }
+    if (!v.hidden && v.dataset.mode === 'edit') { g.fillStyle = '#fff'; g.fillRect(x(ed.edit.song_offset + v.currentTime) - 1, 0, 2, H); }
   }
 }
 window.addEventListener('resize', drawWave);
@@ -165,7 +241,7 @@ $('ed-video').addEventListener('timeupdate', drawWave);
 (function playhead() { if (!$('ed-video').paused) drawWave(); requestAnimationFrame(playhead); })();
 $('ed-wave').addEventListener('click', (e) => {
   const v = $('ed-video');
-  if (!ed.edit || !ed.beats || v.hidden) return;
+  if (!ed.edit || !ed.beats || v.hidden || v.dataset.mode !== 'edit') return;
   const r = $('ed-wave').getBoundingClientRect();
   const t = (e.clientX - r.left) / r.width * ed.beats.duration - ed.edit.song_offset;
   if (t >= 0 && t <= ed.edit.seconds) v.currentTime = t;
@@ -173,13 +249,38 @@ $('ed-wave').addEventListener('click', (e) => {
 
 function showEdit(job) {
   ed.edit = job.edit;
+  say('tl-cuts', job.edit.clips.length);
   fill($('ed-timeline'), job.edit.clips.slice(0, 80).map((c) => {
     const k = el('div', { class: 'clip', 'data-part': 'key', 'data-primary': c.punch ? 'yes' : 'no' },
       el('b', { text: '#' + c.index + ' • ' + c.seconds.toFixed(2) + 's' }), el('span', { text: c.source_name }));
-    k.addEventListener('click', () => { const v = $('ed-video'); if (!v.hidden) v.currentTime = c.start + 0.01; });
+    k.addEventListener('click', () => { const v = $('ed-video'); if (!v.hidden && v.dataset.mode === 'edit') v.currentTime = c.start + 0.01; });
     return k;
   }), '');
   drawWave();
+}
+function showHook(h) {
+  if (!h) { call('g-hook', 'set', 0); say('g-hook-val', '--'); say('hook-txt', 'Build an edit to score its first 3 seconds.'); return; }
+  setGauge('g-hook', h.score);
+  const level = h.score >= 75 ? 'high hook potential' : h.score >= 50 ? 'solid opening' : 'slow opening';
+  say('hook-txt', h.score + ' — ' + level);
+  const p = h.parts || {};
+  $('hook-txt').title = Object.entries(p).map(([k, v]) => k + ' ' + Math.round(v * 100) + '%').join(', ') + '. Measured from the cut, not a prediction of views.';
+}
+function addOutput(j) {
+  ed.outs.unshift(j);
+  fill($('ed-files'), ed.outs.slice(0, 12).map((o) => {
+    const card = el('div', { class: 'outcard' }, thumb(o.output, fmtTime(o.edit.seconds)),
+      el('b', { text: o.output_name }),
+      el('small', { text: o.edit.style + ' • ' + o.edit.bpm + ' BPM • hook ' + (o.edit.hook ? o.edit.hook.score : '--') + ' • ' + (o.edit.encoder || 'CPU') }),
+      el('small', { text: 'Saved with edit.edl and edit.json in ' + o.output.slice(0, o.output.length - o.output_name.length) }));
+    card.addEventListener('click', () => playEdit(o));
+    return card;
+  }), 'Nothing built yet.');
+}
+function playEdit(j) {
+  ed.edit = j.edit; showEdit(j); showHook(j.edit.hook);
+  const v = $('ed-video'); v.src = '/api/editor/video?id=' + encodeURIComponent(j.id); v.hidden = false; v.dataset.mode = 'edit'; $('ed-empty').hidden = true;
+  $('ed-badge').hidden = !(j.edit.clips[0] && j.edit.clips[0].best_moment);
 }
 async function watch(jid) {
   for (;;) {
@@ -189,32 +290,49 @@ async function watch(jid) {
     if (j.state === 'working') say('ed-msg', j.step);
     if (j.edit && !ed.edit) showEdit(j);
     if (j.state === 'done') {
-      showEdit(j);
-      const v = $('ed-video'); v.src = '/api/editor/video?id=' + encodeURIComponent(jid); v.hidden = false; $('ed-empty').hidden = true;
+      playEdit(j); addOutput(j);
+      ed.info = {}; drawBins();
+      api('/api/editor/media-info', { paths: ed.media.filter((m) => m.kind === 'video').map((m) => m.path).slice(0, 60) }).then((r) => { Object.assign(ed.info, r.files); drawBins(); }).catch(() => {});
       say('ed-msg', 'Done: ' + j.output_name);
-      say('ed-honest', j.edit.clips.length + ' clips, ' + j.edit.seconds.toFixed(1) + ' seconds, cut every ' + j.edit.beats_per_clip + ' beats at ' + j.edit.bpm + ' BPM, ' + j.edit.style + ' look, rendered on the ' + (j.edit.encoder || 'CPU') + '. Every cut is on a beat and the edit starts on ' + (j.edit.bar.shift ? 'the bar start you shifted by ' + j.edit.bar.shift : 'the bar start it found') + (j.edit.bar.confidence < 0.3 ? ' (a guess for this song)' : '') + '. ' + (j.edit.best_moments.files_checked ? 'Clips come from the liveliest parts of ' + j.edit.best_moments.files_checked + ' of ' + j.edit.best_moments.files + ' files (most movement, not too dark).' : 'Clips are taken in order from each file.') + ' Orange keys have a zoom punch.');
-      fill($('ed-files'), [el('p', { class: 'note', text: j.output.slice(0, j.output.length - j.output_name.length) }),
-        el('div', { class: 'row' }, el('div', { text: j.output_name }), el('span', { class: 'tag', text: 'video' })),
-        el('div', { class: 'row' }, el('div', { text: 'edit.edl' }), el('span', { class: 'tag grey', text: 'for Studio' })),
-        el('div', { class: 'row' }, el('div', { text: 'edit.json' }), el('span', { class: 'tag grey', text: 'cut list' }))], '');
+      const bm = j.edit.best_moments;
+      say('ed-honest', j.edit.clips.length + ' clips, ' + j.edit.seconds.toFixed(1) + ' s, cut every ' + j.edit.beats_per_clip + ' beats at ' + j.edit.bpm + ' BPM, ' + j.edit.style + ' look, rendered on the ' + (j.edit.encoder || 'CPU') + '. Every cut is on a beat; the edit starts on ' + (j.edit.bar.shift ? 'the bar start shifted by ' + j.edit.bar.shift : 'the bar start it found') + (j.edit.bar.confidence < 0.3 ? ' (a guess for this song)' : '') + '. ' + (bm.files_checked ? 'Clips come from the best parts of ' + bm.files_checked + ' of ' + bm.files + ' files, judged by ' + bm.signals.join(', ') + (bm.faces ? ' (faces seen in ' + bm.faces + ')' : '') + '.' : 'Clips are taken in order from each file.') + ' Orange keys have an effect hit.');
       break;
     }
     if (j.state !== 'working') { call('p-engine', 'set', 0); say('ed-msg', j.state === 'stopped' ? 'Stopped.' : (j.error || 'It failed.')); break; }
     await new Promise((r) => setTimeout(r, 400));
   }
-  ed.busy = false; ed.job = null; $('ed-render').disabled = false; $('ed-stop').disabled = true; call('p-wheel', 'setBusy', false);
+  ed.busy = false; ed.job = null; for (const id of ['ed-render', 'ed-brainless', 'ed-export']) $(id).disabled = false; $('ed-stop').disabled = true; call('p-wheel', 'setBusy', false);
 }
-$('ed-render').addEventListener('click', async () => {
+async function startEdit(over = {}) {
   if (ed.busy) return;
   say('ed-msg', ''); say('ed-honest', '');
+  const body = Object.assign({ source_dir: ed.path, song: ed.song, beats_per_clip: +$('ed-bpc').value,
+    clip_count: +$('ed-count').value, aspect: TARGETS[ed.target].shape, quality: $('ed-quality').value, project: $('ed-project').value,
+    style: $('ed-style').value, bar_shift: +$('ed-bar').value, best_moments: $('ed-best').value === 'yes',
+    effects: ed.fx, strength: +($('k-motion').dataset.value || 0.5) }, over);
   try {
-    const r = await api('/api/editor/render', { source_dir: ed.path, song: ed.song, beats_per_clip: +$('ed-bpc').value,
-      clip_count: +$('ed-count').value, aspect: $('ed-shape').value, quality: $('ed-quality').value, project: $('ed-project').value,
-      style: $('ed-style').value, bar_shift: +$('ed-bar').value, best_moments: $('ed-best').value === 'yes' });
-    ed.busy = true; ed.job = r.job; ed.edit = null; $('ed-render').disabled = true; $('ed-stop').disabled = false;
-    $('ed-video').hidden = true; $('ed-video').removeAttribute('src'); $('ed-empty').hidden = false; call('p-wheel', 'setBusy', true);
+    const r = await api('/api/editor/render', body);
+    ed.busy = true; ed.job = r.job; ed.edit = null; for (const id of ['ed-render', 'ed-brainless', 'ed-export']) $(id).disabled = true; $('ed-stop').disabled = false;
+    $('ed-video').pause(); $('ed-badge').hidden = true; call('p-wheel', 'setBusy', true); showHook(null);
     watch(r.job);
   } catch (e) { say('ed-msg', e.message); }
+}
+$('ed-render').addEventListener('click', () => startEdit());
+$('ed-export').addEventListener('click', () => startEdit({ quality: '4k' }));
+$('ed-brainless').addEventListener('click', async () => {
+  // One press: a song (the biggest audio file here if none is picked), a cut length that suits the tempo,
+  // best moments on, the look's own effects, a 30-second vertical preview.
+  if (!ed.song) {
+    const a = ed.media.filter((m) => m.kind === 'audio').sort((x, y) => y.mb - x.mb)[0];
+    if (!a) { say('ed-msg', 'Brainless Mode needs a song in this folder (or tap one first).'); return; }
+    await pickSong(a.path, a.name);
+  }
+  if (!ed.beats) { say('ed-msg', 'Still listening to the song: press Brainless Mode again in a moment.'); return; }
+  const want = 2.0 * ed.beats.bpm / 60;                       // about two seconds a clip
+  const bpc = [1, 2, 4, 8].reduce((p, c) => (Math.abs(c - want) < Math.abs(p - want) ? c : p), 4);
+  ed.fx = Object.assign({}, ed.styleFx[$('ed-style').value]); drawFx();
+  $('ed-bpc').value = String(bpc); $('ed-best').value = 'yes';
+  startEdit({ beats_per_clip: bpc, best_moments: true, quality: 'preview', clip_count: 0, max_seconds: 30, aspect: '9:16', effects: ed.fx });
 });
 $('ed-stop').addEventListener('click', async () => { if (ed.job) try { await api('/api/editor/stop', { id: ed.job }); } catch (e) { say('ed-msg', e.message); } });
 $('ed-build').addEventListener('click', async () => {
