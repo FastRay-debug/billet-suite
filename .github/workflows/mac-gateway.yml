@@ -83,7 +83,8 @@ jobs:
           sleep 4
           screencapture -x out/1-after-launch.png
           # answer the first-run welcome with "Later" (Esc), so the menu is live for the picture
-          osascript -e "tell application \"System Events\" to tell process \"$APP\" to key code 53" >/dev/null 2>&1
+          r0=$(osascript -e "tell application \"System Events\" to tell process \"$APP\" to click button \"Later\" of window 1" 2>&1)
+          echo "welcome answered with Later: ${r0:-ok}" >> $N
           sleep 1
           for mb in 1 2; do
             r=$(osascript -e "tell application \"System Events\" to tell process \"$APP\" to click menu bar item 1 of menu bar $mb" 2>&1)

@@ -2433,7 +2433,10 @@ def launch_app(cfg, key, extra_args=None, wait_seconds=120, as_admin=False):
         exe_label = target
     else:
         if found is None:
-            if BP.IS_MAC:
+            if BP.IS_MAC and key in ("aftereffects", "photoshop", "premiere"):
+                note = ("Adobe apps are NEVER auto-downloaded — install it from Creative Cloud: "
+                        + download_url + " , then try again.")
+            elif BP.IS_MAC:
                 note = ("Install it from " + download_url + " (into Applications), then try again. "
                         "An app in another folder: set custom_paths." + key + "_exe to its .app in "
                         "billet_mcp_config.json.")
