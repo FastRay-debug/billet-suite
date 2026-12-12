@@ -1,0 +1,42 @@
+BILLET MCP GATEWAY FOR MAC - version 0.7.0
+One app for every Mac (Apple Silicon and Intel), macOS 11 or newer.
+
+INSTALL (2 minutes, once)
+1. Drag "Billet MCP Gateway" onto the Applications shortcut in this window.
+2. Open Applications and double-click Billet MCP Gateway.
+   macOS will say it cannot check it for malware ("unidentified developer").
+   That is because Billet is not in Apple's paid developer program, not
+   because anything is wrong. To open it anyway:
+     macOS 15 or newer: press Done, then open System Settings > Privacy &
+       Security, scroll down to "Billet MCP Gateway was blocked" and press
+       Open Anyway. Enter your Mac password and press Open Anyway again.
+     macOS 14 or older: right-click the app, choose Open, then Open.
+   You only do this once.
+3. A gauge icon appears in the menu bar (top right). The gateway is running.
+4. The first time, it asks for two permissions. Press Allow Now and turn on
+   "Billet MCP Gateway" in both pages:
+     Screen Recording (called "Screen & System Audio Recording" on newer
+       macOS) - so the agent can see the screen,
+     Accessibility - so the agent can click and type.
+   Then choose Quit in the Billet menu and open the app again.
+
+CONNECT THE AGENT
+- Install Tailscale on this Mac and sign in (free): https://tailscale.com/download
+- In the Billet menu choose "Copy Connection Details for the Agent" and paste
+  them to the agent you trust. The token is the key to this Mac: do not post it.
+- Only computers on your Tailscale (and this Mac itself) can connect.
+
+THE MENU
+- Turn Remote Control On / Off: lets the agent see the screen and click/type.
+- Full Control for the Agent: off = it can only click in Billet windows;
+  on = any window, plus scripts and app options.
+- Apps on This Mac: which apps the agent can start (Blender, DaVinci Resolve,
+  Logic Pro, FL Studio, Ableton Live, Pro Tools, OBS, Ollama, ComfyUI...).
+- Run Self-Test: checks everything and puts a report on the Desktop.
+- Start at Login, Open Logs Folder.
+- Clean Up Leftovers: removes old logs, old jobs and stuck processes.
+- Uninstall Billet MCP Gateway: stops it and removes everything it put on
+  this Mac (its folder, token, logs, start-at-login, permissions, the app).
+
+FILES IT KEEPS
+~/Library/Application Support/Billet Audio Works/MCP  (token, logs, settings)

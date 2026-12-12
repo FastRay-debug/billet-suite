@@ -120,11 +120,16 @@ def test_admin_launch_cannot_be_injected(tmp, cfg):
 
     real_run, real_name = srv.subprocess.run, srv.os.name
     srv.subprocess.run, srv.os.name = fake_run, "nt"
+    # With os.name faked to "nt", pathlib makes Windows paths, so the log lands in the
+    # current folder under a backslashed name: keep that inside the test's temp folder.
+    here = os.getcwd()
+    os.chdir(tmp)
     try:
         srv._launch_admin(["C:\\Apps\\It's Blender\\blender.exe", "x'; Start-Process calc; '", "$(calc)", "a b"],
                           str(tmp / "l.log"))
     finally:
         srv.subprocess.run, srv.os.name = real_run, real_name
+        os.chdir(here)
     ps = captured["argv"][-1]
     assert captured["argv"][:3] == ["powershell.exe", "-NoProfile", "-Command"]
     assert ps == ("Start-Process -FilePath 'C:\\Apps\\It''s Blender\\blender.exe' -ArgumentList "

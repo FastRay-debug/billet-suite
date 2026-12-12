@@ -80,8 +80,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import billet_platform as BP  # noqa: E402  (Windows tower or Mac: paths, apps, data folder)
 DEFAULT_CONFIG = HERE / "billet_mcp_config.json"
-VERSION = "0.6.10"
+# Where the gateway writes (jobs, logs, activity). Next to itself on the tower;
+# in ~/Library/Application Support/Billet Audio Works/MCP on a Mac (the app is read-only).
+DATA = BP.data_dir(HERE)
+VERSION = "0.7.0"
 
 # Official download links — used whenever an app is NOT found, so the
 # installer / gateway / tray can say where to get it instead of failing
@@ -101,6 +107,7 @@ _APP_DOWNLOADS = {
     "obs": "https://obsproject.com/download",
     "spotify": "https://www.spotify.com/download/",
     "ollama": "https://ollama.com/download",
+    **BP.MAC_DOWNLOADS,
 }
 
 # One-time in-app steps, per app. These are the steps the installer
@@ -303,6 +310,12 @@ def _general_find(cfg, key):
     custom = cfg.get("custom_paths", {}).get(key + "_exe", "")
     if custom:
         _take(custom)
+    if BP.IS_MAC:
+        mac_found, mac_checked = BP.find_mac_app(key)
+        checked.extend({"checked": c, "expanded": c, "exists": False} for c in mac_checked)
+        if found is None and mac_found:
+            checked[-1]["exists"] = True
+            found = mac_found
     for cand in sec.get("exe_candidates", []) or []:
         _take(cand)
     # Same candidates on every drive (D:/E:/F:/G: installs).
@@ -380,7 +393,10 @@ _WIN_DEFAULTS = {
 
 
 def expand_win(path):
-    """Expand %VAR% using the real env, else known Windows defaults."""
+    """Expand %VAR% using the real env, else known Windows defaults.
+    On a Mac: the same config paths as real Mac paths (billet_platform)."""
+    if BP.IS_MAC:
+        return BP.expand_mac(path)
     def repl(m):
         name = m.group(1).upper()
         v = os.environ.get(name) or os.environ.get(name.lower())
@@ -603,15 +619,15 @@ def detect_blender(cfg):
     # have to guess whether the add-on is installed: this says so.
     addon_checked, addon_installed, startup_installed = [], False, False
     appdata = expand_win("%APPDATA%")
-    for ver in ("4.0", "4.1", "4.2", "4.3", "5.0", "5.1", "5.2", "5.3"):
-        ad = os.path.join(appdata, "Blender Foundation", "Blender",
-                          ver, "scripts", "addons",
+    blender_root = (os.path.join(appdata, "Blender") if BP.IS_MAC
+                    else os.path.join(appdata, "Blender Foundation", "Blender"))
+    for ver in ("4.0", "4.1", "4.2", "4.3", "4.4", "4.5", "5.0", "5.1", "5.2", "5.3"):
+        ad = os.path.join(blender_root, ver, "scripts", "addons",
                           "billet_blender_addon.py")
         addon_checked.append(ad)
         if os.path.isfile(ad):
             addon_installed = True
-        sd = os.path.join(appdata, "Blender Foundation", "Blender",
-                          ver, "scripts", "startup",
+        sd = os.path.join(blender_root, ver, "scripts", "startup",
                           "billet_mcp_startup.py")
         if os.path.isfile(sd):
             startup_installed = True
@@ -670,6 +686,9 @@ def detect_comfyui(cfg):
         e = check_path(cand); checked.append(e)
         if found is None and e["exists"]:
             found = e["expanded"]
+    if BP.IS_MAC and found is None:
+        found, mac_checked = BP.find_mac_app("comfyui")
+        checked.extend({"checked": m, "expanded": m, "exists": False} for m in mac_checked)
     port = cfg.get("custom_paths", {}).get("comfyui_port") or c.get("port", 8188)
     host = c.get("host", "127.0.0.1")
     # General detection too (issue 1): same install dirs on every drive.
@@ -751,8 +770,9 @@ def detect_app(cfg, key):
     download_url = sec.get("download_url") or _APP_DOWNLOADS.get(key, "")
     bridge_up = _port_up(port) if port else None
     if not found:
-        fix = (f"{key} is NOT installed (checked: config paths, every "
-               f"drive C:-G:, registry, Start Menu shortcuts, PATH). "
+        where = ("/Applications, ~/Applications, config paths, PATH" if BP.IS_MAC else
+                 "config paths, every drive C:-G:, registry, Start Menu shortcuts, PATH")
+        fix = (f"{key} is NOT installed (checked: {where}). "
                f"This is a warning, not a failed install — Billet MCP "
                f"Pro keeps working without it. Download it from "
                f"{download_url} and install it, then re-run "
@@ -1124,9 +1144,8 @@ _ADOBE_INSTALL_STEP = {
 def _adobe_jobs_dir(cfg):
     """Jobs dir the .jsx bridges read: %LOCALAPPDATA% on Windows, the
     gateway's own jobs/ dir anywhere else (Linux test runs)."""
-    if os.name == "nt":
-        base = expand_win("%LOCALAPPDATA%")
-        return os.path.join(base, "Billet Audio Works", "MCP", "jobs")
+    if os.name == "nt" or BP.IS_MAC:
+        return str(BP.mcp_dir() / "jobs")
     return str(HERE / "jobs")
 
 
@@ -2214,7 +2233,14 @@ _LAUNCH_DEFAULTS = {
     # the already-downloaded models instead of the default dir.
     "ollama": {"process_names": ["ollama.exe", "Ollama.exe"], "port": 11434,
                "args": ["serve"], "exe_names": ["ollama.exe", "Ollama.exe"]},
+    # Mac only (v0.7.0): launch / status, no bridge of their own.
+    "logic": {"process_names": ["Logic Pro", "Logic Pro X"], "port": None, "args": []},
+    "garageband": {"process_names": ["GarageBand"], "port": None, "args": []},
+    "finalcut": {"process_names": ["Final Cut Pro"], "port": None, "args": []},
 }
+if BP.IS_MAC:
+    # On a Mac, `ollama serve` needs the ollama command (Ollama.app puts it on the PATH).
+    _LAUNCH_DEFAULTS["ollama"]["exe_names"] = ["ollama"]
 
 
 def _process_running(names):
@@ -2259,6 +2285,11 @@ def _find_comfyui_launch(cfg):
     det = detect_comfyui(cfg)
     checked, found = list(det.get("checked", [])), None
     install = det.get("found")
+    if BP.IS_MAC:
+        app, app_checked = BP.find_mac_app("comfyui")
+        checked.extend({"checked": c, "expanded": c, "exists": False} for c in app_checked)
+        if app:
+            return ("app", app), checked, spec, app
     if install:
         for name in spec.get("exe_names", []):
             cand = os.path.join(install, name)
@@ -2327,11 +2358,12 @@ def launch_app(cfg, key, extra_args=None, wait_seconds=120, as_admin=False):
     if key not in cfg and key not in _LAUNCH_DEFAULTS:
         return {"ok": False, "error": f"unknown app: {key!r}. Known apps: "
                 f"{sorted(set(cfg) | set(_LAUNCH_DEFAULTS))}"}
-    log_dir = expand_win(cfg.get("gateway", {}).get("log_dir", "")) or str(HERE / "logs")
+    log_dir = expand_win(cfg.get("gateway", {}).get("log_dir", "")) or str(DATA / "logs")
     try:
         os.makedirs(log_dir, exist_ok=True)
     except Exception:
-        log_dir = str(HERE / "logs")
+        log_dir = str(DATA / "logs")
+        os.makedirs(log_dir, exist_ok=True)
     if key == "comfyui":
         found, checked, spec, install = _find_comfyui_launch(cfg)
         port = spec.get("port", 8188)
@@ -2348,6 +2380,10 @@ def launch_app(cfg, key, extra_args=None, wait_seconds=120, as_admin=False):
         return {"ok": True, "app": key, "already_running": True,
                 "how": f"bridge port {port} already answering — no second copy started."}
     running = _process_running(spec.get("process_names", []))
+    if not running and BP.IS_MAC and key != "comfyui":
+        _mf, _ = BP.find_mac_app(key)
+        if _mf and BP.mac_app_running(_mf):
+            running = os.path.basename(_mf)
     if running:
         return {"ok": True, "app": key, "already_running": True,
                 "how": f"process {running} already running — no second copy started.",
@@ -2367,7 +2403,9 @@ def launch_app(cfg, key, extra_args=None, wait_seconds=120, as_admin=False):
                         f"{download_url} . The rest of Billet MCP Gateway keeps working."),
                     "note": "Install Comfy Desktop, or set custom_paths.comfyui_dir in billet_mcp_config.json. The smart installer can download it."}
         kind, target = found
-        if kind == "exe":
+        if kind == "app":
+            argv = BP.mac_launch_argv(target, list(extra_args or []))
+        elif kind == "exe":
             argv = [target] + list(extra_args or []) + list(spec.get("args", []))
         else:
             py = sys.executable
@@ -2391,7 +2429,10 @@ def launch_app(cfg, key, extra_args=None, wait_seconds=120, as_admin=False):
                         f"{download_url} and install it, then try again. "
                         "The rest of Billet MCP Gateway keeps working.")}
         exe_label = found
-        argv = [found] + list(extra_args or []) + list(spec.get("args", []))
+        if str(found).endswith(".app"):
+            argv = BP.mac_launch_argv(found, list(extra_args or []) + list(spec.get("args", [])))
+        else:
+            argv = [found] + list(extra_args or []) + list(spec.get("args", []))
     # 3. Launch detached, log to a file.
     log_path = os.path.join(log_dir, f"launch-{key}-{int(time.time())}.log")
     if as_admin:
@@ -2417,7 +2458,7 @@ def launch_app(cfg, key, extra_args=None, wait_seconds=120, as_admin=False):
     try:
         logf = open(log_path, "ab")
     except Exception:
-        log_path = str(HERE / f"launch-{key}.log")
+        log_path = str(DATA / f"launch-{key}.log")
         logf = open(log_path, "ab")
     # v0.6.7: Ollama must serve the already-downloaded models. A bare
     # `ollama serve` defaults to %USERPROFILE%\.ollama\models and
@@ -2511,6 +2552,8 @@ def _blender_fix_addon(cfg):
     result. Returns ok False with the plain reason when there is no
     Blender, no script, or the script is not on Windows."""
     import subprocess
+    if BP.IS_MAC:
+        return _blender_fix_addon_mac(cfg)
     cands = []
     for base in (HERE, Path(expand_win(
             "%LOCALAPPDATA%")) / "Billet Audio Works" / "Billet Pro" / "mcp"):
@@ -2543,6 +2586,40 @@ def _blender_fix_addon(cfg):
                      "Add-on install did not verify - see log_tail. "
                      "Close Blender completely and run blender_fix_addon "
                      "again, or use the tray Fix Blender add-on button.")}
+
+
+def _blender_fix_addon_mac(cfg):
+    """Mac: copy the add-on and its startup safety net into every Blender version
+    folder (~/Library/Application Support/Blender/<x.y>/scripts). The startup script
+    enables the add-on and starts its 9877 server the next time Blender opens."""
+    import plistlib
+    app, checked = BP.find_mac_app("blender")
+    root = Path(expand_win("%APPDATA%")) / "Blender"
+    versions = set()
+    if root.is_dir():
+        versions |= {d.name for d in root.iterdir() if d.is_dir() and re.match(r"^\d+\.\d+$", d.name)}
+    if app:
+        try:
+            info = plistlib.loads((Path(app) / "Contents" / "Info.plist").read_bytes())
+            m = re.match(r"^(\d+\.\d+)", str(info.get("CFBundleShortVersionString", "")))
+            if m:
+                versions.add(m.group(1))
+        except Exception:
+            pass
+    if not versions:
+        return {"ok": False, "error": "Blender is not installed on this Mac (checked: " + "; ".join(checked) +
+                ") and no Blender settings folder exists in " + str(root) + ". Install Blender from "
+                + _APP_DOWNLOADS["blender"] + ", open it once, then run blender_fix_addon again."}
+    done = []
+    for ver in sorted(versions):
+        for sub, name in (("addons", "billet_blender_addon.py"), ("startup", "billet_mcp_startup.py")):
+            dst = root / ver / "scripts" / sub
+            dst.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(HERE / name, dst / name)
+        done.append(ver)
+    return {"ok": True, "installed_for": done, "folder": str(root),
+            "note": "Blender add-on copied for Blender " + ", ".join(done) + ". Quit Blender completely and open "
+                    "it again: the add-on turns itself on and starts its 9877 server, no clicks needed."}
 
 
 # ------------------------------------------------- virtual display (v0.6.4)
@@ -2871,7 +2948,7 @@ def _ollama_review_file(cfg, args):
 # runs a shell, and never executes what it writes.
 # ------------------------------------------------------------------
 _FILE_WRITE_MAX_BYTES = 10 * 1024 * 1024  # 10 MB per file, hard cap
-_FILE_WRITE_LOG = HERE / "logs" / "file-copies.log"
+_FILE_WRITE_LOG = DATA / "logs" / "file-copies.log"
 
 _ACTIVITY = {"jobs": {}, "recent": []}
 _ACTIVITY_LOCK = threading.Lock()
@@ -2887,12 +2964,12 @@ _LONG_TOOLS = {
 
 
 def _activity_file():
-    return HERE / "activity.json"
+    return DATA / "activity.json"
 
 
 def _activity_write():
     snap = _activity_snapshot()
-    tmp = HERE / "activity.json.tmp"
+    tmp = DATA / "activity.json.tmp"
     try:
         tmp.write_text(json.dumps(snap, indent=2))
         os.replace(tmp, _activity_file())
@@ -2951,8 +3028,10 @@ def _file_write_roots(cfg):
     if alt:
         roots.append(alt)
     local = os.environ.get("LOCALAPPDATA", "")
-    if local:
+    if local and not BP.IS_MAC:
         roots.append(os.path.join(local, "Billet Audio Works"))
+    if BP.IS_MAC:
+        roots.append(str(BP.billet_dir()))
     roots.append(os.path.join(expand_win(r"C:\Rap Tyght\AI"),
                               "Billet-Review"))
     # v0.6.8: the gateway's own folder is NOT a write root. A caller
@@ -3153,9 +3232,9 @@ def _remote_call(cfg, method, path, body=None, timeout=30, raw=False):
     except Exception as exc:
         return {"ok": False,
                 "error": "Billet MCP Pro Remote Control is not running "
-                "(port %d): %s. Start it with "
-                "mcp\\remote\\Start-Billet-MCP-Remote.ps1, or the tray "
-                "toggle, then try again." % (port, exc)}
+                "(port %d): %s. Start it with %s, then try again."
+                % (port, exc, "the Billet menu (Remote Control: On) or remote_start" if BP.IS_MAC
+                   else "mcp\\remote\\Start-Billet-MCP-Remote.ps1, or the tray toggle")}
 
 
 def _remote_start(cfg):
@@ -3164,6 +3243,8 @@ def _remote_start(cfg):
     if res.get("ok"):
         return {"ok": True, "already_on": True,
                 "note": "Billet MCP Pro Remote Control is already running."}
+    if BP.IS_MAC:
+        return _remote_start_mac(cfg)
     if os.name != "nt":
         return {"ok": False, "error": "remote_start needs Windows - "
                 "the gateway is not running on the tower"}
@@ -3194,6 +3275,30 @@ def _remote_start(cfg):
             "remote-server-err.log on the tower"}
 
 
+def _remote_start_mac(cfg):
+    """Mac: start Remote Control with the same Billet app, hidden, with the gateway's token."""
+    token, _src = load_token(cfg)
+    env = dict(os.environ, BILLET_MCP_TOKEN=token)
+    logs = DATA / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    port = cfg.get("remote", {}).get("port", 8002)
+    argv = BP.child_command("remote") + ["--host", "0.0.0.0", "--port", str(port), "--by", "Muse", "--via", "gateway"]
+    try:
+        with open(logs / "remote-server-out.log", "ab") as out, open(logs / "remote-server-err.log", "ab") as err:
+            subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                             start_new_session=True, close_fds=True)
+    except Exception as exc:
+        return {"ok": False, "error": "remote_start failed: %s" % exc}
+    for _ in range(20):
+        time.sleep(1)
+        res = _remote_call(cfg, "POST", "/api/status", {})
+        if res.get("ok"):
+            return {"ok": True, "started_by": "Muse", "via": "gateway",
+                    "note": "Billet Remote Control is now ON. Turn it off with remote_stop or the Billet menu."}
+    return {"ok": False, "error": "remote_start ran but Remote Control did not answer on port %d after 20 seconds "
+            "- see remote-server-err.log in %s" % (port, logs)}
+
+
 def _remote_dispatch(cfg, name, args):
     if name == "remote_start":
         return _remote_start(cfg)
@@ -3218,7 +3323,7 @@ def _remote_dispatch(cfg, name, args):
         try:
             Path(logdir).mkdir(parents=True, exist_ok=True)
         except Exception:
-            logdir = str(HERE / "logs")
+            logdir = str(DATA / "logs")
             Path(logdir).mkdir(parents=True, exist_ok=True)
         out = os.path.join(logdir, "remote-screen-%d.jpg" % int(time.time()))
         Path(out).write_bytes(data)
@@ -3677,7 +3782,7 @@ def call_tool(cfg, name, args):
                 with urllib.request.urlopen(url, timeout=30) as r:
                     data_bytes = r.read()
                 root = expand_win(cfg.get("library", {}).get("root", ""))
-                outdir = os.path.join(root, args.get("category", "Effects")) if root else str(HERE / "outputs")
+                outdir = os.path.join(root, args.get("category", "Effects")) if root else str(DATA / "outputs")
                 os.makedirs(outdir, exist_ok=True)
                 out = os.path.join(outdir, os.path.basename(args.get("filename", "comfyui-output.png")))
                 Path(out).write_bytes(data_bytes)
@@ -3750,7 +3855,8 @@ def call_tool(cfg, name, args):
         if name == "ffmpeg_concat":
             err = _ffmpeg_check(cfg, *(args.get("inputs", []) + [args.get("output", "")]))
             if err: return err
-            lst = HERE / "jobs" / "concat.txt"
+            lst = DATA / "jobs" / "concat.txt"
+            lst.parent.mkdir(parents=True, exist_ok=True)
             lst.parent.mkdir(exist_ok=True)
             lst.write_text("\n".join(f"file '{expand_win(p)}'" for p in args.get("inputs", [])))
             return _ffmpeg_run(cfg, ["-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", expand_win(args["output"])])
@@ -4009,6 +4115,11 @@ def main():
     ap.add_argument("--port", type=int, default=None)
     args = ap.parse_args()
     cfg = json.loads(Path(args.config).read_text())
+    try:
+        (DATA / "logs").mkdir(parents=True, exist_ok=True)
+        (DATA / "jobs").mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
     # v1.3.5: resolve the configured Billet MCP Pro bridge port once, so
     # every resolve_passthrough call dials the port the bridge is on.
     cfg.setdefault("studio", {})["port"] = get_bridge_port(cfg)

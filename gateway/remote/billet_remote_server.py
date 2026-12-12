@@ -80,7 +80,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-VERSION = "0.6.4"
+for _p in (HERE, HERE.parent):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+try:
+    import billet_platform as BP
+except Exception:                 # Remote Control copied on its own, without the gateway next to it
+    BP = None
+ON_MAC = bool(BP and BP.IS_MAC)
+if ON_MAC:
+    import billet_remote_mac as MAC
+VERSION = "0.7.0"
 DEFAULT_PORT = 8002
 DEFAULT_FPS = 2
 MAX_FPS = 5
@@ -105,6 +115,9 @@ ALLOWED_KEYS = {
     "F11", "F12", "PRINTSCREEN",
 }
 ALLOWED_MODIFIERS = {"CTRL", "ALT", "SHIFT"}
+if ON_MAC:
+    ALLOWED_MODIFIERS = ALLOWED_MODIFIERS | {"CMD"}      # Command, for Mac shortcuts (CMD+S, CMD+Z...)
+    ALLOWED_KEYS = ALLOWED_KEYS - {"PRINTSCREEN"}
 
 
 def expand_win(path):
@@ -138,6 +151,8 @@ def load_token():
         expand_win(r"%LOCALAPPDATA%\Billet Audio Works\MCP\.billet-mcp-token"),
         str(HERE.parent / ".billet-mcp-token"),
     ]
+    if ON_MAC:
+        candidates.insert(0, str(BP.mcp_dir() / ".billet-mcp-token"))
     for cand in candidates:
         try:
             value = Path(cand).read_text().strip()
@@ -173,8 +188,11 @@ def remote_anywhere(path=None):
     """True only when the owner of this PC turned on whole-screen control."""
     try:
         if path is None:
-            base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-            path = os.path.join(base, "Billet Audio Works", "MCP", "billet_mcp_local.json")
+            if ON_MAC:
+                path = str(BP.mcp_dir() / "billet_mcp_local.json")
+            else:
+                base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+                path = os.path.join(base, "Billet Audio Works", "MCP", "billet_mcp_local.json")
         data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
         return isinstance(data, dict) and data.get("allow_remote_anywhere") is True
     except Exception:
@@ -194,6 +212,8 @@ def _title_of(hwnd):
 def window_title_at(x, y):
     """Title of the top-level window under a screen point. None when it cannot be told
     (not Windows, or the call failed) - callers treat None as out of scope."""
+    if ON_MAC:
+        return MAC.window_title_at(x, y)
     if os.name != "nt":
         return None
     try:
@@ -212,6 +232,8 @@ def window_title_at(x, y):
 
 def foreground_title():
     """Title of the window in front (the one that would receive keys)."""
+    if ON_MAC:
+        return MAC.foreground_title()
     if os.name != "nt":
         return None
     try:
@@ -272,7 +294,7 @@ def read_remote_state():
 
 
 def log_dir():
-    d = expand_win(r"%LOCALAPPDATA%\Billet Audio Works\MCP\logs")
+    d = str(BP.mcp_dir() / "logs") if ON_MAC else expand_win(r"%LOCALAPPDATA%\Billet Audio Works\MCP\logs")
     try:
         Path(d).mkdir(parents=True, exist_ok=True)
         return Path(d)
@@ -359,10 +381,22 @@ class RemoteServer:
             return True
 
     def screenshot_available(self):
+        if ON_MAC:
+            return MAC.AVAILABLE and MAC.permissions()["screen_recording"]
         return os.name == "nt"
 
     def capture_screenshot(self):
-        """Return JPEG bytes, or (None, error). Windows only, honest 503."""
+        """Return JPEG bytes, or (None, error). Windows or Mac, honest 503 elsewhere."""
+        if ON_MAC:
+            now = time.time()
+            if now - self._screen_cache["at"] < SCREEN_CACHE_SECONDS:
+                return self._screen_cache["bytes"], None
+            data, err = MAC.screenshot_jpeg()
+            self._screen_error = err
+            if err:
+                return None, err
+            self._screen_cache = {"at": now, "bytes": data}
+            return data, None
         if os.name != "nt":
             return None, ("screenshot needs Windows - this server is "
                           "running on a non-Windows machine, so there is "
@@ -409,7 +443,9 @@ class RemoteServer:
         return data, None
 
     def run_click_helper(self, args):
-        """Run billet_remote_click.ps1. Returns (ok, output)."""
+        """Run billet_remote_click.ps1 (Windows) or the Mac equivalent. Returns (ok, output)."""
+        if ON_MAC:
+            return self._mac_action(args)
         if os.name != "nt":
             return False, ("click/key/type needs Windows - this server is "
                            "running on a non-Windows machine")
@@ -428,6 +464,25 @@ class RemoteServer:
             return False, ("CLICK HELPER BLOCKED BY ANTIVIRUS: %s %s"
                             % (out.strip()[:500], AV_WHITELIST_STEPS))
         return r.returncode == 0, out.strip()[:1000]
+
+
+    def _mac_action(self, args):
+        """The same -Action arguments the Windows helper takes, done on a Mac."""
+        a = {args[i].lstrip("-").lower(): args[i + 1] for i in range(0, len(args) - 1, 2)}
+        try:
+            act = a.get("action", "")
+            if act == "ClickXY":
+                return MAC.click(int(a["x"]), int(a["y"]))
+            if act == "Key":
+                mods = [m for m in (a.get("modifiers") or "").split(",") if m]
+                return MAC.key(a["key"], mods)
+            if act == "Type":
+                return MAC.type_text(a["text"])
+            if act == "ClickButton":
+                return MAC.click_button(a["name"], a.get("window", ""), int(a.get("timeoutsec", 5)))
+            return False, "unknown action %s" % act
+        except Exception as exc:
+            return False, "Mac action failed: %s" % exc
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -493,8 +548,8 @@ class Handler(BaseHTTPRequestHandler):
         """Enforce the window scope unless the owner allowed the whole screen."""
         if remote_anywhere():
             return True
-        if title is None and not ON_WINDOWS:
-            return True     # not Windows: there is no screen here; the helper answers with an honest 503
+        if title is None and not ON_WINDOWS and not ON_MAC:
+            return True     # no screen here at all: the helper answers with an honest 503
         if in_scope(title):
             return True
         self.remote.audit(self._client_ip(), "REFUSED-OUT-OF-SCOPE", what)
@@ -613,6 +668,8 @@ class Handler(BaseHTTPRequestHandler):
                                   "exclusion_folders": exclusion_folders(),
                                   "antivirus_steps": AV_WHITELIST_STEPS,
                                   "scope": list(WINDOW_SCOPE),
+                                  "platform": "mac" if ON_MAC else ("windows" if ON_WINDOWS else "other"),
+                                  "mac_permissions": MAC.permissions() if ON_MAC else None,
                                   "scope_mode": ("WHOLE SCREEN: the owner turned on "
                                                  "allow_remote_anywhere, so clicks, keys and "
                                                  "typing work in any window") if remote_anywhere()
@@ -701,8 +758,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if any(m not in ALLOWED_MODIFIERS for m in mods):
                 self._send_json(400, {"ok": False,
-                                      "error": "modifiers must be CTRL, ALT "
-                                      "or SHIFT (WIN is not supported)"})
+                                      "error": "modifiers must be "
+                                      + ("CMD, CTRL, ALT (Option) or SHIFT" if ON_MAC else
+                                         "CTRL, ALT or SHIFT (WIN is not supported)")})
                 return
             if not self._scope_ok(foreground_title() if not remote_anywhere() else "", "key=%s" % key):
                 return
@@ -772,7 +830,8 @@ def main():
         print("Billet MCP Pro Remote Control will not start: %s" % source,
               flush=True)
         print("Start the Billet MCP Gateway first "
-              "(Start-Billet-MCP.ps1) - it generates the fixed token once.",
+              + ("(the Billet menu-bar app)" if ON_MAC else "(Start-Billet-MCP.ps1)")
+              + " - it generates the fixed token once.",
               flush=True)
         sys.exit(1)
     remote = RemoteServer(token)
