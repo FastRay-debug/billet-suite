@@ -2202,7 +2202,7 @@ _PREMIERE_ACTION_MAP = {
 def _premiere_job(cfg, action, params, timeout=30):
     """One action through the CEP panel: write the job, wait for the
     result file. Returns the bridge's result dict verbatim."""
-    if not (BP.running_mac_app("premiere") if BP.IS_MAC else _process_running(["Adobe Premiere Pro.exe"])):
+    if not (_process_running(["Adobe Premiere Pro.exe"]) or (BP.IS_MAC and BP.running_mac_app("premiere"))):
         return {"ok": False, "error": "premiere_not_running",
                 "message": "Premiere Pro is not running, so this action "
                            "was NOT applied. Open Premiere Pro (with the "
