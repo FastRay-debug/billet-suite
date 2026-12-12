@@ -673,7 +673,7 @@ def run_menu():
                          self.b_full, self.b_screen, self.b_access, None,
                          self.b_apps, self.b_adobe, self.b_test, self.b_logs, self.b_login, self.b_awake, None,
                          self.b_clean, self.b_uninstall, None,
-                         rumps.MenuItem("Quit (stops the gateway and Remote Control)", callback=self.quit)]
+                         rumps.MenuItem("Quit (stops the gateway, Remote Control and the Resolve bridge)", callback=self.quit)]
             self.i_gateway.set_callback(None); self.i_remote.set_callback(None); self.i_level.set_callback(None)
             self.i_studio.set_callback(None)
             self.b_login.state = LAUNCH_AGENT.exists()
