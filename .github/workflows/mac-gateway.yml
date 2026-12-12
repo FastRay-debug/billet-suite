@@ -1,7 +1,4 @@
 name: Mac gateway
-# Builds and tests the native Mac Billet MCP Gateway on real Macs (Apple Silicon and Intel).
-# Results come back as a report on the ci-reports-mac branch and the app as a release download,
-# because this repo's owner reads them from outside GitHub's Actions pages.
 on:
   push:
     branches: [mac-gateway]
@@ -18,17 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Look at the machine
+        shell: bash
         run: |
-          mkdir -p out
-          { sw_vers; uname -m; python3 --version; which ffmpeg || echo "no ffmpeg"; } > out/probe-${{ matrix.os }}.txt 2>&1
-          screencapture -x -t jpg out/screen-${{ matrix.os }}.jpg && echo "screencapture ok" >> out/probe-${{ matrix.os }}.txt || echo "screencapture FAILED" >> out/probe-${{ matrix.os }}.txt
-      - name: Send the report back
-        if: always()
-        run: |
-          git config user.name "billet-ci"; git config user.email "billet-ci@users.noreply.github.com"
-          cp -r out /tmp/out
-          git fetch origin ci-reports-mac || true
-          if git rev-parse --verify origin/ci-reports-mac >/dev/null 2>&1; then git checkout -B ci-reports-mac origin/ci-reports-mac; else git checkout --orphan ci-reports-mac; git rm -rf . -q; fi
-          mkdir -p "run-${{ github.run_number }}"; cp -r /tmp/out/* "run-${{ github.run_number }}/"
-          git add -A; git commit -qm "Mac CI run ${{ github.run_number }} ${{ matrix.os }}" || true
-          for i in 1 2 3 4 5; do git pull -q --rebase origin ci-reports-mac 2>/dev/null; git push -q origin ci-reports-mac && break; sleep 5; done
+          set +e
+          echo "::notice title=machine::$(sw_vers -productVersion) $(uname -m) $(python3 --version 2>&1) ffmpeg=$(which ffmpeg || echo none) brew=$(which brew || echo none)"
+          screencapture -x -t jpg /tmp/s.jpg; echo "::notice title=screencapture::exit $? size $(stat -f%z /tmp/s.jpg 2>/dev/null || echo none)"
+          echo "::notice title=whoami::$(whoami) gui=$(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo yes || echo no)"
+          gh --version | head -1 | sed 's/^/::notice title=gh::/'
+          git ls-remote origin >/dev/null 2>&1; echo "::notice title=git::ls-remote $?"
+          exit 0
