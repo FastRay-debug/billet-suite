@@ -87,7 +87,7 @@ DEFAULT_CONFIG = HERE / "billet_mcp_config.json"
 # Where the gateway writes (jobs, logs, activity). Next to itself on the tower;
 # in ~/Library/Application Support/Billet Audio Works/MCP on a Mac (the app is read-only).
 DATA = BP.data_dir(HERE)
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 
 # Official download links — used whenever an app is NOT found, so the
 # installer / gateway / tray can say where to get it instead of failing
@@ -131,15 +131,16 @@ _APP_SETUP_STEPS = {
 }
 
 _MAC_SETUP_STEPS = {
-    "studio": "Studio (DaVinci Resolve) tools pass through to a DaVinci Resolve MCP bridge on port 8000. That bridge is part of Billet MCP Pro on Windows and is NOT included in the Mac app yet, so studio_* / fusion_* tools answer 'not reachable' on a Mac.",
+    "studio": "Open DaVinci Resolve Studio and, in DaVinci Resolve > Settings > System > General, set 'External scripting using' to Local, then restart Resolve. The Billet app runs the Resolve bridge on port 8000 by itself (menu: DaVinci Resolve bridge: ON). The free DaVinci Resolve does not allow control from another app - that needs Resolve Studio.",
     "blender": "Open Blender once. If blender_status says the add-on is missing, run blender_fix_addon (it copies the add-on into every Blender version), then quit and reopen Blender: it starts its 127.0.0.1:9877 server by itself.",
     "comfyui": "Install Comfy Desktop (ComfyUI.app) and open it; it must listen on port 8188.",
     "ableton": "Copy bridges/ableton/device_BilletMCPGateway.py into a folder named BilletMCPGateway inside ~/Music/Ableton/User Library/Remote Scripts, then in Live > Settings > Link, Tempo & MIDI choose BilletMCPGateway as a Control Surface, and restart Live.",
     "flstudio": "Open Audio MIDI Setup > Window > Show MIDI Studio > IAC Driver: tick 'Device is online' and add a port named 'FL MCP'. In FL Studio > Options > MIDI settings enable 'FL MCP' with Controller type BilletMCPGateway, then restart FL Studio.",
     "obs": "Open OBS, then Tools > WebSocket Server Settings: enable the server on port 4455 and set a password.",
     "ollama": "Install Ollama (Ollama.app) and open it - it must be running (127.0.0.1:11434) for any ollama_* tool.",
-    "aftereffects": "After Effects and Photoshop are driven through Windows COM on the tower; the Mac app does not drive them yet (their tools answer honestly that nothing ran). app_launch still opens them.",
-    "photoshop": "After Effects and Photoshop are driven through Windows COM on the tower; the Mac app does not drive them yet (their tools answer honestly that nothing ran). app_launch still opens them.",
+    "aftereffects": "Open After Effects with a project. In After Effects > Settings > Scripting & Expressions turn on 'Allow Scripts to Write Files and Access Network'. The first time, macOS asks to let Billet MCP Gateway control After Effects: press OK (System Settings > Privacy & Security > Automation if you pressed Don't Allow).",
+    "photoshop": "Open Photoshop. The first time, macOS asks to let Billet MCP Gateway control Photoshop: press OK (System Settings > Privacy & Security > Automation if you pressed Don't Allow). Generative Fill also needs the UXP bridge loaded in the UXP Developer Tool.",
+    "premiere": "In the Billet menu choose 'Set Up Adobe Bridges', then quit and reopen Premiere Pro and open Window > Extensions > Billet Premiere (keep it open).",
     "logic": "Logic Pro: app_launch opens it; there is no Logic bridge yet (use Remote Control to work in it).",
     "garageband": "GarageBand: app_launch opens it; there is no GarageBand bridge (use Remote Control to work in it).",
     "finalcut": "Final Cut Pro: app_launch opens it; there is no Final Cut bridge (use Remote Control to work in it).",
@@ -1159,6 +1160,10 @@ _ADOBE_INSTALL_STEP = {
     "photoshop": "Install the bridge first: run Billet-Pro-Setup.exe with the Photoshop component ticked (it copies the bridge files and finds Photoshop.exe). Then open Photoshop and try again. Generative Fill also needs the UXP bridge loaded (UXP Developer Tool > load billet_photoshop_uxp.psjs) plus Creative Cloud sign-in and Firefly credits.",
     "premiere": _PREMIERE_INSTALL_STEP,
 }
+if BP.IS_MAC:
+    # On a Mac the Adobe apps are reached through AppleScript (osascript), not COM.
+    _PREMIERE_INSTALL_STEP = _MAC_SETUP_STEPS["premiere"]
+    _ADOBE_INSTALL_STEP.update({k: _MAC_SETUP_STEPS[k] for k in ("aftereffects", "photoshop", "premiere")})
 
 
 def _adobe_jobs_dir(cfg):
@@ -1196,6 +1201,155 @@ def _adobe_not_windows(cfg, app, name, args, job_file):
             "message": f"{name} was NOT applied: this gateway is not on Windows, so it cannot reach {app} through COM. The job was written to {job_file} — on the tower the same call runs it in the open app. " + _ADOBE_INSTALL_STEP[app],
             "install_step": _ADOBE_INSTALL_STEP[app],
             "job_file": job_file, "action": name}
+
+
+# ---- Mac: After Effects / Photoshop through AppleScript ------------------
+# Windows reaches the open app through COM; on a Mac the same bridge .jsx runs
+# inside the open app through AppleScript: After Effects "DoScript", Photoshop
+# "do javascript", each evaluating the bridge file. The first time, macOS asks
+# whether Billet MCP Gateway may control the app (Automation permission).
+_MAC_APP_NAMES = {"aftereffects": "After Effects", "photoshop": "Photoshop",
+                  "premiere": "Premiere Pro"}
+
+
+def _adobe_mac_eval(app, app_path, script_path, timeout):
+    """Run one ExtendScript file inside the open app. Returns (ok, detail)."""
+    from urllib.parse import quote
+    js = "$.evalFile(new File(decodeURI('%s')))" % quote(script_path, safe="/")
+    verb = "DoScript" if app == "aftereffects" else "do javascript"
+    # The app's own name ("Adobe After Effects 2026") picks the open copy when several years are installed.
+    app_name = os.path.splitext(os.path.basename(app_path.rstrip("/")))[0]
+    src = ("with timeout of %d seconds\n tell application %s\n %s %s\n end tell\nend timeout"
+           % (int(timeout), BP.applescript_str(app_name), verb, BP.applescript_str(js)))
+    try:
+        r = subprocess.run(["/usr/bin/osascript", "-e", src], capture_output=True,
+                           text=True, timeout=timeout + 30)
+    except subprocess.TimeoutExpired:
+        return False, "timeout"
+    except Exception as exc:
+        return False, "osascript failed: %s" % exc
+    if r.returncode != 0:
+        return False, (r.stderr or r.stdout or "").strip()[-600:]
+    return True, (r.stdout or "").strip()[-600:]
+
+
+def _adobe_mac_error(app, detail, extra=None):
+    name = _MAC_APP_NAMES[app]
+    if detail == "timeout":
+        msg = (f"{name} did not finish in time - it may be showing a dialog or still rendering. "
+               f"Check {name} on the Mac, then try again.")
+        err = "bridge_runner_timeout"
+    elif "-1743" in detail or "Not authorized" in detail or "not allowed" in detail.lower():
+        msg = (f"macOS blocked Billet MCP Gateway from controlling {name}. Open System Settings > "
+               f"Privacy & Security > Automation > Billet MCP Gateway and turn on {name}, then try again.")
+        err = "automation_permission_needed"
+    else:
+        msg = f"{name} refused the script: {detail}"
+        err = "applescript_error"
+    out = {"ok": False, "error": err, "message": msg, "detail": detail,
+           "install_step": _ADOBE_INSTALL_STEP[app], "via": "applescript"}
+    out.update(extra or {})
+    return out
+
+
+def _adobe_mac_not_open(app, job_file=None):
+    name = _MAC_APP_NAMES[app]
+    installed = BP.find_mac_apps(app)
+    why = ("is not open" if installed else "is not installed (install it from Creative Cloud)")
+    return {"ok": False, "error": f"{app}_not_running",
+            "message": f"{name} {why} on this Mac, so nothing was run. Open {name} and try again. "
+                       + _ADOBE_INSTALL_STEP[app],
+            "install_step": _ADOBE_INSTALL_STEP[app], "installed": installed,
+            **({"job_file": job_file} if job_file else {})}
+
+
+def _adobe_mac_bridge(cfg, app, job_file, result_file, timeout):
+    app_path = BP.running_mac_app(app)
+    if not app_path:
+        return _adobe_mac_not_open(app, job_file)
+    bridge_file = _AE_BRIDGE_FILE if app == "aftereffects" else _PS_BRIDGE_FILE
+    bridge = str(HERE / "bridges" / app / bridge_file)
+    if not os.path.isfile(bridge):
+        return {"ok": False, "error": f"{app}_bridge_files_missing",
+                "message": f"{bridge} is missing from the app. Nothing was run. Reinstall Billet MCP Gateway.",
+                "install_step": _ADOBE_INSTALL_STEP[app]}
+    try:
+        os.remove(result_file)
+    except OSError:
+        pass
+    ok, detail = _adobe_mac_eval(app, app_path, bridge, timeout)
+    if not ok:
+        return _adobe_mac_error(app, detail, {"job_file": job_file})
+    for _ in range(40):                    # the bridge writes its result before returning; allow 10 s slack
+        if os.path.isfile(result_file):
+            break
+        time.sleep(0.25)
+    if not os.path.isfile(result_file):
+        extra = (" In After Effects > Settings > Scripting & Expressions, turn on 'Allow Scripts to Write "
+                 "Files and Access Network'." if app == "aftereffects" else "")
+        return {"ok": False, "error": "bridge_no_result",
+                "message": f"The bridge ran in {_MAC_APP_NAMES[app]} but wrote no result to {result_file}.{extra}",
+                "install_step": _ADOBE_INSTALL_STEP[app], "applescript_said": detail}
+    try:
+        res = json.loads(Path(result_file).read_text(encoding="utf-8-sig"))
+    except Exception as exc:
+        return {"ok": False, "error": f"bridge result is not JSON: {exc}",
+                "install_step": _ADOBE_INSTALL_STEP[app]}
+    if isinstance(res, dict):
+        res.setdefault("via", "applescript")
+    return res
+
+
+def _adobe_mac_script(cfg, app, script, timeout):
+    app_path = BP.running_mac_app(app)
+    if not app_path:
+        return _adobe_mac_not_open(app)
+    ok, detail = _adobe_mac_eval(app, app_path, script, timeout)
+    if not ok:
+        return _adobe_mac_error(app, detail, {"script": script})
+    return {"ok": True, "script": script, "via": "applescript", "returned": detail,
+            "note": "The script ran inside the open app without an error. It writes no result file, so check its effect in the app."}
+
+
+def _adobe_mac_uxp(cfg, job_file, result_file, timeout):
+    if not BP.running_mac_app("photoshop"):
+        return _adobe_mac_not_open("photoshop", job_file)
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if os.path.isfile(result_file):
+            try:
+                res = json.loads(Path(result_file).read_text(encoding="utf-8-sig"))
+                if isinstance(res, dict):
+                    res.setdefault("via", "uxp")
+                return res
+            except Exception:
+                pass
+        time.sleep(0.5)
+    return {"ok": False, "error": "uxp_bridge_not_loaded",
+            "message": "Photoshop did not answer the Generative Fill job: the Billet UXP bridge is not loaded. Open the UXP Developer Tool, load billet_photoshop_uxp.psjs, then try again. Generative Fill also needs Creative Cloud sign-in and Firefly credits.",
+            "install_step": _ADOBE_INSTALL_STEP["photoshop"], "job_file": job_file}
+
+
+def _aerender_mac(cfg, project, comp, output):
+    app_path = (BP.find_mac_apps("aftereffects") or [None])[0]
+    exe = os.path.join(os.path.dirname(app_path), "aerender") if app_path else None
+    if not exe or not os.path.isfile(exe):
+        return {"ok": False, "error": "aerender_not_found",
+                "message": "After Effects (and its aerender tool) is not installed on this Mac. Install After Effects from Creative Cloud. Nothing was rendered.",
+                "install_step": _ADOBE_INSTALL_STEP["aftereffects"]}
+    try:
+        r = subprocess.run([exe, "-project", project, "-comp", comp, "-output", output],
+                           capture_output=True, text=True, timeout=1800)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "aerender_timeout",
+                "message": "aerender did not finish within 30 minutes.",
+                "install_step": _ADOBE_INSTALL_STEP["aftereffects"]}
+    rendered = os.path.isfile(output)
+    return {"ok": r.returncode == 0 and rendered, "returncode": r.returncode, "output": output,
+            "output_exists": rendered, "size_bytes": os.path.getsize(output) if rendered else 0,
+            "aerender": exe, "log": (r.stdout or "")[-2000:] + (r.stderr or "")[-1000:],
+            "error": None if (r.returncode == 0 and rendered)
+                     else f"aerender exit {r.returncode}; output present: {rendered}."}
 
 
 def _adobe_run_runner(cfg, app, runner, argv, timeout):
@@ -1247,6 +1401,8 @@ def _adobe_bridge_call(cfg, app, action, params, timeout=300):
     except Exception as exc:
         return {"ok": False, "error": f"could not write job file {job_file}: {exc}",
                 "install_step": _ADOBE_INSTALL_STEP[app]}
+    if BP.IS_MAC:
+        return _adobe_mac_bridge(cfg, app, job_file, result_file, timeout)
     if os.name != "nt":
         return _adobe_not_windows(cfg, app, f"{app}_{action}", params, job_file)
     bridge_file = _AE_BRIDGE_FILE if app == "aftereffects" else _PS_BRIDGE_FILE
@@ -1280,6 +1436,12 @@ def _adobe_uxp_call(cfg, action, params, timeout=120):
     except Exception as exc:
         return {"ok": False, "error": f"could not write UXP job file {job_file}: {exc}",
                 "install_step": _ADOBE_INSTALL_STEP["photoshop"]}
+    if BP.IS_MAC:
+        try:
+            os.remove(result_file)
+        except OSError:
+            pass
+        return _adobe_mac_uxp(cfg, job_file, result_file, timeout)
     if os.name != "nt":
         return _adobe_not_windows(cfg, "photoshop", f"photoshop_{action}",
                                   params, job_file)
@@ -1324,6 +1486,8 @@ def _adobe_aerender(cfg, args):
         return {"ok": False,
                 "error": "aftereffects_render (aerender) needs project (a .aep path), comp, and output. Without a project, use the render queue instead: aftereffects_add_to_render_queue + aftereffects_render_queue_start.",
                 "install_step": _ADOBE_INSTALL_STEP["aftereffects"]}
+    if BP.IS_MAC:
+        return _aerender_mac(cfg, project, comp, output)
     if os.name != "nt":
         jobs_dir = _adobe_jobs_dir(cfg)
         os.makedirs(jobs_dir, exist_ok=True)
@@ -1396,6 +1560,8 @@ def _adobe_dispatch(cfg, name, args):
         resolved, err = _adobe_allowlisted_script(cfg, app, script)
         if err:
             return err
+        if BP.IS_MAC:
+            return _adobe_mac_script(cfg, app, resolved, timeout)
         if os.name != "nt":
             jobs_dir = _adobe_jobs_dir(cfg)
             os.makedirs(jobs_dir, exist_ok=True)
@@ -2036,11 +2202,11 @@ _PREMIERE_ACTION_MAP = {
 def _premiere_job(cfg, action, params, timeout=30):
     """One action through the CEP panel: write the job, wait for the
     result file. Returns the bridge's result dict verbatim."""
-    if not _process_running(["Adobe Premiere Pro.exe"]):
+    if not (BP.running_mac_app("premiere") if BP.IS_MAC else _process_running(["Adobe Premiere Pro.exe"])):
         return {"ok": False, "error": "premiere_not_running",
                 "message": "Premiere Pro is not running, so this action "
                            "was NOT applied. Open Premiere Pro (with the "
-                           "Billet Premiere panel loaded) and try again.",
+                           "Billet Premiere panel loaded) and try again. " + _PREMIERE_INSTALL_STEP,
                 "install_step": _PREMIERE_INSTALL_STEP}
     jobs_dir = _adobe_jobs_dir(cfg)
     try:
@@ -3198,6 +3364,52 @@ def get_bridge_port(cfg):
     return config_port
 
 
+_STUDIO_SESSION = {}          # url -> mcp-session-id (the Resolve server keeps a session per client)
+
+
+def _studio_post(url, token, body, session=None, timeout=60):
+    headers = {"Content-Type": "application/json",
+               "Accept": "application/json, text/event-stream",
+               "Authorization": f"Bearer {token}"}
+    if session:
+        headers["mcp-session-id"] = session
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read().decode(errors="replace")
+        return resp.status, resp.headers.get("mcp-session-id"), raw
+
+
+def _studio_json(raw):
+    """A JSON-RPC answer, plain or as server-sent events ('data: {...}')."""
+    raw = raw.strip()
+    if raw.startswith("{"):
+        return json.loads(raw)
+    for line in raw.splitlines():
+        if line.startswith("data:"):
+            try:
+                return json.loads(line[5:].strip())
+            except Exception:
+                continue
+    return None
+
+
+def _studio_session(url, token, timeout, fresh=False):
+    if not fresh and _STUDIO_SESSION.get(url):
+        return _STUDIO_SESSION[url]
+    init = {"jsonrpc": "2.0", "id": str(uuid.uuid4()), "method": "initialize",
+            "params": {"protocolVersion": "2025-03-26", "capabilities": {},
+                       "clientInfo": {"name": "BilletMCPGateway", "version": VERSION}}}
+    _st, sid, _raw = _studio_post(url, token, init, timeout=timeout)
+    if sid:
+        try:
+            _studio_post(url, token, {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                         session=sid, timeout=timeout)
+        except Exception:
+            pass
+    _STUDIO_SESSION[url] = sid
+    return sid
+
+
 def resolve_passthrough(cfg, tool, arguments, timeout=60):
     r = dict(cfg.get("studio", {}))
     r["port"] = get_bridge_port(cfg)
@@ -3212,15 +3424,31 @@ def resolve_passthrough(cfg, tool, arguments, timeout=60):
           f"{r.get('mcp_path', '/mcp')}"
     body = {"jsonrpc": "2.0", "id": str(uuid.uuid4()), "method": "tools/call",
             "params": {"name": tool, "arguments": arguments}}
-    req = urllib.request.Request(url, data=json.dumps(body).encode(),
-                                 method="POST", headers={
-        "Content-Type": "application/json",
-        "Accept": "application/json, text/event-stream",
-        "Authorization": f"Bearer {token}"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return {"ok": True, "status": resp.status,
-                    "data": resp.read().decode(errors="replace")[:4000]}
+        # The Resolve bridge (streamable HTTP) wants an MCP session first; one is opened
+        # and kept, and opened again if the bridge restarted and forgot it.
+        last = None
+        for attempt in (0, 1):
+            sid = _studio_session(url, token, timeout, fresh=attempt == 1)
+            try:
+                status, _sid, raw = _studio_post(url, token, body, session=sid, timeout=timeout)
+            except urllib.error.HTTPError as exc:
+                last = exc
+                if exc.code in (400, 404) and attempt == 0:
+                    continue
+                raise
+            msg = _studio_json(raw)
+            out = {"ok": True, "status": status, "data": raw[:4000]}
+            if isinstance(msg, dict):
+                if "error" in msg:
+                    out.update(ok=False, error=msg["error"].get("message") if isinstance(msg["error"], dict) else msg["error"])
+                else:
+                    res = msg.get("result") or {}
+                    out["result"] = res
+                    if res.get("isError"):
+                        out["ok"] = False
+            return out
+        raise last
     except Exception as exc:
         return {"ok": False, "error": f"Billet MCP Pro passthrough failed "
                 f"({url}): {exc}. Is the Studio bridge running on port "

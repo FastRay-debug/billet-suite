@@ -76,16 +76,22 @@
                 localAppData = userData.replace(/\\appdata\\roaming/i, "\\AppData\\Local");
             }
         }
-        if (localAppData) {
+        // Mac: userData is ~/Library/Application Support (forward slashes).
+        var isMac = !!(userData && userData.charAt(0) === "/");
+        if (isMac) {
+            state.jobsDir = userData + "/Billet Audio Works/MCP/jobs";
+        } else if (localAppData) {
             state.jobsDir = localAppData + "\\Billet Audio Works\\MCP\\jobs";
         }
 
         // Bridge .jsx: inside this panel first, then the MCP install dir.
         var candidates = [];
         if (extDir) {
-            candidates.push(extDir + "\\jsx\\billet_premiere_bridge.jsx");
+            candidates.push(extDir + (isMac ? "/jsx/billet_premiere_bridge.jsx" : "\\jsx\\billet_premiere_bridge.jsx"));
         }
-        if (localAppData) {
+        if (isMac) {
+            candidates.push(userData + "/Billet Audio Works/MCP/bridges/premiere/billet_premiere_bridge.jsx");
+        } else if (localAppData) {
             candidates.push(localAppData + "\\Billet Audio Works\\MCP\\bridges\\premiere\\billet_premiere_bridge.jsx");
         }
         state.jsxChecked = candidates;
@@ -108,9 +114,9 @@
         }
     }
 
-    function jobFile() { return state.jobsDir + "\\premiere_job.json"; }
-    function resultFile() { return state.jobsDir + "\\premiere_result.json"; }
-    function heartbeatFile() { return state.jobsDir + "\\premiere_panel_alive.json"; }
+    function jobFile() { return state.jobsDir + (state.jobsDir.charAt(0) === "/" ? "/" : "\\") + "premiere_job.json"; }
+    function resultFile() { return state.jobsDir + (state.jobsDir.charAt(0) === "/" ? "/" : "\\") + "premiere_result.json"; }
+    function heartbeatFile() { return state.jobsDir + (state.jobsDir.charAt(0) === "/" ? "/" : "\\") + "premiere_panel_alive.json"; }
 
     function readJob() {
         if (!state.jobsDir) { return null; }

@@ -130,6 +130,30 @@ def find_mac_app(key):
     return None, checked
 
 
+def find_mac_apps(key):
+    """Every installed copy (e.g. After Effects 2025 and 2026), newest first."""
+    out = []
+    for d in app_dirs():
+        for pat in MAC_APPS.get(key, []):
+            for h in sorted(glob.glob(str(d / pat)), reverse=True):
+                if os.path.isdir(h) and h not in out:
+                    out.append(h)
+    return out
+
+
+def running_mac_app(key):
+    """The installed copy of this app that is open right now, or None."""
+    for path in find_mac_apps(key):
+        if mac_app_running(path):
+            return path
+    return None
+
+
+def applescript_str(text):
+    """A string literal for AppleScript source."""
+    return '"' + str(text).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def mac_app_running(app_path):
     """True when a process from inside this .app bundle is running."""
     if not app_path or not IS_MAC or sys.platform != "darwin":

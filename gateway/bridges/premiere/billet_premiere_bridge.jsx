@@ -185,7 +185,12 @@ function billet_writeFile(path, text) {
     f.close();
 }
 
+function billet_isMac() { return String($.os).indexOf("Mac") >= 0; }
+var BILLET_SEP = billet_isMac() ? "/" : "\\";
 function billet_jobsDir() {
+    // Windows: %LOCALAPPDATA%\Billet Audio Works\MCP\jobs.
+    // Mac: ~/Library/Application Support/Billet Audio Works/MCP/jobs (Folder.userData).
+    if (billet_isMac()) { return Folder.userData.fsName + "/Billet Audio Works/MCP/jobs"; }
     var base = $.getenv("LOCALAPPDATA");
     if (!base || base === "") { base = Folder.userData.fsName; }
     return base + "\\Billet Audio Works\\MCP\\jobs";
@@ -193,11 +198,11 @@ function billet_jobsDir() {
 
 var BILLET_JOB_PATH = $.getenv("BILLET_PREMIERE_JOB");
 if (!BILLET_JOB_PATH || BILLET_JOB_PATH === "") {
-    BILLET_JOB_PATH = billet_jobsDir() + "\\premiere_job.json";
+    BILLET_JOB_PATH = billet_jobsDir() + BILLET_SEP + "premiere_job.json";
 }
 var BILLET_RESULT_PATH = $.getenv("BILLET_PREMIERE_RESULT");
 if (!BILLET_RESULT_PATH || BILLET_RESULT_PATH === "") {
-    BILLET_RESULT_PATH = billet_jobsDir() + "\\premiere_result.json";
+    BILLET_RESULT_PATH = billet_jobsDir() + BILLET_SEP + "premiere_result.json";
 }
 
 // QE DOM time is in ticks: 254016000000 ticks per second.
@@ -278,6 +283,20 @@ function billet_findPresetFile(name, kind) {
             roots.push(docs + "\\Adobe\\Adobe Media Encoder\\" + years[y] + "\\Presets");
         }
         roots.push(appData + "\\Adobe\\Common\\AME\\Presets");
+    }
+    if (billet_isMac()) {
+        // Mac: presets live inside the app bundles and in ~/Documents/Adobe.
+        var home = new Folder("~").fsName;
+        roots = [];
+        for (y = 0; y < years.length; y++) {
+            if (kind === "sequence") {
+                roots.push("/Applications/Adobe Premiere Pro " + years[y] + "/Adobe Premiere Pro " + years[y] + ".app/Contents/Settings/SequencePresets");
+            } else {
+                roots.push("/Applications/Adobe Media Encoder " + years[y] + "/Adobe Media Encoder " + years[y] + ".app/Contents/MediaIO/systempresets");
+                roots.push(home + "/Documents/Adobe/Adobe Media Encoder/" + years[y] + "/Presets");
+                roots.push(home + "/Library/Application Support/Adobe/Adobe Media Encoder/" + years[y] + "/Presets");
+            }
+        }
     }
     var searched = [];
     for (var r = 0; r < roots.length; r++) {

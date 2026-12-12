@@ -3,7 +3,7 @@ import json
 import sys
 
 KEYS = ("ok", "error", "note", "started_by", "version", "screenshot_available", "mac_permissions",
-        "saved", "found", "fix", "status", "install_warning", "already_running", "launched")
+        "message", "data", "saved", "found", "fix", "status", "install_warning", "already_running", "launched")
 try:
     d = json.load(open(sys.argv[1]))
     print({k: d.get(k) for k in KEYS if k in d})

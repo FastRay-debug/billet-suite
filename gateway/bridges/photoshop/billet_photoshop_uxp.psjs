@@ -63,26 +63,36 @@ const fs = require("uxp").storage.localFileSystem;
 //
 // UXP has no access to environment variables, so the paths come from the
 // Billet UXP bridge panel (127.0.0.1:38452), which sets
-// globalThis.BILLET_PHOTOSHOP_UXP_JOB / BILLET_PHOTOSHOP_UXP_RESULT to the
-// real %LOCALAPPDATA% jobs dir for whoever is logged in. The defaults
-// below are the fallback for Fast's tower user (Dell) when the file is
-// loaded directly in the UXP Developer Tool with no panel — if the tower
-// username is not "Dell", the panel MUST pass the real paths; this file
-// never guesses a username.
+// globalThis.BILLET_PHOTOSHOP_UXP_JOB / BILLET_PHOTOSHOP_UXP_RESULT. With no
+// panel, the default is the logged-in user's Billet jobs folder (Windows:
+// AppData/Local; Mac: Library/Application Support) - never a guessed name.
+const IS_MAC = (typeof require === "function" && (() => {
+    try { return require("os").platform() === "darwin"; } catch (e) { return false; }
+})());
+function billetHome() {
+    try { return require("os").homedir(); } catch (e) { return ""; }
+}
+function defaultJobsDir() {
+    const home = billetHome().replace(/\\/g, "/");
+    if (!home) { return ""; }
+    return IS_MAC
+        ? home + "/Library/Application Support/Billet Audio Works/MCP/jobs"
+        : home + "/AppData/Local/Billet Audio Works/MCP/jobs";
+}
 const JOB_PATH =
     globalThis.BILLET_PHOTOSHOP_UXP_JOB ||
-    "C:/Users/Dell/AppData/Local/Billet Audio Works/MCP/jobs/photoshop_uxp_job.json";
+    (defaultJobsDir() + "/photoshop_uxp_job.json");
 const RESULT_PATH =
     globalThis.BILLET_PHOTOSHOP_UXP_RESULT ||
-    "C:/Users/Dell/AppData/Local/Billet Audio Works/MCP/jobs/photoshop_uxp_result.json";
+    (defaultJobsDir() + "/photoshop_uxp_result.json");
 
 async function readJobFile(path) {
-    const entry = await fs.getEntryWithUrl("file:///" + path.replace(/\\/g, "/"));
+    const entry = await fs.getEntryWithUrl("file:" + (path.charAt(0) === "/" ? "//" : "///") + path.replace(/\\/g, "/"));
     return await entry.read();
 }
 
 async function writeResultFile(path, text) {
-    const url = "file:///" + path.replace(/\\/g, "/");
+    const url = "file:" + (path.charAt(0) === "/" ? "//" : "///") + path.replace(/\\/g, "/");
     let entry;
     try {
         entry = await fs.getEntryWithUrl(url);

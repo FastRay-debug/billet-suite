@@ -1,4 +1,4 @@
-BILLET MCP GATEWAY FOR MAC - version 0.7.0
+BILLET MCP GATEWAY FOR MAC - version 0.8.0
 One app for every Mac (Apple Silicon and Intel), macOS 11 or newer.
 
 INSTALL (2 minutes, once)
@@ -29,8 +29,29 @@ CONNECT THE AGENT
   them to the agent you trust. The token is the key to this Mac: do not post it.
 - Only computers on your Tailscale (and this Mac itself) can connect.
 
+DAVINCI RESOLVE (once)
+- The app runs the DaVinci Resolve bridge by itself (menu: "DaVinci Resolve
+  bridge: ON", port 8000, same token as the gateway).
+- In DaVinci Resolve: DaVinci Resolve > Settings > System > General >
+  "External scripting using" > Local. Restart Resolve and keep it open.
+- Control from another app needs DaVinci Resolve Studio (the paid version);
+  the free version does not allow it.
+
+AFTER EFFECTS, PHOTOSHOP, PREMIERE PRO (once)
+- In the Billet menu choose "Set Up Adobe Bridges". It installs the Billet
+  Premiere panel. Quit and reopen Premiere Pro, then open
+  Window > Extensions > Billet Premiere and keep that panel open.
+- After Effects: Settings > Scripting & Expressions > turn on
+  "Allow Scripts to Write Files and Access Network".
+- The first time the agent uses After Effects or Photoshop, macOS asks to let
+  Billet MCP Gateway control it: press OK. (Pressed Don't Allow? System
+  Settings > Privacy & Security > Automation > Billet MCP Gateway.)
+- Keep the Adobe app open while the agent works in it.
+
 THE MENU
 - Turn Remote Control On / Off: lets the agent see the screen and click/type.
+- Turn DaVinci Resolve Bridge On / Off.
+- Set Up Adobe Bridges: installs the Premiere panel (see above).
 - Full Control for the Agent: off = it can only click in Billet windows;
   on = any window, plus scripts and app options.
 - Apps on This Mac: which apps the agent can start (Blender, DaVinci Resolve,
@@ -41,11 +62,15 @@ THE MENU
   while the agent works (the screen can still turn off).
 - Clean Up Leftovers: removes old logs, old jobs and stuck processes.
 - Uninstall Billet MCP Gateway: stops it and removes everything it put on
-  this Mac (its folder, token, logs, start-at-login, permissions, the app).
+  this Mac (its folder, token, logs, start-at-login, permissions, the
+  Premiere panel, the app).
 
 UPDATING
 Install a newer version over this one. macOS may ask for the two
 permissions again, because it is a new build.
 
 FILES IT KEEPS
-~/Library/Application Support/Billet Audio Works/MCP  (token, logs, settings)
+~/Library/Application Support/Billet Audio Works/MCP  (token, logs, settings,
+  Adobe job files, and the working copy of the DaVinci Resolve bridge)
+~/Library/Application Support/Adobe/CEP/extensions/com.billetaudioworks.premiere
+  (only after Set Up Adobe Bridges)

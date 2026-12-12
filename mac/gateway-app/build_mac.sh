@@ -9,7 +9,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$(pwd)"
 SUITE="$(cd ../.. && pwd)"
-VERSION="0.7.0"
+VERSION="0.8.0"
+STUDIO_VER="5.14.48"   # davinci-resolve-mcp (MIT): the DaVinci Resolve bridge
+STUDIO_SHA512="OTsYONd98jLsgI9vn2IFLPSClp5OqaglM+A5QpPSxeRVc2Vm+fQ4o/Z4z0651l948CgE0zrGviRAAZtlvDktzw=="
 APP="Billet MCP Gateway"
 OUT="$HERE/dist"
 PY_VER="3.12.10"
@@ -45,6 +47,50 @@ rsync -a --exclude '__pycache__' --exclude 'test_*.py' --exclude '*.ps1' --exclu
       "$SUITE/gateway/" "$STAGE/"
 test -f "$STAGE/billet_mcp_server.py" && test -f "$STAGE/remote/billet_remote_mac.py" && test -f "$STAGE/billet_platform.py"
 
+# ---- DaVinci Resolve bridge: the published npm package, checked against npm's own sha512.
+curl -fsSL -o work/drmcp.tgz "https://registry.npmjs.org/davinci-resolve-mcp/-/davinci-resolve-mcp-${STUDIO_VER}.tgz"
+GOT=$(openssl dgst -sha512 -binary work/drmcp.tgz | base64)
+[ "$GOT" = "$STUDIO_SHA512" ] || { echo "davinci-resolve-mcp checksum mismatch: $GOT"; exit 1; }
+mkdir -p work/drmcp && tar -xzf work/drmcp.tgz -C work/drmcp
+STUDIO="work/studio-bridge"
+mkdir -p "$STUDIO"
+for d in src resolve-advanced scripts bin examples LICENSE package.json requirements.txt install.py; do
+  [ -e "work/drmcp/package/$d" ] && cp -R "work/drmcp/package/$d" "$STUDIO/"
+done
+find "$STUDIO" -name '__pycache__' -prune -exec rm -rf {} +
+test -f "$STUDIO/src/server.py"
+
+# Its Python packages: every file hash-checked. Chip-specific ones are fused into universal2.
+python -m venv work/delocate-venv
+work/delocate-venv/bin/pip install -q --require-hashes --only-binary=:all: -r requirements-delocate.txt
+for arch in arm64 x86_64; do
+  if [ $arch = arm64 ]; then PLAT=(--platform macosx_11_0_arm64); else PLAT=(--platform macosx_10_12_x86_64 --platform macosx_10_13_x86_64 --platform macosx_10_9_x86_64 --platform macosx_11_0_x86_64); fi
+  pip download -q --require-hashes --only-binary=:all: --no-deps --python-version 3.12 --implementation cp \
+      "${PLAT[@]}" -d "work/wheels-$arch" -r requirements-studio.txt
+done
+mkdir -p work/wheels-u2
+for w in work/wheels-arm64/*.whl; do
+  name=$(basename "$w")
+  case "$name" in
+    *-none-any.whl|*universal2*.whl) cp "$w" work/wheels-u2/ ;;
+    *)
+      dist=${name%%-*}
+      other=$(ls work/wheels-x86_64/"$dist"-*.whl)
+      work/delocate-venv/bin/delocate-merge "$w" "$other" -w work/wheels-u2 >/dev/null
+      ;;
+  esac
+done
+ls work/wheels-u2 | tee work/studio-wheels.txt
+LIBS="work/studio-libs"
+pip install -q --no-deps --no-index --no-compile --target "$LIBS" work/wheels-u2/*.whl
+rm -rf "$LIBS/bin"
+python - "$LIBS" "$STUDIO" <<'PYEOF'
+import sys
+sys.path[:0] = [sys.argv[1], sys.argv[2]]
+import mcp, pydantic_core, rpds, cffi, cryptography.hazmat.bindings._rust, uvicorn, starlette, aaf2
+print("studio packages import ok")
+PYEOF
+
 # Every module the gateway, Remote Control and the bridges import, so the frozen app has them.
 HIDDEN=$(python - "$STAGE" <<'PYEOF'
 import ast, pathlib, sys
@@ -75,7 +121,22 @@ for m in sorted(mods):
             out.append(m)
     except Exception:
         pass
-print(" ".join("--hidden-import=" + m for m in out))
+# The DaVinci Resolve server runs from its own folder, so the app must carry the standard library it uses.
+skip_std = {"tkinter", "turtle", "turtledemo", "idlelib", "test", "lib2to3", "ensurepip", "venv", "pydoc_data",
+            "msilib", "winreg", "msvcrt", "_winapi", "nt", "winsound", "_msi", "_overlapped", "antigravity",
+            "this", "_tkinter", "curses", "_curses", "_curses_panel", "readline", "nis", "ossaudiodev",
+            "spwd", "crypt", "_crypt", "xxsubtype", "_testcapi", "_testinternalcapi", "_testbuffer",
+            "_testimportmultiple", "_testmultiphase", "_ctypes_test", "_xxtestfuzz", "_testclinic", "_testsinglephase",
+            "__phello__", "_scproxy" if sys.platform != "darwin" else "_x"}
+for m in sorted(sys.stdlib_module_names):
+    if m in skip_std or m.startswith("_test"):
+        continue
+    try:
+        if importlib.util.find_spec(m) is not None:
+            out.append(m)
+    except Exception:
+        pass
+print(" ".join("--hidden-import=" + m for m in sorted(set(out))))
 PYEOF
 )
 echo "hidden imports: $HIDDEN" > work/hidden-imports.txt
@@ -97,6 +158,12 @@ pyinstaller --noconfirm --clean --windowed --name "$APP" \
   --add-data "$HERE/menubar.png:." --add-data "$HERE/menubar@2x.png:." \
   --hidden-import rumps --hidden-import Quartz --hidden-import AppKit --hidden-import Foundation \
   --hidden-import ApplicationServices --hidden-import objc --hidden-import runpy \
+  --add-data "$HERE/$STUDIO:studio-bridge" --add-data "$HERE/$LIBS:studio-libs" \
+  --collect-submodules asyncio --collect-submodules email --collect-submodules http --collect-submodules xml \
+  --collect-submodules json --collect-submodules concurrent --collect-submodules logging --collect-submodules urllib \
+  --collect-submodules importlib --collect-submodules multiprocessing --collect-submodules sqlite3 \
+  --collect-submodules ctypes --collect-submodules encodings --collect-submodules unittest --collect-submodules wsgiref \
+  --collect-submodules zoneinfo --collect-submodules html --collect-submodules dbm --collect-submodules collections \
   $HIDDEN \
   billet_gateway_app.py >work/pyinstaller.log 2>&1 || { tail -60 work/pyinstaller.log; exit 1; }
 
@@ -107,6 +174,7 @@ PLIST="$BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :LSMinimumSystemVersion string 11.0" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSHumanReadableCopyright string 'Billet Audio Works'" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :NSAppleEventsUsageDescription string 'So the agent can run its After Effects and Photoshop jobs inside those apps when you ask it to.'" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'So the agent you connected over Tailscale can reach Billet MCP Gateway on this Mac.'" "$PLIST"
 
 # Ad-hoc signature (free; Apple's paid Developer ID is what removes the 'unidentified developer' step).

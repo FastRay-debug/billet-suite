@@ -1,0 +1,38 @@
+BILLET MCP GATEWAY FOR MAC - CHANGELOG
+
+0.8.0 (2026-12-12) - DaVinci Resolve and Adobe on the Mac
+- DaVinci Resolve bridge built in: the app runs it on port 8000 with the
+  same token (menu: DaVinci Resolve bridge On/Off). All studio_* and
+  fusion_* tools now reach Resolve on the Mac. Needs DaVinci Resolve Studio
+  with External scripting set to Local. Bridge: davinci-resolve-mcp
+  5.14.48 (MIT), checked against its published checksum.
+- After Effects and Photoshop are driven by script on the Mac (through
+  macOS Automation): every aftereffects_* and photoshop_* tool, run_script,
+  and aerender renders. macOS asks once to allow it.
+- Premiere Pro on the Mac: menu "Set Up Adobe Bridges" installs the Billet
+  Premiere panel; premiere_* tools work with the panel open.
+- Gateway fix (Mac and Windows): Studio calls now open the MCP session the
+  Resolve bridge requires, so they no longer fail with "Missing session ID".
+- Uninstall also removes the Premiere panel and stops the Resolve bridge.
+- Still Windows-only: the virtual display.
+
+0.7.0 (2026-12-12) - first Mac version
+- A real Mac app (menu bar), one download for Apple Silicon and Intel Macs,
+  macOS 11 or newer. Nothing else to install: Python and everything it
+  needs are inside the app.
+- The same gateway as on the Windows tower (port 8001, the same tools),
+  with Remote Control built in (port 8002): see the screen, click, press
+  keys (including Command shortcuts), type, press buttons by name.
+- Remote Control stays locked to Billet windows unless the owner turns on
+  Full Control in the menu. A click outside is refused, never made.
+- Only this Mac and computers on your Tailscale can connect, and only with
+  the token. The token is made on first run and readable by this user only.
+- Finds and starts Mac apps: Blender, DaVinci Resolve, ComfyUI, Ollama,
+  OBS, Spotify, Ableton Live, FL Studio, Pro Tools, LUNA, Logic Pro,
+  GarageBand, Final Cut Pro, Adobe apps. Installs the Blender add-on with
+  one tool call (blender_fix_addon).
+- Menu: start/stop, Remote Control on/off, Full Control, the two macOS
+  permissions, apps on this Mac, self-test, logs, start at login, keep the
+  Mac awake, clean up leftovers, uninstall (removes everything it added).
+- Not on the Mac in 0.7.0: the DaVinci Resolve bridge and Adobe scripting
+  (added in 0.8.0), and the Windows virtual display.

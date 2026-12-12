@@ -27,8 +27,9 @@ from pathlib import Path
 
 APP_NAME = "Billet MCP Gateway"
 BUNDLE_ID = "com.billetaudioworks.mcpgateway"
-VERSION = "0.7.0"
-GATEWAY_PORT, REMOTE_PORT = 8001, 8002
+VERSION = "0.8.0"
+GATEWAY_PORT, REMOTE_PORT, STUDIO_PORT = 8001, 8002, 8000
+STUDIO_BRIDGE_VERSION = "5.14.48"          # davinci-resolve-mcp (MIT), bundled
 
 
 # ------------------------------------------------------------------ where things are
@@ -40,6 +41,9 @@ def resources():
 
 
 GATEWAY_DIR = resources() / "gateway"
+# the davinci-resolve-mcp package (read-only in the app) and its Python packages (mcp, pydantic, uvicorn ...)
+STUDIO_SRC = Path(os.environ.get("BILLET_STUDIO_SRC") or resources() / "studio-bridge")
+STUDIO_LIBS = Path(os.environ.get("BILLET_STUDIO_LIBS") or resources() / "studio-libs")
 sys.path.insert(0, str(GATEWAY_DIR))
 sys.path.insert(0, str(GATEWAY_DIR / "remote"))
 import billet_platform as BP  # noqa: E402
@@ -112,6 +116,8 @@ def child_argv(role, port):
         base = [sys.executable, os.path.abspath(__file__), "--run-" + role]
     if role == "gateway":
         return base + ["--host", "0.0.0.0", "--port", str(port)]
+    if role == "studio":
+        return base + ["--transport", "streamable-http", "--host", "0.0.0.0", "--port", str(port)]
     return base + ["--host", "0.0.0.0", "--port", str(port), "--by", "Owner", "--via", "menu"]
 
 
@@ -121,6 +127,30 @@ def health(port, timeout=2):
             return json.loads(r.read().decode() or "{}")
     except Exception:
         return None
+
+
+def answering(port, timeout=2):
+    """True when something speaks HTTP on this port (a 401/404 counts: it is up)."""
+    if health(port, timeout):
+        return True
+    try:
+        urllib.request.urlopen("http://127.0.0.1:%d/mcp" % port, timeout=timeout)
+        return True
+    except urllib.error.HTTPError:
+        return True
+    except Exception:
+        return False
+
+
+def studio_env(extra=None):
+    """Environment for the bundled DaVinci Resolve server: same fixed token, its state and log
+    in the Billet folder (never inside the app), no self-update (the app is updated as a whole)."""
+    env = {"DAVINCI_MCP_TOKEN": token(),
+           "DAVINCI_RESOLVE_MCP_STATE_DIR": str(mcp_dir() / "studio-state"),
+           "RESOLVE_MCP_LOG_FILE": str(logs_dir() / "studio-bridge.log"),
+           "DAVINCI_RESOLVE_MCP_UPDATE_CHECK": "0", "DAVINCI_RESOLVE_MCP_UPDATE_MODE": "never"}
+    env.update(extra or {})
+    return env
 
 
 def pids_on_port(port):
@@ -135,7 +165,7 @@ def pids_on_port(port):
 def is_ours(pid):
     try:
         r = subprocess.run(["/bin/ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=5)
-        return "--run-gateway" in r.stdout or "--run-remote" in r.stdout
+        return any(f in r.stdout for f in ("--run-gateway", "--run-remote", "--run-studio"))
     except Exception:
         return False
 
@@ -158,22 +188,26 @@ def stop_port(port):
 
 
 def start(role, port=None, extra_env=None):
-    port = port or (GATEWAY_PORT if role == "gateway" else REMOTE_PORT)
-    if health(port):
+    port = port or {"gateway": GATEWAY_PORT, "remote": REMOTE_PORT, "studio": STUDIO_PORT}[role]
+    if (answering(port) if role == "studio" else health(port)):
         return True, "already running"
     env = dict(os.environ, BILLET_MCP_TOKEN=token(), DAVINCI_MCP_TOKEN=token())
+    if role == "studio":
+        env.update(studio_env())
     env.update(extra_env or {})
-    name = "billet-mcp-server" if role == "gateway" else "remote-server"
+    name = {"gateway": "billet-mcp-server", "remote": "remote-server", "studio": "studio-bridge-console"}[role]
     out = open(logs_dir() / (name + "-out.log"), "ab")
     err = open(logs_dir() / (name + "-err.log"), "ab")
     subprocess.Popen(child_argv(role, port), env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                      start_new_session=True, close_fds=True)
-    for _ in range(60):
-        h = health(port)
+    for _ in range(400 if role == "studio" else 60):          # the Resolve server takes a few seconds to load
+        if role == "studio" and answering(port):
+            return True, "started"
+        h = health(port) if role != "studio" else None
         if h:
             return True, "started (version %s)" % h.get("version", "?")
         time.sleep(0.25)
-    return False, "did not answer on port %d within 15 seconds - see %s" % (port, logs_dir() / (name + "-err.log"))
+    return False, "did not answer on port %d in time - see %s" % (port, logs_dir() / (name + "-err.log"))
 
 
 def tailscale_ip():
@@ -207,12 +241,66 @@ def tool(port, name, args=None, tok=None, timeout=120):
         return {"raw": content}
 
 
+def studio_runtime_dir():
+    """The Resolve server writes logs and settings next to its own files, and the app must
+    stay unchanged (its signature covers every file), so it runs from a copy in the Billet folder.
+    Made once per version; an old copy is replaced."""
+    dst = mcp_dir() / "studio-bridge" / STUDIO_BRIDGE_VERSION
+    marker = dst / ".billet-copied"
+    if not marker.exists():
+        parent = dst.parent
+        if parent.exists():
+            for old in parent.iterdir():
+                if old.name != STUDIO_BRIDGE_VERSION:
+                    shutil.rmtree(old, ignore_errors=True)
+        shutil.rmtree(dst, ignore_errors=True)
+        shutil.copytree(STUDIO_SRC, dst, symlinks=False)
+        marker.write_text(VERSION)
+    return dst
+
+
+# ------------------------------------------------------------------ Adobe set-up (Mac)
+PREMIERE_PANEL_ID = "com.billetaudioworks.premiere"
+
+
+def setup_adobe():
+    """Copy the Billet Premiere panel into Adobe's CEP folder and let unsigned panels load
+    (PlayerDebugMode for CEP 9-12), as the Windows installer does. After Effects and Photoshop
+    need nothing copied: the gateway hands them the bridge scripts directly."""
+    done = []
+    src = GATEWAY_DIR / "bridges" / "premiere" / "BilletPremierePanel"
+    dst = Path.home() / "Library" / "Application Support" / "Adobe" / "CEP" / "extensions" / PREMIERE_PANEL_ID
+    if src.is_dir():
+        shutil.rmtree(dst, ignore_errors=True)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, dst)
+        jsx = GATEWAY_DIR / "bridges" / "premiere" / "billet_premiere_bridge.jsx"
+        if jsx.exists():
+            (dst / "jsx").mkdir(exist_ok=True)
+            shutil.copy2(jsx, dst / "jsx" / jsx.name)
+        done.append("Premiere panel copied to " + str(dst))
+    for n in (9, 10, 11, 12):
+        subprocess.run(["/usr/bin/defaults", "write", "com.adobe.CSXS.%d" % n, "PlayerDebugMode", "1"], capture_output=True)
+    done.append("unsigned Adobe panels allowed (PlayerDebugMode, CEP 9-12)")
+    (mcp_dir() / "jobs").mkdir(parents=True, exist_ok=True)
+    return done
+
+
+def remove_adobe_setup():
+    dst = Path.home() / "Library" / "Application Support" / "Adobe" / "CEP" / "extensions" / PREMIERE_PANEL_ID
+    out = []
+    if dst.exists():
+        shutil.rmtree(dst, ignore_errors=True)
+        out.append("removed the Billet Premiere panel")
+    return out
+
+
 # ------------------------------------------------------------------ clean up / uninstall
 def cleanup_leftovers():
     """Old logs, finished jobs, stray Billet processes from an earlier run or a crash."""
     removed = []
-    for port in (GATEWAY_PORT, REMOTE_PORT):
-        h = health(port)
+    for port in (GATEWAY_PORT, REMOTE_PORT, STUDIO_PORT):
+        h = health(port) if port != STUDIO_PORT else (True if answering(port) else None)
         if h is None:
             for pid in pids_on_port(port):
                 if is_ours(pid):
@@ -237,9 +325,10 @@ def cleanup_leftovers():
 def uninstall_everything(app_path=None, keep_token=False):
     """Stop everything and remove every file this app made, then the app itself (to the Trash)."""
     done = []
-    for port in (REMOTE_PORT, GATEWAY_PORT):
+    for port in (REMOTE_PORT, STUDIO_PORT, GATEWAY_PORT):
         if stop_port(port):
             done.append("stopped the service on port %d" % port)
+    done.extend(remove_adobe_setup())
     if LAUNCH_AGENT.exists():
         subprocess.run(["/bin/launchctl", "bootout", "gui/%d" % os.getuid(), str(LAUNCH_AGENT)], capture_output=True)
         LAUNCH_AGENT.unlink(missing_ok=True)
@@ -344,7 +433,7 @@ def selftest(report_path=None):
         def c_gateway():
             spawn("gateway", gport)
             h = health(gport)
-            assert h.get("version") == "0.7.0", h
+            assert h.get("version") == "0.8.0", h
             return "answers on port %d, version %s" % (gport, h.get("version"))
         check("gateway starts", c_gateway)
 
@@ -410,7 +499,7 @@ def selftest(report_path=None):
             req = urllib.request.Request("http://127.0.0.1:%d/api/status" % rport, data=b"{}", method="POST",
                                          headers={"Content-Type": "application/json", "Authorization": "Bearer " + test_token})
             st = json.loads(urllib.request.urlopen(req, timeout=10).read().decode())
-            assert st.get("platform") == "mac" and st.get("version") == "0.7.0", st
+            assert st.get("platform") == "mac" and st.get("version") == "0.8.0", st
             assert str(st.get("scope_mode", "")).startswith("listed windows only"), st.get("scope_mode")
             state["perm"] = st.get("mac_permissions") or {}
             return "Remote Control %s answers, locked to Billet windows; permissions now: Screen Recording %s, Accessibility %s" % (
@@ -462,6 +551,61 @@ def selftest(report_path=None):
             return "a click outside the Billet windows (on %r) was refused with 403 and nothing was clicked" % (title or "the desktop")
         check("window lock (locked mode)", c_lock)
 
+        def c_studio():
+            # The bundled DaVinci Resolve server, on a spare port, with the test token.
+            e = dict(os.environ, **env)
+            e.update({"DAVINCI_MCP_TOKEN": test_token,                       # test token only: the real
+                      "DAVINCI_RESOLVE_MCP_STATE_DIR": str(tmp_support / "studio-state"),   # setup is untouched
+                      "RESOLVE_MCP_LOG_FILE": str(tmp_support / "studio.log"),
+                      "DAVINCI_RESOLVE_MCP_UPDATE_CHECK": "0", "DAVINCI_RESOLVE_MCP_UPDATE_MODE": "never"})
+            log = open(tmp_support / "studio-console.log", "w+b")
+            p = subprocess.Popen(child_argv("studio", sport), env=e, stdin=subprocess.DEVNULL, stdout=log,
+                                 stderr=subprocess.STDOUT, start_new_session=True)
+            procs.append(p)
+            for _ in range(600):                      # first start copies and loads a large server
+                if answering(sport):
+                    break
+                if p.poll() is not None:
+                    log.seek(0)
+                    raise RuntimeError("exited: " + log.read().decode(errors="replace")[-900:])
+                time.sleep(0.25)
+            else:
+                raise RuntimeError("did not answer on port %d within 150 s" % sport)
+            req = urllib.request.Request("http://127.0.0.1:%d/mcp" % sport, data=b"{}", method="POST",
+                                         headers={"Content-Type": "application/json"})
+            try:
+                urllib.request.urlopen(req, timeout=10)
+                raise AssertionError("answered WITHOUT a token")
+            except urllib.error.HTTPError as ex:
+                assert ex.code == 401, ex.code
+            body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "selftest", "version": "1"}}}).encode()
+            req = urllib.request.Request("http://127.0.0.1:%d/mcp" % sport, data=body, method="POST", headers={
+                "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                "Authorization": "Bearer " + test_token})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                raw = r.read().decode(errors="replace")
+            assert "serverInfo" in raw, raw[:300]
+            name = re.search(r'"name"\s*:\s*"([^"]+)"', raw[raw.find("serverInfo"):])
+            return ("DaVinci Resolve server %s answers on port %d, refuses no-token (401), MCP handshake OK (%s)"
+                    % (STUDIO_BRIDGE_VERSION, sport, name.group(1) if name else "server"))
+        sport = 18000
+        check("DaVinci Resolve (Studio) bridge starts", c_studio)
+
+        def c_adobe():
+            # After Effects / Photoshop / Premiere are not on a build machine: the tools must say so
+            # plainly (nothing run, nothing launched), and the bridge scripts must be in the app.
+            for f in ("aftereffects/billet_ae_bridge.jsx", "photoshop/billet_photoshop_bridge.jsx",
+                      "premiere/billet_premiere_bridge.jsx", "premiere/BilletPremierePanel/js/main.js"):
+                assert (GATEWAY_DIR / "bridges" / f).is_file(), f
+            res = tool(gport, "aftereffects_project_info", {}, test_token)
+            assert res.get("ok") is False and ("not open" in json.dumps(res) or "not installed" in json.dumps(res)), res
+            res2 = tool(gport, "photoshop_document_info", {}, test_token)
+            assert res2.get("ok") is False, res2
+            return "After Effects / Photoshop tools answer honestly when the app is not open (%s)" % (
+                (res.get("error") or "")[:80])
+        check("Adobe bridges wired (Mac)", c_adobe)
+
         def c_front():
             import billet_remote_mac as M
             t = M.foreground_title()
@@ -507,6 +651,9 @@ def run_menu():
             self.i_gateway = rumps.MenuItem("Gateway: starting...")
             self.i_remote = rumps.MenuItem("Remote Control: off")
             self.i_level = rumps.MenuItem("Agent control: -")
+            self.i_studio = rumps.MenuItem("DaVinci Resolve bridge: -")
+            self.b_studio = rumps.MenuItem("Turn DaVinci Resolve Bridge Off", callback=self.toggle_studio)
+            self.b_adobe = rumps.MenuItem("Set Up Adobe Bridges (Premiere panel)...", callback=self.adobe)
             self.b_gateway = rumps.MenuItem("Stop Gateway", callback=self.toggle_gateway)
             self.b_remote = rumps.MenuItem("Turn Remote Control On", callback=self.toggle_remote)
             self.b_copy = rumps.MenuItem("Copy Connection Details for the Agent", callback=self.copy_connection)
@@ -521,13 +668,14 @@ def run_menu():
             self.awake = None
             self.b_clean = rumps.MenuItem("Clean Up Leftovers", callback=self.clean)
             self.b_uninstall = rumps.MenuItem("Uninstall Billet MCP Gateway...", callback=self.uninstall)
-            self.menu = [self.i_gateway, self.i_remote, self.i_level, None,
-                         self.b_gateway, self.b_remote, self.b_copy, None,
+            self.menu = [self.i_gateway, self.i_remote, self.i_studio, self.i_level, None,
+                         self.b_gateway, self.b_remote, self.b_studio, self.b_copy, None,
                          self.b_full, self.b_screen, self.b_access, None,
-                         self.b_apps, self.b_test, self.b_logs, self.b_login, self.b_awake, None,
+                         self.b_apps, self.b_adobe, self.b_test, self.b_logs, self.b_login, self.b_awake, None,
                          self.b_clean, self.b_uninstall, None,
                          rumps.MenuItem("Quit (stops the gateway and Remote Control)", callback=self.quit)]
             self.i_gateway.set_callback(None); self.i_remote.set_callback(None); self.i_level.set_callback(None)
+            self.i_studio.set_callback(None)
             self.b_login.state = LAUNCH_AGENT.exists()
             if read_local().get("keep_awake"):
                 self.awake = subprocess.Popen(["/usr/bin/caffeinate", "-ims", "-w", str(os.getpid())])
@@ -536,6 +684,9 @@ def run_menu():
             ok, msg = start("gateway")
             if not ok:
                 rumps.notification(APP_NAME, "The gateway did not start", msg)
+            if not read_local().get("studio_off"):
+                import threading
+                threading.Thread(target=start, args=("studio",), daemon=True).start()
             self.timer = rumps.Timer(self.refresh, 3)
             self.timer.start()
             self.refresh(None)
@@ -564,6 +715,9 @@ def run_menu():
             self.b_gateway.title = "Stop Gateway" if gh else "Start Gateway"
             self.i_remote.title = "Remote Control: ON (port %d)" % REMOTE_PORT if rh else "Remote Control: off"
             self.b_remote.title = "Turn Remote Control Off" if rh else "Turn Remote Control On"
+            sh = answering(STUDIO_PORT, 1)
+            self.i_studio.title = ("DaVinci Resolve bridge: ON (port %d)" % STUDIO_PORT) if sh else "DaVinci Resolve bridge: off"
+            self.b_studio.title = "Turn DaVinci Resolve Bridge Off" if sh else "Turn DaVinci Resolve Bridge On"
             full = full_control()
             self.i_level.title = "Agent control: FULL (whole screen, scripts, launch options)" if full else \
                 "Agent control: SAFE (Billet windows only)"
@@ -582,6 +736,27 @@ def run_menu():
                 if not ok:
                     rumps.alert("The gateway did not start", msg)
             self.refresh(None)
+
+        def toggle_studio(self, _):
+            d = read_local()
+            if answering(STUDIO_PORT, 1):
+                stop_port(STUDIO_PORT); d["studio_off"] = True
+            else:
+                d["studio_off"] = False
+                ok, msg = start("studio")
+                if not ok:
+                    rumps.alert("The DaVinci Resolve bridge did not start", msg)
+            write_local(d)
+            self.refresh(None)
+
+        def adobe(self, _):
+            done = setup_adobe()
+            rumps.alert("Adobe bridges are set up",
+                        "\n".join(done) + "\n\nPremiere Pro: quit and reopen it, then open Window > Extensions > "
+                        "Billet Premiere (keep that panel open).\n\nAfter Effects: Settings > Scripting & "
+                        "Expressions > turn on 'Allow Scripts to Write Files and Access Network'.\n\nThe first "
+                        "time the agent uses After Effects or Photoshop, macOS asks to let Billet MCP Gateway "
+                        "control it: press OK.")
 
         def toggle_remote(self, _):
             if health(REMOTE_PORT, 1):
@@ -689,13 +864,42 @@ def run_menu():
         def quit(self, _):
             if self.awake and self.awake.poll() is None:
                 self.awake.terminate()
-            stop_port(REMOTE_PORT); stop_port(GATEWAY_PORT)
+            stop_port(REMOTE_PORT); stop_port(STUDIO_PORT); stop_port(GATEWAY_PORT)
             rumps.quit_application()
 
     Menu().run()
 
 
 # ------------------------------------------------------------------ entry
+def python_like(argv):
+    """Inside the app there is no separate python: a helper that starts 'sys.executable -c ...',
+    '-m module' or 'script.py' (the Resolve server does for background jobs) gets this same app,
+    which then behaves like Python instead of opening a second menu-bar icon."""
+    import runpy
+    args = list(argv)
+    while args and args[0] in ("-u", "-I", "-B", "-E", "-s", "-S", "-O", "-X") :
+        args.pop(0)
+    if not args:
+        return False
+    for pth in (str(STUDIO_LIBS), os.getcwd()):          # python puts the current folder first for -c / -m
+        if os.path.isdir(pth) and pth not in sys.path:
+            sys.path.insert(0, pth)
+    if args[0] == "-c" and len(args) > 1:
+        sys.argv = ["-c"] + args[2:]
+        exec(compile(args[1], "<string>", "exec"), {"__name__": "__main__"})
+        return True
+    if args[0] == "-m" and len(args) > 1:
+        sys.argv = [args[1]] + args[2:]
+        runpy.run_module(args[1], run_name="__main__", alter_sys=True)
+        return True
+    if args[0].endswith(".py") and os.path.isfile(args[0]):
+        sys.argv = args
+        sys.path.insert(0, os.path.dirname(os.path.abspath(args[0])))
+        runpy.run_path(args[0], run_name="__main__")
+        return True
+    return False
+
+
 def main():
     argv = sys.argv[1:]
     if argv[:1] == ["--run-gateway"]:
@@ -708,11 +912,27 @@ def main():
         import runpy
         runpy.run_path(str(GATEWAY_DIR / "remote" / "billet_remote_server.py"), run_name="__main__")
         return
+    if argv[:1] == ["--run-studio"]:
+        root = studio_runtime_dir()
+        # like 'python src/server.py' run from the package folder
+        for pth in (str(STUDIO_LIBS), str(root), str(root / "src")):
+            if pth not in sys.path:
+                sys.path.insert(0, pth)
+        os.chdir(root)
+        sys.argv = [str(root / "src" / "server.py")] + argv[1:]
+        import runpy
+        runpy.run_path(str(root / "src" / "server.py"), run_name="__main__")
+        return
+    if python_like(argv):
+        return
     if argv[:1] == ["--selftest"]:
         out = argv[1] if len(argv) > 1 else None
         passed, total, text = selftest(out)
         print(text, end="")
         sys.exit(0 if passed == total else 1)
+    if argv[:1] == ["--setup-adobe"]:
+        print("\n".join(setup_adobe()))
+        return
     if argv[:1] == ["--uninstall"]:
         print("\n".join(uninstall_everything(None)))
         return

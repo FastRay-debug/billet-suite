@@ -11,7 +11,7 @@ permissions:
   contents: write
 env:
   APP: Billet MCP Gateway
-  VERSION: 0.7.0
+  VERSION: 0.8.0
 jobs:
   build-and-test:
     runs-on: macos-15
@@ -34,7 +34,7 @@ jobs:
           mkdir -p out
           cd gateway
           SUM=""
-          for t in test_security.py test_billet_mcp.py test_fl_premiere.py remote/test_remote_scope.py remote/test_billet_remote.py; do
+          for t in test_security.py test_billet_mcp.py test_fl_premiere.py test_mac_adobe.py remote/test_remote_scope.py remote/test_billet_remote.py; do
             n=$(basename $t .py)
             (cd "$(dirname $t)" && $PY "$(basename $t)") > "../out/unit-$n.txt" 2>&1
             SUM="$SUM $n: $(tail -1 ../out/unit-$n.txt) |"
@@ -96,10 +96,20 @@ jobs:
           osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1
           echo "token file: $(stat -f '%Sp' "$HOME/Library/Application Support/Billet Audio Works/MCP/.billet-mcp-token" 2>&1)" >> $N
           TOKEN=$(cat "$HOME/Library/Application Support/Billet Audio Works/MCP/.billet-mcp-token")
+          # DaVinci Resolve bridge: started by the app on port 8000 with the same token
+          for i in $(seq 1 120); do curl -s -o /dev/null http://127.0.0.1:8000/mcp && break; sleep 0.5; done
+          echo "Resolve bridge without token: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/mcp -H 'Content-Type: application/json' -d '{}')" >> $N
+          INIT=$(curl -s -X POST http://127.0.0.1:8000/mcp -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+                 -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' | tr -d '\r' | grep -o '"serverInfo":{[^}]*}')
+          echo "Resolve bridge with token: ${INIT:-NO ANSWER}" >> $N
+          echo "Resolve bridge files written outside the app: $(ls "$HOME/Library/Application Support/Billet Audio Works/MCP/studio-bridge" 2>&1 | tr '\n' ' ')" >> $N
+          echo "app bundle unchanged (signature): $(codesign --verify --deep --strict "/Applications/$APP.app" 2>&1 && echo OK)" >> $N
+          echo "Adobe set-up: $("/Applications/$APP.app/Contents/MacOS/$APP" --setup-adobe 2>&1 | tr '\n' ';')" >> $N
+          echo "Premiere panel: $(ls "$HOME/Library/Application Support/Adobe/CEP/extensions/com.billetaudioworks.premiere" 2>&1 | tr '\n' ' '), PlayerDebugMode 12: $(defaults read com.adobe.CSXS.12 PlayerDebugMode 2>&1)" >> $N
           call() { curl -s -X POST http://127.0.0.1:8001/mcp -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
                     -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}" \
                   | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['result']['content'][0]['text'])" 2>&1; }
-          for c in 'remote_start {}' 'remote_status {}' 'remote_screenshot {}' 'blender_status {}' 'app_launch {"app":"logic","wait_seconds":2}' 'remote_stop {}'; do
+          for c in 'remote_start {}' 'remote_status {}' 'remote_screenshot {}' 'blender_status {}' 'app_launch {"app":"logic","wait_seconds":2}' 'aftereffects_project_info {}' 'photoshop_document_info {}' 'premiere_project_info {}' 'resolve_passthrough {"tool":"resolve_control","arguments":{"action":"get_version"}}' 'remote_stop {}'; do
             name=${c%% *}; args=${c#* }
             call "$name" "$args" > "out/tool-$name.json"
             echo "$name: $(python3 mac/gateway-app/ci_summary.py "out/tool-$name.json" 2>&1 | head -c 700)" >> $N
@@ -110,7 +120,7 @@ jobs:
           pkill -f "/Applications/$APP.app/Contents/MacOS/$APP" ; sleep 2
           {
             echo "uninstall said: $(tr '\n' ';' < out/uninstall.txt)"
-            echo "after uninstall - port 8001 listening: $(lsof -nP -iTCP:8001 -sTCP:LISTEN -t | wc -l | tr -d ' '), port 8002: $(lsof -nP -iTCP:8002 -sTCP:LISTEN -t | wc -l | tr -d ' '), MCP folder: $([ -e "$HOME/Library/Application Support/Billet Audio Works/MCP" ] && echo STILL THERE || echo gone), launch agent: $([ -e "$HOME/Library/LaunchAgents/com.billetaudioworks.mcpgateway.plist" ] && echo STILL THERE || echo gone), Billet processes: $(ps -axo command | grep -c "[B]illet MCP Gateway")"
+            echo "after uninstall - port 8001 listening: $(lsof -nP -iTCP:8001 -sTCP:LISTEN -t | wc -l | tr -d ' '), port 8002: $(lsof -nP -iTCP:8002 -sTCP:LISTEN -t | wc -l | tr -d ' '), port 8000: $(lsof -nP -iTCP:8000 -sTCP:LISTEN -t | wc -l | tr -d ' '), Premiere panel: $([ -e "$HOME/Library/Application Support/Adobe/CEP/extensions/com.billetaudioworks.premiere" ] && echo STILL THERE || echo gone), MCP folder: $([ -e "$HOME/Library/Application Support/Billet Audio Works/MCP" ] && echo STILL THERE || echo gone), launch agent: $([ -e "$HOME/Library/LaunchAgents/com.billetaudioworks.mcpgateway.plist" ] && echo STILL THERE || echo gone), Billet processes: $(ps -axo command | grep -c "[B]illet MCP Gateway")"
           } >> $N
           echo "::notice title=menu-bar app, tools, uninstall::$(tr '\n' '|' < $N)"
           exit 0

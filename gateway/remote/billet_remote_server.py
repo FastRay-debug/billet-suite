@@ -90,7 +90,7 @@ except Exception:                 # Remote Control copied on its own, without th
 ON_MAC = bool(BP and BP.IS_MAC)
 if ON_MAC:
     import billet_remote_mac as MAC
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 DEFAULT_PORT = 8002
 DEFAULT_FPS = 2
 MAX_FPS = 5

@@ -176,7 +176,12 @@ function billet_writeFile(path, text) {
     f.close();
 }
 
+function billet_isMac() { return String($.os).indexOf("Mac") >= 0; }
+var BILLET_SEP = billet_isMac() ? "/" : "\\";
 function billet_jobsDir() {
+    // Windows: %LOCALAPPDATA%\Billet Audio Works\MCP\jobs.
+    // Mac: ~/Library/Application Support/Billet Audio Works/MCP/jobs (Folder.userData).
+    if (billet_isMac()) { return Folder.userData.fsName + "/Billet Audio Works/MCP/jobs"; }
     var base = $.getenv("LOCALAPPDATA");
     if (!base || base === "") { base = Folder.userData.fsName; }
     return base + "\\Billet Audio Works\\MCP\\jobs";
@@ -184,11 +189,11 @@ function billet_jobsDir() {
 
 var BILLET_JOB_PATH = $.getenv("BILLET_PHOTOSHOP_JOB");
 if (!BILLET_JOB_PATH || BILLET_JOB_PATH === "") {
-    BILLET_JOB_PATH = billet_jobsDir() + "\\photoshop_job.json";
+    BILLET_JOB_PATH = billet_jobsDir() + BILLET_SEP + "photoshop_job.json";
 }
 var BILLET_RESULT_PATH = $.getenv("BILLET_PHOTOSHOP_RESULT");
 if (!BILLET_RESULT_PATH || BILLET_PHOTOSHOP_RESULT === "") {
-    BILLET_RESULT_PATH = billet_jobsDir() + "\\photoshop_result.json";
+    BILLET_RESULT_PATH = billet_jobsDir() + BILLET_SEP + "photoshop_result.json";
 }
 
 // ---------------------------------------------------------------------------
