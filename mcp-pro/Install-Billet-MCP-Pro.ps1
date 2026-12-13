@@ -182,7 +182,7 @@ param(
 
 # Installer version - must match Billet-MCP-Pro-Setup.nsi (1.3.7) and the
 # tray status window, so Fast can tell the new build from the old one.
-$script:InstallerVersion = '1.3.11'
+$script:InstallerVersion = '1.3.12'
 
 # --- Bridge port (v1.3.5, Fast: port config setting, default 8000) --------
 $script:BridgePortDefault = 8000
@@ -2183,7 +2183,10 @@ function Test-BridgeVenv {
     param([string]$VenvPython = $venvPython)
     if (-not (Test-Path $VenvPython)) { return $false }
     try {
-        $proc = Start-Process -FilePath $VenvPython -ArgumentList '-c', 'import mcp.server.fastmcp, anyio' -NoNewWindow -PassThru -ErrorAction Stop
+        # v1.3.12: -c code double-quoted (PS 5.1 Start-Process does not quote list args; the old probe ran
+        # python -c import ... as split words, always exit 1) + handle cached so ExitCode is real.
+        $proc = Start-Process -FilePath $VenvPython -ArgumentList '-c', '"import mcp.server.fastmcp, anyio"' -NoNewWindow -PassThru -ErrorAction Stop
+        $null = $proc.Handle
         if (-not $proc.WaitForExit(30000)) {
             try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch { }
             return $false
@@ -2204,6 +2207,7 @@ function Invoke-VenvPip {
     $errLog = Join-Path $env:TEMP 'billet-venv-pip-err.log'
     try {
         $proc = Start-Process -FilePath $pip -ArgumentList $PipArgs -NoNewWindow -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog -ErrorAction Stop
+        $null = $proc.Handle  # v1.3.12: cache the handle so ExitCode is not $null on PS 5.1
     } catch { return $null }
     if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
         try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch { }

@@ -212,7 +212,11 @@ function Ensure-GatewayToken {
         return $false
     }
 }
-function Start-HiddenPs($file, $args) {
+function Start-HiddenPs([string]$file, [string[]]$ExtraArgs) {
+    # v1.3.12: was ($file, $args) with "@(...) + $args" written inside the Start-Process call -
+    # $args is a reserved automatic variable and PowerShell read "+" as a stray positional
+    # argument ("A positional parameter cannot be found that accepts argument +"), so this
+    # function never started anything. The argument list is built first now.
     try {
         # 64-bit host via Sysnative when available (a 32-bit NSIS host
         # maps System32 to SysWOW64, the 32-bit PowerShell - same fix
@@ -220,7 +224,9 @@ function Start-HiddenPs($file, $args) {
         $psi = "$env:SystemRoot\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
         if (-not (Test-Path $psi)) { $psi = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" }
         if (-not (Test-Path $psi)) { $psi = 'powershell.exe' }
-        $p = Start-Process -FilePath $psi -ArgumentList @('-STA','-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File',"`"$file`"") + $args -WindowStyle Hidden -PassThru -ErrorAction Stop
+        $argList = @('-STA','-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File',"`"$file`"")
+        if ($ExtraArgs) { $argList += $ExtraArgs }
+        $p = Start-Process -FilePath $psi -ArgumentList $argList -WindowStyle Hidden -PassThru -ErrorAction Stop
         Log "Started: $file (PID $($p.Id))"
         return $true
     } catch {
@@ -228,13 +234,50 @@ function Start-HiddenPs($file, $args) {
         return $false
     }
 }
-Log '--- Start-After-Install v1.3.1 ---'
+# v1.3.12 UPGRADE RESTART: an install over a running gateway / Remote Control used to keep the OLD
+# process ("already answering - using it"), so the new files only took effect after a reboot. Now:
+# if the running service reports a different version than the file just installed, and the process
+# listening on the port really is that Billet server, stop it so the start below runs the new one.
+# Anything else on the port is left alone. Never fatal.
+function Restart-IfOutdated {
+    param([int]$Port, [string]$ServerPy, [string]$Pattern, [string]$Name)
+    try {
+        $want = $null
+        $m = Select-String -Path $ServerPy -Pattern '^VERSION = "([^"]+)"' -ErrorAction Stop | Select-Object -First 1
+        if ($m) { $want = $m.Matches[0].Groups[1].Value }
+        if (-not $want) { Log "$Name`: no VERSION line in $ServerPy - not checking."; return $false }
+        $have = $null
+        try { $have = (Invoke-RestMethod -Uri "http://127.0.0.1:$Port/health" -TimeoutSec 5 -ErrorAction Stop).version } catch { }
+        if ($have -and $have -eq $want) { return $false }
+        Log "$Name`: running '$have', installed $want - looking for the Billet process on port $Port."
+        $pids = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
+        if ($pids.Count -eq 0) {
+            # fallback: netstat (Get-NetTCPConnection can come back empty in a 32-bit host)
+            foreach ($ln in @(netstat -ano -p tcp 2>$null)) { if ($ln -match (':' + $Port + '\s+\S+\s+LISTENING\s+(\d+)\s*$')) { $pids += [int]$Matches[1] } }
+            $pids = @($pids | Select-Object -Unique)
+        }
+        $conn = $pids
+        $stopped = $false
+        foreach ($procId in $pids) {
+            $w = Get-CimInstance Win32_Process -Filter "ProcessId=$procId" -ErrorAction SilentlyContinue
+            if ($w -and "$($w.CommandLine)" -match $Pattern) {
+                Log "$Name`: running version '$have' differs from the installed $want - restarting it on the new version (PID $procId)."
+                Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+                $stopped = $true
+            } elseif ($w) { Log "$Name`: port $Port is held by $($w.Name) (PID $procId), not by the Billet server - left alone." }
+        }
+        if ($conn.Count -eq 0) { Log "$Name`: no listening process found for port $Port - not restarting." }
+        if ($stopped) { for ($i = 0; $i -lt 20 -and (Test-Port $Port); $i++) { Start-Sleep -Milliseconds 500 } }
+        return ($stopped -and -not (Test-Port $Port))
+    } catch { Log "$Name`: version check skipped ($($_.Exception.Message))."; return $false }
+}
+Log '--- Start-After-Install v1.3.12 ---'
 Log "StartRemote=$StartRemote StartServer=$StartServer Silent=$Silent InstallDir=$installDir"
 if ($Silent) { Log 'Silent mode: finish page never showed, so this is the silent start (same ON defaults as interactive, /NoStart to skip).' }
 if ($StartRemote) {
     $remoteScript = Join-Path $installDir 'mcp\remote\Start-Billet-MCP-Remote.ps1'
     if (-not (Test-Path $remoteScript)) { Log 'Remote Control: not installed (mcp\remote\Start-Billet-MCP-Remote.ps1 missing) - skipped, nothing started.' }
-    elseif (Test-Port 8002) { Log 'Remote Control: already answering on port 8002 - using it, not starting a second copy.' }
+    elseif ((Test-Port 8002) -and -not (Restart-IfOutdated -Port 8002 -ServerPy (Join-Path $installDir 'mcp\remote\billet_remote_server.py') -Pattern 'billet_remote_server\.py' -Name 'Remote Control')) { Log 'Remote Control: already answering on port 8002 (same version) - using it, not starting a second copy.' }
     else {
         Ensure-GatewayToken | Out-Null
         Start-HiddenPs $remoteScript @('-By','Installer','-NonInteractive') | Out-Null
@@ -245,7 +288,7 @@ if ($StartServer) {
     $gatewayScript = Join-Path $installDir 'mcp\Start-Billet-MCP.ps1'
     $gatewayServer = Join-Path $installDir 'mcp\billet_mcp_server.py'
     if ((Test-Path $gatewayScript) -and (Test-Path $gatewayServer)) {
-        if (Test-Port 8001) { Log 'Gateway: already answering on port 8001 - using it, not starting a second copy.' }
+        if ((Test-Port 8001) -and -not (Restart-IfOutdated -Port 8001 -ServerPy $gatewayServer -Pattern 'billet_mcp_server\.py' -Name 'Gateway')) { Log 'Gateway: already answering on port 8001 (same version) - using it, not starting a second copy.' }
         else {
             Ensure-GatewayToken | Out-Null
             Start-HiddenPs $gatewayScript @('-NonInteractive') | Out-Null

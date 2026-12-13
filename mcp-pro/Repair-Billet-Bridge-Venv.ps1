@@ -1,4 +1,5 @@
 # Repair-Billet-Bridge-Venv.ps1
+# 2026-12-12: probe -c code now double-quoted (PS 5.1 Start-Process does not quote args; the old probe always failed).
 # One-click repair for the Billet MCP Pro bridge (port 8000) when the server
 # dies at once with: ModuleNotFoundError: No module named 'anyio'
 # (exit code 1, tray: "Server process exited straight away").
@@ -71,7 +72,7 @@ Write-RepairLog "Repair started. Bridge: $bridgeRoot"
 
 # --- Step 1: probe the import (is the venv actually broken?) ---
 Write-Line 'Step 1: checking whether the venv can import its packages...' 'Gray'
-$probe = Start-Process -FilePath $venvPython -ArgumentList '-c', 'import mcp.server.fastmcp, anyio' -NoNewWindow -Wait -PassThru -ErrorAction SilentlyContinue
+$probe = Start-Process -FilePath $venvPython -ArgumentList '-c', '"import mcp.server.fastmcp, anyio"' -NoNewWindow -Wait -PassThru -ErrorAction SilentlyContinue
 if ($probe -and ($probe.ExitCode -eq 0)) {
     Write-Line 'The venv is HEALTHY - the packages are already there. Nothing to repair.' 'Green'
     Write-Line 'If the server still dies on start, the cause is something else - check the error log the tray names (logs\server-error.log).' 'Yellow'
@@ -125,7 +126,7 @@ if (Test-Path $reqFile) {
 
 # --- Step 4: verify the import now passes ---
 Write-Line 'Step 4: verifying the repair...' 'Gray'
-$probe2 = Start-Process -FilePath $venvPython -ArgumentList '-c', 'import mcp.server.fastmcp, anyio' -NoNewWindow -Wait -PassThru -ErrorAction SilentlyContinue
+$probe2 = Start-Process -FilePath $venvPython -ArgumentList '-c', '"import mcp.server.fastmcp, anyio"' -NoNewWindow -Wait -PassThru -ErrorAction SilentlyContinue
 if ($probe2 -and ($probe2.ExitCode -eq 0)) {
     Write-Line '' 'Gray'
     Write-Line 'REPAIRED - the venv can now import its packages.' 'Green'
