@@ -1,5 +1,19 @@
 # Billet MCP Pro Setup - Changelog
 
+## v1.3.13 (2026-12-13)
+
+**Fix: bridge venv repair works after the venv has been moved**
+- The repair now runs `<venv python> -m pip` instead of `venv\Scripts\pip.exe`. pip.exe has the venv's original
+  Python path baked in, so after the installer moved the venv out of the trailing-space folder the repair died with
+  "Fatal error in launcher" - on exactly the tower history that needed it. Same fix in the installer, the tray
+  (v1.0.22), the standalone Repair-Billet-Bridge-Venv.ps1 and the Desktop starter's self-heal.
+- pip arguments with spaces are quoted. Windows PowerShell 5.1 does not quote Start-Process list items, so
+  `-r <requirements path>` split in two for any Windows user name with a space.
+- A missing pip module is restored with `ensurepip` instead of failing straight away.
+- The installer writes its own pip logs (`billet-install-venv-pip-*.log`) so it no longer overwrites the tray's; Clean Up
+  removes both.
+- From the T-001 review on the Muse-Claude bridge. Needs a tower test before release.
+
 ## v1.3.12 (2026-12-13)
 
 **New: Clean Up built into the installer**

@@ -182,7 +182,7 @@ param(
 
 # Installer version - must match Billet-MCP-Pro-Setup.nsi (1.3.7) and the
 # tray status window, so Fast can tell the new build from the old one.
-$script:InstallerVersion = '1.3.12'
+$script:InstallerVersion = '1.3.13'
 
 # --- Bridge port (v1.3.5, Fast: port config setting, default 8000) --------
 $script:BridgePortDefault = 8000
@@ -2200,13 +2200,19 @@ function Invoke-VenvPip {
     # Returns the exit code, or $null when pip is missing, could not
     # start, or timed out. Stdout/stderr go to temp files so a failure
     # can show the real pip error instead of a bare exit code.
-    param([string]$VenvPython = $venvPython, [string[]]$PipArgs, [int]$TimeoutSeconds = 600)
-    $pip = Join-Path (Split-Path $VenvPython -Parent) 'pip.exe'
-    if (-not (Test-Path $pip)) { return $null }
-    $outLog = Join-Path $env:TEMP 'billet-venv-pip-out.log'
-    $errLog = Join-Path $env:TEMP 'billet-venv-pip-err.log'
+    # v1.3.13: runs "<venv python> -m pip", NOT venv\Scripts\pip.exe. pip.exe is a
+    # launcher with the venv's ORIGINAL python path baked in, so after the installer
+    # moves the venv (trailing-space folder repair) pip.exe dies with "Fatal error in
+    # launcher" and the repair failed on exactly the tower history that needed it.
+    # Args with spaces are quoted: PS 5.1 Start-Process does not quote list items, so
+    # -r <path under a user name with a space> was split into two words.
+    param([string]$VenvPython = $venvPython, [string[]]$PipArgs, [int]$TimeoutSeconds = 600, [string]$Module = 'pip')
+    if (-not (Test-Path $VenvPython)) { return $null }
+    $outLog = Join-Path $env:TEMP 'billet-install-venv-pip-out.log'
+    $errLog = Join-Path $env:TEMP 'billet-install-venv-pip-err.log'
+    $argList = @('-m', $Module) + @($PipArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
     try {
-        $proc = Start-Process -FilePath $pip -ArgumentList $PipArgs -NoNewWindow -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog -ErrorAction Stop
+        $proc = Start-Process -FilePath $VenvPython -ArgumentList $argList -NoNewWindow -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog -ErrorAction Stop
         $null = $proc.Handle  # v1.3.12: cache the handle so ExitCode is not $null on PS 5.1
     } catch { return $null }
     if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
@@ -2220,7 +2226,7 @@ function Get-VenvPipErrorTail {
     # Last non-empty lines of the pip error log, for a plain-language
     # failure message. Empty string when there is nothing to show.
     param([int]$Lines = 5)
-    $errLog = Join-Path $env:TEMP 'billet-venv-pip-err.log'
+    $errLog = Join-Path $env:TEMP 'billet-install-venv-pip-err.log'  # v1.3.13: own name, the tray keeps billet-venv-pip-*
     if (-not (Test-Path $errLog)) { return '' }
     $lines = @(Get-Content $errLog -ErrorAction SilentlyContinue | Where-Object { $_.Trim() -ne '' } | Select-Object -Last $Lines)
     if ($lines.Count -eq 0) { return '' }
@@ -2235,9 +2241,16 @@ function Repair-BridgeVenv {
     # Verifies with the import probe afterwards - a pip exit 0 that
     # still cannot import is still a failure, not a success.
     param([string]$VenvPython = $venvPython, [string]$BridgeRoot = $mcpRoot)
-    $pip = Join-Path (Split-Path $VenvPython -Parent) 'pip.exe'
-    if (-not (Test-Path $pip)) {
-        throw "Bridge venv repair: pip.exe is missing from the venv ($pip) - the venv itself is broken, not just empty. Full bridge setup is needed (rename the davinci-resolve-mcp folder aside and re-run the installer)."
+    if (-not (Test-Path $VenvPython)) {
+        throw "Bridge venv repair: the venv Python is missing ($VenvPython) - the venv itself is broken, not just empty. Full bridge setup is needed (rename the davinci-resolve-mcp folder aside and re-run the installer)."
+    }
+    # v1.3.13: no pip.exe check (pip runs as python -m pip). If the pip module itself
+    # is gone, restore it with ensurepip before giving up.
+    if ((Invoke-VenvPip -VenvPython $VenvPython -PipArgs @('--version') -TimeoutSeconds 60) -ne 0) {
+        $null = Invoke-VenvPip -VenvPython $VenvPython -Module 'ensurepip' -PipArgs @('--upgrade') -TimeoutSeconds 300
+        if ((Invoke-VenvPip -VenvPython $VenvPython -PipArgs @('--version') -TimeoutSeconds 60) -ne 0) {
+            throw "Bridge venv repair: pip is missing from the venv and ensurepip could not restore it. Full bridge setup is needed (rename the davinci-resolve-mcp folder aside and re-run the installer)."
+        }
     }
     Write-Host '    [venv-repair] Bridge venv is missing its Python packages - installing them now (needs internet, a few minutes)...' -ForegroundColor Yellow
     $code = Invoke-VenvPip -VenvPython $VenvPython -PipArgs @('install', 'mcp[cli]>=1.30,<2')
@@ -2621,7 +2634,7 @@ $batLines += @(
     ('"' + $venvPython + '" -c "import mcp.server.fastmcp, anyio" 2>nul'),
     'if errorlevel 1 (',
     '  echo Bridge Python packages are missing - installing them now (one time, needs internet)...',
-    ('  "' + $venvPip + '" install "mcp[cli]>=1.30,<2" "pyaaf2>=1.7.1"'),
+    ('  "' + $venvPython + '" -m pip install "mcp[cli]>=1.30,<2" "pyaaf2>=1.7.1"'),  # v1.3.13: python -m pip (pip.exe breaks after a venv move)
     '  if errorlevel 1 echo WARNING: package install failed - the server will probably fail to start. Check your internet connection and run this starter again.',
     ')',
     ('"' + $venvPython + '" "' + $serverPy + '" --transport streamable-http --host 0.0.0.0 --port %BILLET_BRIDGE_PORT%'),

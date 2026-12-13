@@ -60,7 +60,6 @@ if (-not $bridgeRoot) {
 }
 
 $venvPython = Join-Path $bridgeRoot 'venv\Scripts\python.exe'
-$venvPip = Join-Path $bridgeRoot 'venv\Scripts\pip.exe'
 $reqFile = Join-Path $bridgeRoot 'requirements.txt'
 $logDir = Join-Path $bridgeRoot 'logs'
 $logFile = Join-Path $logDir 'bridge-venv-repair.log'
@@ -86,17 +85,29 @@ Write-Line 'The venv is BROKEN - the import fails. Repairing it now...' 'Yellow'
 Write-RepairLog 'Probe failed - venv is broken, repairing.'
 
 # --- Step 2: install the packages ---
-if (-not (Test-Path $venvPip)) {
-    Write-Line "pip.exe is missing from the venv ($venvPip) - the venv itself is broken, not just empty." 'Red'
+# 2026-12-13 (v1.3.13): pip runs as "<venv python> -m pip", not pip.exe - pip.exe has the
+# venv's original python path baked in and dies after the venv is moved. A missing pip
+# module is restored with ensurepip first.
+# EAP is 'Stop' in this script; on PS 5.1 redirected native stderr becomes an error
+# record and would THROW here instead of falling through to ensurepip - so relax it.
+$eapSaved = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+$pipOk = $false
+try {
+    & $venvPython -m pip --version *> $null; $pipOk = ($LASTEXITCODE -eq 0)
+    if (-not $pipOk) { & $venvPython -m ensurepip --upgrade *> $null; & $venvPython -m pip --version *> $null; $pipOk = ($LASTEXITCODE -eq 0) }
+} catch { $pipOk = $false }
+$ErrorActionPreference = $eapSaved
+if (-not $pipOk) {
+    Write-Line "pip is missing from the venv and ensurepip could not restore it - the venv itself is broken, not just empty." 'Red'
     Write-Line 'Fix: rename the davinci-resolve-mcp folder aside (to davinci-resolve-mcp.old), then run Billet-MCP-Pro-Setup.exe again so setup rebuilds it. Your old folder is NOT deleted.' 'Yellow'
-    Write-RepairLog 'FAILED: pip.exe missing from the venv.'
+    Write-RepairLog 'FAILED: pip missing from the venv, ensurepip could not restore it.'
     Write-Host ''
     Write-Host 'Press any key to close...'
     [void][System.Console]::ReadKey($true)
     exit 1
 }
 Write-Line 'Step 2: installing mcp[cli] (this downloads from PyPI - a few minutes)...' 'Gray'
-& $venvPip install 'mcp[cli]>=1.30,<2'
+& $venvPython -m pip install 'mcp[cli]>=1.30,<2'
 if ($LASTEXITCODE -ne 0) {
     Write-Line "pip install mcp[cli] failed (exit code $LASTEXITCODE)." 'Red'
     Write-Line 'Check your internet connection and run this script again. If it keeps failing, the pip error above is the real reason.' 'Yellow'
@@ -109,7 +120,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Line 'mcp[cli] installed.' 'Green'
 if (Test-Path $reqFile) {
     Write-Line 'Step 3: installing requirements.txt (pyaaf2 + the same mcp pin)...' 'Gray'
-    & $venvPip install -r $reqFile
+    & $venvPython -m pip install -r $reqFile
     if ($LASTEXITCODE -ne 0) {
         Write-Line "pip install -r requirements.txt failed (exit code $LASTEXITCODE)." 'Red'
         Write-Line 'Check your internet connection and run this script again.' 'Yellow'

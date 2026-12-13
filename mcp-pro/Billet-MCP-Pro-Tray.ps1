@@ -1,6 +1,7 @@
 # Billet-MCP-Pro-Tray.ps1
 # System tray app for Fast's Studio Billet MCP Pro bridge (tower).
 #
+# - Version 1.0.22 (2026-12-13): venv repair runs "<venv python> -m pip" instead of venv\Scripts\pip.exe (pip.exe has the venv's original python path baked in, so after the installer moved the venv the repair died with 'Fatal error in launcher'); pip args with spaces are quoted (PS 5.1 Start-Process does not quote list items, so -r <path with a space> split); a missing pip module is restored with ensurepip instead of failing.
 # - Version 1.0.21 (2026-12-13): menu skin Add-Type now references System.Windows.Forms + System.Drawing (fixes 'Forms does not exist' on every start); Start-Server sets DAVINCI_MCP_ALLOWED_HOSTS (tower names, MagicDNS name, Tailscale + LAN IPv4) so DNS-rebinding protection stays on for the 0.0.0.0 bind and Tailscale Serve hosts are accepted.
 # - Version 1.0.20 (2026-12-12): EXIT-CODE FIX. Start-Process -PassThru on Windows PowerShell 5.1 returns ExitCode = $null unless the process handle is read first, so Test-BridgeVenv always said the venv was broken and Invoke-VenvPip always said pip 'timed out or could not start' even when pip succeeded (tray-server.log 17:21:41 vs a successful billet-venv-pip-out.log). Fix: read .Handle right after every Start-Process whose ExitCode is used. SECOND BUG: Start-Process on PS 5.1 does not quote -ArgumentList items, so the venv probe ran python -c import mcp.server.fastmcp, anyio (split words, SyntaxError, exit 1) and called a healthy venv broken; the -c code is now wrapped in double quotes.
 # - Version 1.0.19 (2026-12-11): BRIDGE VENV HEALTH + REPAIR + REAL ERROR (Fast's tower, tray v1.0.18 screenshot: "Server process exited straight away (exit code 1)"). ROOT CAUSE, read from the real server-error.log on the tower: the bridge venv existed but its site-packages held ONLY pip - no mcp, no anyio - so server.py died at import with ModuleNotFoundError: No module named 'anyio'. Start-Server only checked that server.py + venv Python EXIST, launched, and reported exit code 1 with no diagnosis. FIX: Test-BridgeVenv (real import probe) runs before every start; a broken venv is repaired in place with pip (upstream install.py's own packages: mcp[cli]>=1.30,<2 + pyaaf2) instead of launching a server that will die; when a start still fails at once, the status window now shows the last error line from server-error.log (e.g. the ModuleNotFoundError) instead of only "check the error log". Repair is attempted once per tray session - a failed repair is remembered and reported, never retried in a loop by the watchdog.
@@ -169,7 +170,7 @@ $ErrorActionPreference = 'Continue'
 #   is skipped while the 3D look is active (the 3D header is the banner). The token is
 #   still shown in full in the live window (Fast copies it) - screenshots saved to the
 #   workspace must have the token box redacted.
-$script:TrayVersion = '1.0.21'
+$script:TrayVersion = '1.0.22'
 
 # --- Paths (resolved at runtime from environment variables only) -------------
 # No user/machine-specific paths are baked in: this is a Billet Audio Works
@@ -1065,13 +1066,16 @@ function Invoke-VenvPip {
     # it runs so the tray / status window stays responsive, with a
     # timeout. Returns the exit code, or $null when pip is missing,
     # could not start, or timed out.
-    param([string[]]$PipArgs, [int]$TimeoutSeconds = 600)
-    $pip = Join-Path (Split-Path $venvPython -Parent) 'pip.exe'
-    if (-not (Test-Path $pip)) { return $null }
+    # v1.0.22: "<venv python> -m pip" instead of pip.exe (pip.exe has the venv's original
+    # python path baked in and breaks after the venv is moved); args with spaces quoted
+    # (PS 5.1 Start-Process does not quote list items).
+    param([string[]]$PipArgs, [int]$TimeoutSeconds = 600, [string]$Module = 'pip')
+    if (-not (Test-Path $venvPython)) { return $null }
     $outLog = Join-Path $env:TEMP 'billet-venv-pip-out.log'
     $errLog = Join-Path $env:TEMP 'billet-venv-pip-err.log'
+    $argList = @('-m', $Module) + @($PipArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
     try {
-        $proc = Start-Process -FilePath $pip -ArgumentList $PipArgs -WindowStyle Hidden -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog -ErrorAction Stop
+        $proc = Start-Process -FilePath $venvPython -ArgumentList $argList -WindowStyle Hidden -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog -ErrorAction Stop
         $null = $proc.Handle  # v1.0.20: cache the handle so ExitCode is not `$null on Windows PowerShell 5.1
     } catch { return $null }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
@@ -1102,10 +1106,17 @@ function Repair-BridgeVenv {
     # Returns $true on success (import probe passes afterwards), $false
     # on failure - never throws, never pops up; the caller logs the
     # reason and tells Fast plainly in the status window.
-    $pip = Join-Path (Split-Path $venvPython -Parent) 'pip.exe'
-    if (-not (Test-Path $pip)) {
-        Write-TrayLog "VENV REPAIR FAILED: pip.exe is missing from the venv ($pip) - the venv itself is broken, not just empty. Full bridge setup is needed."
+    if (-not (Test-Path $venvPython)) {
+        Write-TrayLog "VENV REPAIR FAILED: the venv Python is missing ($venvPython) - the venv itself is broken, not just empty. Full bridge setup is needed."
         return $false
+    }
+    # v1.0.22: pip runs as python -m pip; restore a missing pip module with ensurepip.
+    if ((Invoke-VenvPip -PipArgs @('--version') -TimeoutSeconds 60) -ne 0) {
+        $null = Invoke-VenvPip -Module 'ensurepip' -PipArgs @('--upgrade') -TimeoutSeconds 300
+        if ((Invoke-VenvPip -PipArgs @('--version') -TimeoutSeconds 60) -ne 0) {
+            Write-TrayLog 'VENV REPAIR FAILED: pip is missing from the venv and ensurepip could not restore it. Full bridge setup is needed.'
+            return $false
+        }
     }
     Write-TrayLog 'VENV REPAIR: bridge venv is missing its Python packages - installing mcp[cli] + pyaaf2 now (needs internet, a few minutes).'
     $script:startFailureReason = 'Bridge venv is missing its Python packages - repairing it now (installing mcp[cli] + pyaaf2, needs internet, a few minutes)...'

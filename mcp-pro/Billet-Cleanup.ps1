@@ -38,7 +38,7 @@ function Get-Leftovers {
     function Add-Item { param([string]$Path, [string]$Why) if (Test-Path -LiteralPath $Path) { $found.Add([pscustomobject]@{ Path = $Path; Why = $Why; Kind = 'path' }) } }
 
     # temp files from installs and venv repairs
-    foreach ($n in 'billet-venv-pip-out.log', 'billet-venv-pip-err.log', 'billet-mcp-constraints.txt') { Add-Item (Join-Path $env:TEMP $n) 'temp file from a venv repair' }
+    foreach ($n in 'billet-venv-pip-out.log', 'billet-venv-pip-err.log', 'billet-install-venv-pip-out.log', 'billet-install-venv-pip-err.log', 'billet-mcp-constraints.txt') { Add-Item (Join-Path $env:TEMP $n) 'temp file from a venv repair' }
     Get-ChildItem $env:TEMP -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'Billet-MCP-Pro*' -or $_.Name -like 'billet-install-*' } | ForEach-Object { Add-Item $_.FullName 'temp leftover from an earlier install' }
 
     # dead sync scratch from interrupted bridge updates
