@@ -44,8 +44,10 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $products = @{
-    Pro    = @{ SetupName = 'Billet-MCP-Pro-Setup.exe'; Version = '1.3.5' }
-    Editor = @{ SetupName = 'Billet-Editor-Setup.exe'; Version = '1.0.13' }
+    # v1.3.12: LogsFolder is the real install folder name (was Get-BilletLogsDir -ProductName 'Pro',
+    # which looked in 'Billet Audio Works\Pro\logs' - a folder that never exists - so no log was ever found).
+    Pro    = @{ SetupName = 'Billet-MCP-Pro-Setup.exe'; Version = '1.3.12'; LogsFolder = 'Billet Pro' }
+    Editor = @{ SetupName = 'Billet-Editor-Setup.exe'; Version = '1.0.13'; LogsFolder = 'Editor' }
 }
 $info = $products[$Product]
 function Get-BilletLogsDir {
@@ -60,7 +62,7 @@ function Get-BilletLogsDir {
     if (-not $base) { $base = [System.IO.Path]::GetTempPath() }
     return (Join-Path $base "Billet Audio Works\$ProductName\logs")
 }
-$info.LogsDir = Get-BilletLogsDir -ProductName $Product
+$info.LogsDir = Get-BilletLogsDir -ProductName $info.LogsFolder
 
 function Find-SetupExe {
     param([string]$Wanted, [string]$Given)
@@ -106,6 +108,7 @@ if ($StartRemote) { $setupArgs += '/StartRemote' }
 if ($StartServer) { $setupArgs += '/StartServer' }
 Write-Host "SILENT ARGS: $($setupArgs -join ' ') (default: Remote Control + server start, unless -NoStart)"
 $proc = Start-Process -FilePath $setupPath -ArgumentList $setupArgs -PassThru -ErrorAction Stop
+$null = $proc.Handle  # v1.3.12: cache the handle, or ExitCode comes back blank on PS 5.1
 $finished = $proc.WaitForExit($TimeoutMinutes * 60 * 1000)
 $exitCode = $null
 $timedOut = $false

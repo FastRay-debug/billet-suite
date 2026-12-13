@@ -801,6 +801,7 @@ Section "Billet MCP Gateway - all 13 apps (port 8001)" SecBilletMCPGateway
   AddSize 300
   SetOutPath "$INSTDIR\mcp"
   File "..\mcp\billet_mcp_server.py"
+  File "..\mcp\billet_platform.py"  ; gateway 0.8.0 imports it at start - without it the gateway crashes (ModuleNotFoundError)
   File "..\mcp\billet_blender_addon.py"
   File "..\mcp\billet_mcp_config.json"
   File "..\mcp\tools.json"

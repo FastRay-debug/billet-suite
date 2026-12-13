@@ -1,6 +1,8 @@
 # Billet-MCP-Pro-Tray.ps1
 # System tray app for Fast's Studio Billet MCP Pro bridge (tower).
 #
+# - Version 1.0.21 (2026-12-13): menu skin Add-Type now references System.Windows.Forms + System.Drawing (fixes 'Forms does not exist' on every start); Start-Server sets DAVINCI_MCP_ALLOWED_HOSTS (tower names, MagicDNS name, Tailscale + LAN IPv4) so DNS-rebinding protection stays on for the 0.0.0.0 bind and Tailscale Serve hosts are accepted.
+# - Version 1.0.20 (2026-12-12): EXIT-CODE FIX. Start-Process -PassThru on Windows PowerShell 5.1 returns ExitCode = $null unless the process handle is read first, so Test-BridgeVenv always said the venv was broken and Invoke-VenvPip always said pip 'timed out or could not start' even when pip succeeded (tray-server.log 17:21:41 vs a successful billet-venv-pip-out.log). Fix: read .Handle right after every Start-Process whose ExitCode is used. SECOND BUG: Start-Process on PS 5.1 does not quote -ArgumentList items, so the venv probe ran python -c import mcp.server.fastmcp, anyio (split words, SyntaxError, exit 1) and called a healthy venv broken; the -c code is now wrapped in double quotes.
 # - Version 1.0.19 (2026-12-11): BRIDGE VENV HEALTH + REPAIR + REAL ERROR (Fast's tower, tray v1.0.18 screenshot: "Server process exited straight away (exit code 1)"). ROOT CAUSE, read from the real server-error.log on the tower: the bridge venv existed but its site-packages held ONLY pip - no mcp, no anyio - so server.py died at import with ModuleNotFoundError: No module named 'anyio'. Start-Server only checked that server.py + venv Python EXIST, launched, and reported exit code 1 with no diagnosis. FIX: Test-BridgeVenv (real import probe) runs before every start; a broken venv is repaired in place with pip (upstream install.py's own packages: mcp[cli]>=1.30,<2 + pyaaf2) instead of launching a server that will die; when a start still fails at once, the status window now shows the last error line from server-error.log (e.g. the ModuleNotFoundError) instead of only "check the error log". Repair is attempted once per tray session - a failed repair is remembered and reported, never retried in a loop by the watchdog.
 # - Runs the MCP server in the background with NO black console window.
 # - Lives in the Windows system tray (bottom-right).
@@ -167,7 +169,7 @@ $ErrorActionPreference = 'Continue'
 #   is skipped while the 3D look is active (the 3D header is the banner). The token is
 #   still shown in full in the live window (Fast copies it) - screenshots saved to the
 #   workspace must have the token box redacted.
-$script:TrayVersion = '1.0.19'
+$script:TrayVersion = '1.0.21'
 
 # --- Paths (resolved at runtime from environment variables only) -------------
 # No user/machine-specific paths are baked in: this is a Billet Audio Works
@@ -501,7 +503,7 @@ function Set-BilletMenuSkin {
     try {
         if ($script:BilletMenuSkinApplied -ne $script:BilletSkinName) {
             if (-not $script:BilletMenuColorsLoaded) {
-                Add-Type -TypeDefinition $script:BilletMenuColorsCode -ErrorAction Stop
+                Add-Type -TypeDefinition $script:BilletMenuColorsCode -ReferencedAssemblies System.Windows.Forms, System.Drawing -ErrorAction Stop  # v1.0.21: Forms/Drawing references
                 $script:BilletMenuColorsLoaded = $true
             }
             $colors = New-Object BilletMenuColors($s.MenuBg, $s.Border, $s.SelBg, $s.Accent, $s.Border, $s.Accent)
@@ -1048,7 +1050,8 @@ function Test-BridgeVenv {
     # probe hangs (>30 s). No UI, no pop-up - the caller decides.
     if (-not (Test-Path $venvPython)) { return $false }
     try {
-        $proc = Start-Process -FilePath $venvPython -ArgumentList '-c', 'import mcp.server.fastmcp, anyio' -WindowStyle Hidden -PassThru -ErrorAction Stop
+        $proc = Start-Process -FilePath $venvPython -ArgumentList '-c', '"import mcp.server.fastmcp, anyio"' -WindowStyle Hidden -PassThru -ErrorAction Stop
+        $null = $proc.Handle  # v1.0.20: cache the handle so ExitCode is not `$null on Windows PowerShell 5.1
         if (-not $proc.WaitForExit(30000)) {
             try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch { }
             return $false
@@ -1069,6 +1072,7 @@ function Invoke-VenvPip {
     $errLog = Join-Path $env:TEMP 'billet-venv-pip-err.log'
     try {
         $proc = Start-Process -FilePath $pip -ArgumentList $PipArgs -WindowStyle Hidden -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog -ErrorAction Stop
+        $null = $proc.Handle  # v1.0.20: cache the handle so ExitCode is not `$null on Windows PowerShell 5.1
     } catch { return $null }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while (-not $proc.HasExited) {
@@ -1221,6 +1225,25 @@ function Start-Server {
         Write-TrayLog "server.log still locked by the dying server; using $outLog for this start."
     }
     $env:DAVINCI_MCP_HOST = '0.0.0.0'
+    # v1.0.21: keep DNS-rebinding protection ON for the 0.0.0.0 bind by listing every name/IP clients
+    # use to reach the bridge (tower names, MagicDNS name for Tailscale Serve, Tailscale + LAN IPs).
+    # An already-set DAVINCI_MCP_ALLOWED_HOSTS (user or machine env) wins.
+    if (-not $env:DAVINCI_MCP_ALLOWED_HOSTS) {
+        try {
+            $ahNames = New-Object System.Collections.Generic.List[string]
+            foreach ($n in @($env:COMPUTERNAME.ToLower())) { if ($n) { $ahNames.Add($n) } }
+            $tsExe = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
+            if (Test-Path $tsExe) {
+                $tsj = (& $tsExe status --json 2>$null) | Out-String | ConvertFrom-Json
+                $dns = "$($tsj.Self.DNSName)".TrimEnd('.')
+                if ($dns) { $ahNames.Add($dns); $ahNames.Add(($dns -split '\.')[0]) }
+                foreach ($ip in @($tsj.Self.TailscaleIPs)) { if ($ip -and $ip -notmatch ':') { $ahNames.Add($ip) } }
+            }
+            Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.AddressState -eq 'Preferred' } | ForEach-Object { $ahNames.Add($_.IPAddress) }
+            $ah = ($ahNames | Where-Object { $_ } | Select-Object -Unique) -join ','
+            if ($ah) { $env:DAVINCI_MCP_ALLOWED_HOSTS = $ah; Write-TrayLog "Bridge allowed hosts: $ah" }
+        } catch { Write-TrayLog "Could not build DAVINCI_MCP_ALLOWED_HOSTS ($($_.Exception.Message)) - bridge keeps its default." }
+    }
     # Fixed token: if the token file exists, the server uses that token
     # every start (Muse connects automatically after the one-time send).
     # Otherwise the server generates a new token each start.
@@ -1244,6 +1267,7 @@ function Start-Server {
                 $proc = Start-Process -FilePath $exe `
                     -ArgumentList "`"$serverPy`"", '--transport', 'streamable-http', '--host', '0.0.0.0', '--port', "$($script:BridgePort)" `
                     -WindowStyle Hidden -RedirectStandardOutput $outLog -RedirectStandardError $outErr -PassThru
+                $null = $proc.Handle  # v1.0.20: cache the handle so ExitCode is real
                 # Wait up to 3 s for it to stay alive, pumping UI messages
                 # so the tray / status window does not freeze while we wait.
                 for ($i = 0; $i -lt 6; $i++) {
@@ -1524,6 +1548,7 @@ function Fix-BlenderAddon {
     Write-TrayLog "Fix Blender add-on: running $scriptPath (close Blender first if it is open - it may overwrite the saved preferences on exit)."
     try {
         $p = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$scriptPath`"", '-NonInteractive' -PassThru -NoNewWindow -ErrorAction Stop
+        $null = $p.Handle  # v1.0.20: cache the handle so ExitCode is real
         if (-not $p.WaitForExit(300000)) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { }; Write-TrayLog 'Fix Blender add-on timed out after 5 minutes.'; return $false }
         if ($p.ExitCode -eq 0) { Write-TrayLog 'Fix Blender add-on: installed + enabled + verified. Open Blender and its 9877 server starts itself.'; return $true }
         Write-TrayLog "Fix Blender add-on finished with exit code $($p.ExitCode) - see logs\blender-addon-install-*.log for the real reason."
@@ -1570,6 +1595,7 @@ function Fix-VirtualDisplay {
     Write-TrayLog "Install virtual display driver: running $scriptPath elevated (UAC prompt - a driver install needs admin)."
     try {
         $p = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$scriptPath`"", '-NonInteractive' -PassThru -Verb RunAs -WindowStyle Hidden -ErrorAction Stop
+        $null = $p.Handle  # v1.0.20: cache the handle so ExitCode is real
         if (-not $p.WaitForExit(600000)) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { }; Write-TrayLog 'Install virtual display driver timed out after 10 minutes.'; return $false }
         if ($p.ExitCode -eq 0 -or $p.ExitCode -eq 1) { Write-TrayLog 'Install virtual display driver: installed + verified (or already installed). Remote Control screenshots now have a display to read with the monitor off.'; return $true }
         Write-TrayLog "Install virtual display driver finished with exit code $($p.ExitCode) - see logs\virtual-display-install-*.log for the real reason."
