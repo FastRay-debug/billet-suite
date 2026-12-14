@@ -8,7 +8,7 @@
 import json, os, re, subprocess, sys, threading, time, urllib.parse, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 APP = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 RES = getattr(sys, "_MEIPASS", APP)
 DATA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Billet Audio Works", "Footage Finder")
@@ -100,6 +100,8 @@ class H(BaseHTTPRequestHandler):
                                      capture_output=True, text=True, timeout=20, creationflags=NOWIN).stdout.strip()
                 return self._send(200, json.dumps({"seconds": float(out)}).encode(), "application/json")
             except Exception: return self._send(200, b'{"seconds":0}', "application/json")
+        if p == "/viewer":
+            return self._send(200, VIEWER_HTML.encode(), "text/html; charset=utf-8")
         if p == "/playable":
             path = (q.get("p") or [""])[0]
             if path.lower() not in known_paths(): return self._send(403)
@@ -578,7 +580,37 @@ def rebuild():
         open(os.path.join(settings()["scan"], "my_picks.js"), "w", encoding="utf-8").write("window.SAVED=" + json.dumps(s, ensure_ascii=False) + ";\n")
         print(f"App saves carried into my_picks.js: {len(s.get('picks', {}))} picks, {len(s.get('names', {}))} people names, {len(s.get('tags', {}))} clips tagged by hand")
 
+VIEWER_HTML = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+video{width:100%;height:100%;object-fit:contain;background:#000}#h{position:fixed;top:12px;right:16px;color:#888;font:13px sans-serif;opacity:.0;transition:opacity .4s}
+body:hover #h{opacity:1}</style></head><body><video id="v" autoplay playsinline></video><div id="h">Esc closes · Space play/pause · ← → 10 s</div><script>
+const q=new URLSearchParams(location.search),p=q.get("p"),t=+q.get("t")||0,an=+q.get("ana")||1,v=document.getElementById("v");
+let off=0,conv=false;const conv0=s=>{conv=true;off=s;v.src="/convert?p="+encodeURIComponent(p)+"&t="+s.toFixed(1);v.play().catch(()=>{})};
+if(an!==1){v.style.objectFit="fill";const fit=()=>{if(!v.videoWidth)return;const ar=v.videoWidth/v.videoHeight*an;let w=innerWidth,h=w/ar;if(h>innerHeight){h=innerHeight;w=h*ar}
+v.style.width=w+"px";v.style.height=h+"px";v.style.margin=((innerHeight-h)/2)+"px auto";v.style.display="block"};v.addEventListener("loadedmetadata",fit);addEventListener("resize",fit)}
+fetch("/playable?p="+encodeURIComponent(p)).then(r=>r.json()).then(j=>{if(!j.direct)conv0(t);else{v.src="/video?p="+encodeURIComponent(p);v.onloadedmetadata=()=>{v.currentTime=t;v.play().catch(()=>{})}}});
+const pos=()=>conv?off+v.currentTime:v.currentTime;
+addEventListener("keydown",e=>{if(e.key==="Escape"||e.code==="Backquote"){window.pywebview&&window.pywebview.api.close_viewer()}
+else if(e.key===" "){e.preventDefault();v.paused?v.play():v.pause()}else if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const n=Math.max(0,pos()+(e.key==="ArrowRight"?10:-10));conv?conv0(n):v.currentTime=n}});
+</script></body></html>"""
+VIEWER = {"w": None}; BASE = {"url": ""}
 class Api:   # functions the page can call through pywebview
+    def second_screen(self, path, t=0, ana=1):
+        # Ctrl+~ : play this clip full screen on the second monitor (the main window keeps working)
+        import webview
+        if path.lower() not in known_paths(): return "not in catalogue"
+        scr = webview.screens if hasattr(webview, "screens") else []
+        if len(scr) < 2: return "one screen"
+        self.close_viewer()
+        url = f"{BASE['url']}viewer?p={urllib.parse.quote(path)}&t={float(t):.1f}&ana={float(ana)}"
+        VIEWER["w"] = webview.create_window("Footage Finder - second screen", url, screen=scr[1], fullscreen=True, background_color="#000000", js_api=self)
+        return "ok"
+    def close_viewer(self):
+        w = VIEWER.get("w")
+        if w:
+            VIEWER["w"] = None
+            try: w.destroy()
+            except Exception: pass
+        return True
     def fullscreen(self, on=True):
         import webview
         w = webview.windows[0]
@@ -601,7 +633,7 @@ def main():
         while True: time.sleep(3600)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), H); port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://127.0.0.1:{port}/"; BASE["url"] = url
     if "--serve" in sys.argv:   # test mode: just the server
         print(url, flush=True); open(os.path.join(DATA, "test_port.txt"), "w").write(str(port))
         while True: time.sleep(3600)

@@ -1,5 +1,9 @@
 # Footage Finder changelog
 
+## 1.1.3 - 2026-12-14
+- ~ (tilde) = full screen; Ctrl+~ (or ⧉) = full screen on your second monitor while the main window keeps working
+  (Esc or ~ there closes it; Space and ← → work there too; anamorphic and camera formats play there as well).
+
 ## 1.1.2 - 2026-12-14
 - Plays every camera format: each file is checked first; FX30 XAVC HS / S-I (10-bit 4:2:2 HEVC/H.264), MTS, MXF, ProRes, AVI
   are converted as they play (on the NVIDIA video chip when there), with a full-length bar and seeking.

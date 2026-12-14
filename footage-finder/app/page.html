@@ -266,7 +266,7 @@
       <datalist id="placeList"></datalist>
       <datalist id="nameList"></datalist>
       <textarea id="noteBox" placeholder="Notes for this clip (who's in it, the story, which chapter)… saved automatically"></textarea>
-      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>Space</kbd> play/pause, <kbd>J</kbd> <kbd>L</kbd> back/forward 10 s, <kbd>←</kbd> <kbd>→</kbd> previous/next clip, <kbd>S</kbd> pick, <kbd>Del</kbd> remove from library (file kept), <kbd>H</kbd> hide as adult, <kbd>F</kbd> full screen, <kbd>1</kbd>–<kbd>9</kbd> flags, <kbd>I</kbd> <kbd>O</kbd> in/out (<kbd>X</kbd> clears), <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom (or wheel / pinch on the picture, drag to move), <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Esc</kbd> close.</div>
+      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>Space</kbd> play/pause, <kbd>J</kbd> <kbd>L</kbd> back/forward 10 s, <kbd>←</kbd> <kbd>→</kbd> previous/next clip, <kbd>S</kbd> pick, <kbd>Del</kbd> remove from library (file kept), <kbd>H</kbd> hide as adult, <kbd>F</kbd> or <kbd>~</kbd> full screen, <kbd>Ctrl</kbd>+<kbd>~</kbd> full screen on the 2nd monitor, <kbd>1</kbd>–<kbd>9</kbd> flags, <kbd>I</kbd> <kbd>O</kbd> in/out (<kbd>X</kbd> clears), <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom (or wheel / pinch on the picture, drag to move), <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Esc</kbd> close.</div>
     </div>
   </div>
 </div>
@@ -581,6 +581,14 @@
   $("mWho").addEventListener("click", e => { const x = e.target.dataset && e.target.dataset.x; if (!x) return; const r = C[list[current]];
     nextLabel = `Untagged ${x} from ${r[3]}`; tags[r[0]] = (tags[r[0]] || []).filter(n => n !== x); if (!tags[r[0]].length) delete tags[r[0]]; store.set("ff_tags", tags); refreshNames(); drawWho(r); });
   $("backBtn").onclick = () => close();
+  // Ctrl+~ : full screen on the second monitor (Windows app)
+  async function sendSecond() {
+    const r = C[list[current]]; if (!r || !P) return;
+    if (!(window.pywebview && window.pywebview.api.second_screen)) return toast("Second monitor works in the Footage Finder Windows app");
+    const t = P.pos(); const res = await window.pywebview.api.second_screen(r[0], t, anaOf(r).f);
+    if (res === "one screen") return toast("Only one monitor found – ~ plays full screen here instead");
+    if (res === "ok") { P.v.pause(); toast("Playing on your second monitor (Esc or ~ there closes it)"); } else toast("Couldn't open the second screen: " + res);
+  }
   addEventListener("popstate", () => { if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; } if ($("modal").classList.contains("open")) close(true); });
   function close(fromBack) { if (fromBack !== true && $("modal").classList.contains("open") && history.state && history.state.ffPlayer) { history.back(); return; } stopPlayer(); $("media").innerHTML = ""; $("modal").classList.remove("open"); }
   $("closeBtn").onclick = close;
@@ -603,7 +611,7 @@
       <span class="zl" id="zl" title="Zoom – mouse wheel or pinch on the picture, drag to move around, click here or press 0 to reset">1.0×</span>
       <span title="Player size (or drag the bottom-right corner of the player)">⤢</span><input class="psz" id="psz" type="range" min="25" max="92" step="1">
       <button id="anaBtn" class="anaB" title="Anamorphic desqueeze – click to step 1.33× / 1.5× / 1.6× / 1.8× / 2× / off (A = automatic)">↔ 1×</button>
-      <button id="fs" title="Full screen (F)">⛶</button></div><button class="xfs" id="xfs">✕ Exit full screen</button><div class="spin" id="spin">Loading…</div></div>`;
+      <button id="fs2" title="Full screen on the second monitor (Ctrl+~)">⧉</button><button id="fs" title="Full screen (F or ~)">⛶</button></div><button class="xfs" id="xfs">✕ Exit full screen</button><div class="spin" id="spin">Loading…</div></div>`;
     const v = $("media").querySelector("video"); v.volume = +$("vol").value;
     P = { r, v, conv: false, off: 0, len: r[6] || 0, drag: false };
     const me = P;
@@ -641,7 +649,8 @@
     $("fs").onclick = () => { const el = $("media").querySelector(".player");
       if (document.fullscreenElement) { document.exitFullscreen(); if (window.pywebview && window.pywebview.api.fullscreen) window.pywebview.api.fullscreen(false); }
       else { if (window.pywebview && window.pywebview.api.fullscreen) window.pywebview.api.fullscreen(true); if (el.requestFullscreen) el.requestFullscreen().catch(() => { if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }); } };
-    me.fs = () => $("fs").click();
+    me.fs = () => $("fs").click(); me.v = v;
+    $("fs2").onclick = () => sendSecond(); if (!(window.pywebview)) $("fs2").style.display = "none";
     $("xfs").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); if (window.pywebview && window.pywebview.api.fullscreen) window.pywebview.api.fullscreen(false); };
     me.seekBy = d => seekTo(pos() + d);
     me.pos = pos;
@@ -1151,6 +1160,8 @@
     if ($("modal").classList.contains("open")) {
       if (e.key === "Escape") { if (document.fullscreenElement) { document.exitFullscreen(); if (window.pywebview && window.pywebview.api.fullscreen) window.pywebview.api.fullscreen(false); } else close(); }
       else if (!typing && (e.key === "f" || e.key === "F") && P && P.fs) P.fs();
+      else if (!typing && e.code === "Backquote" && (e.ctrlKey || e.metaKey) && P) { e.preventDefault(); sendSecond(); }
+      else if (!typing && e.code === "Backquote" && P && P.fs) { e.preventDefault(); P.fs(); }
       else if (!typing && e.key === "ArrowRight") open(current + 1);
       else if (!typing && e.key === "ArrowLeft") open(current - 1);
       else if (!typing && (e.key === "s" || e.key === "S")) togglePick();
