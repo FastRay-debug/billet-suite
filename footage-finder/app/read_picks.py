@@ -79,7 +79,7 @@ def find_all():
                 for k, seq, t, v in it:
                     if not k.startswith(b"_file://"): continue
                     name = k.split(b"\x00", 1)[-1][1:]
-                    if name in (b"ff_picks", b"ff_notes", b"ff_people_names", b"ff_tags", b"ff_removed", b"ff_adult", b"ff_places", b"ff_flags", b"ff_flagdefs") and (name not in best or seq > best[name][0]):
+                    if name in (b"ff_picks", b"ff_notes", b"ff_people_names", b"ff_tags", b"ff_removed", b"ff_adult", b"ff_places", b"ff_flags", b"ff_flagdefs", b"ff_marks") and (name not in best or seq > best[name][0]):
                         best[name] = (seq, t, v)
             except Exception: continue
         shutil.rmtree(tmp, ignore_errors=True)

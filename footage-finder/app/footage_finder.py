@@ -129,10 +129,26 @@ class H(BaseHTTPRequestHandler):
         try: d = json.loads(body or b"{}")
         except Exception: return self._send(400, b"bad json")
         if self.path == "/api/save":
-            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names", "tags", "removed", "adult", "places", "flags", "flagdefs")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names", "tags", "removed", "adult", "places", "flags", "flagdefs", "marks")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
             os.replace(tmp, SAVED); return self._send(200, b"{}", "application/json")
         if self.path in ("/api/move", "/api/unmove", "/api/moves"):
             return self._send(200, json.dumps(moves_api(self.path, d)).encode(), "application/json")
+        if self.path in ("/api/export", "/api/still", "/api/proxy", "/api/resolve"):
+            kind = self.path.rsplit("/", 1)[1]
+            paths = [d.get("p")] if kind != "resolve" else [it.get("p") for it in d.get("items", [])]
+            if not all(x and x.lower() in known_paths() for x in paths): return self._send(403, b"not in the catalogue")
+            fn = {"export": do_export, "still": do_still, "proxy": do_proxy, "resolve": do_resolve}[kind]
+            j = job(kind, lambda jj: fn(jj, d)); return self._send(200, json.dumps(j).encode(), "application/json")
+        if self.path == "/api/jobs":
+            return self._send(200, json.dumps(list(JOBS.values())[-30:]).encode(), "application/json")
+        if self.path == "/api/showfile":
+            f = d.get("f", "")
+            if f.startswith(EXPORTS) or (f.lower() in known_paths()): subprocess.Popen(["explorer", "/select,", f], creationflags=NOWIN)
+            return self._send(200, b"{}", "application/json")
+        if self.path == "/api/settings":
+            st = settings()
+            if "tag_audio" in d: st["tag_audio"] = d["tag_audio"]; save_settings(st)
+            return self._send(200, json.dumps({k: st.get(k) for k in ("scan", "tag_audio")}).encode(), "application/json")
         if self.path == "/api/openfolder":
             path = d.get("p", "")
             if path.lower() in known_paths() and os.path.isdir(os.path.dirname(path)): subprocess.Popen(["explorer", os.path.dirname(path)], creationflags=NOWIN)
@@ -203,6 +219,93 @@ def moves_api(path, d):
         return {"back": back}
     return {}
 
+# ---- editing tools: export clip, grab still, proxy, Send to Resolve (background jobs) ----
+EXPORTS = os.path.join(os.path.expanduser("~"), "Videos", "Footage Finder Exports")
+JOBS = {}; _jid = [0]
+def job(kind, fn):
+    _jid[0] += 1; j = {"id": _jid[0], "kind": kind, "state": "running", "msg": "", "out": "", "at": time.strftime("%H:%M:%S")}; JOBS[j["id"]] = j
+    def run():
+        try: j["out"] = fn(j) or ""; j["state"] = "done"
+        except Exception as e: j["state"] = "failed"; j["msg"] = str(e)[:400]
+    threading.Thread(target=run, daemon=True).start(); return j
+def safe_name(s): return re.sub(r'[^\w\-. ]+', "_", s).strip()[:80] or "clip"
+def ff(args, timeout=None):
+    f = ffmpeg()
+    if not f: raise RuntimeError("FFmpeg is missing")
+    r = subprocess.run([f, "-v", "error", "-y"] + args, capture_output=True, text=True, timeout=timeout, creationflags=NOWIN)
+    if r.returncode: raise RuntimeError(r.stderr.strip()[-300:] or "ffmpeg failed")
+def probe(path):
+    f = ffmpeg(); fp = os.path.join(os.path.dirname(f), "ffprobe.exe" if os.name == "nt" else "ffprobe") if f else "ffprobe"
+    if not os.path.exists(fp): import shutil as _sh; fp = _sh.which("ffprobe") or fp
+    out = subprocess.run([fp, "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,r_frame_rate", "-of", "json", path],
+                         capture_output=True, text=True, timeout=30, creationflags=NOWIN).stdout
+    d = json.loads(out or "{}"); v = next((x for x in d.get("streams", []) if x.get("codec_type") == "video"), {})
+    num, den = (v.get("r_frame_rate") or "25/1").split("/"); fps = float(num) / float(den or 1) if float(den or 1) else 25.0
+    return {"dur": float(d.get("format", {}).get("duration") or 0), "w": v.get("width") or 1920, "h": v.get("height") or 1080,
+            "fps": fps if 1 < fps < 241 else 25.0, "audio": any(x.get("codec_type") == "audio" for x in d.get("streams", []))}
+def do_export(j, d):
+    p = d["p"]; a = float(d.get("in") or 0); b = float(d.get("out") or 0); vert = bool(d.get("vertical")); tag = d.get("tag")
+    pr = probe(p); b = b if b > a else pr["dur"]
+    sub = "Vertical 9x16" if vert else "Clips"; os.makedirs(os.path.join(EXPORTS, sub), exist_ok=True)
+    out = os.path.join(EXPORTS, sub, f"{safe_name(os.path.splitext(os.path.basename(p))[0])} {int(a)}-{int(b)}s{' 9x16' if vert else ''}.mp4")
+    args = ["-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", p]
+    vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1" if vert else "scale='min(3840,iw)':-2"
+    if tag and os.path.exists(tag):
+        args += ["-i", tag]
+        if pr["audio"]:
+            fc = f"[0:v]{vf}[v];[1:a]adelay=2000|2000,volume=0.9[t];[0:a][t]amix=inputs=2:duration=first:normalize=0[a]"
+        else:
+            fc = f"[0:v]{vf}[v];[1:a]adelay=2000|2000,apad[a]"
+        args += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]"]
+    else:
+        args += ["-vf", vf, "-map", "0:v:0", "-map", "0:a:0?"]
+    args += ["-t", f"{b - a:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out]
+    j["msg"] = "exporting…"; ff(args); return out
+def do_still(j, d):
+    p = d["p"]; t = float(d.get("t") or 0)
+    from PIL import Image, ImageFilter, ImageStat
+    import tempfile, glob
+    tmp = tempfile.mkdtemp(); best = (None, -1)
+    ff(["-ss", f"{max(0, t - 0.5):.3f}", "-i", p, "-t", "1", "-vf", "fps=10", os.path.join(tmp, "f%03d.png")])
+    for f in sorted(glob.glob(os.path.join(tmp, "*.png"))):
+        im = Image.open(f).convert("L"); im.thumbnail((960, 960))
+        sharp = ImageStat.Stat(im.filter(ImageFilter.FIND_EDGES)).var[0]
+        if sharp > best[1]: best = (f, sharp)
+    if not best[0]: raise RuntimeError("could not read a frame there")
+    os.makedirs(os.path.join(EXPORTS, "Stills"), exist_ok=True)
+    out = os.path.join(EXPORTS, "Stills", f"{safe_name(os.path.splitext(os.path.basename(p))[0])} at {t:.1f}s.png")
+    import shutil as _sh; _sh.copy2(best[0], out); _sh.rmtree(tmp, ignore_errors=True); return out
+def do_proxy(j, d):
+    p = d["p"]; folder = os.path.join(os.path.dirname(p), "Proxies"); os.makedirs(folder, exist_ok=True)
+    out = os.path.join(folder, os.path.splitext(os.path.basename(p))[0] + "_proxy.mp4")
+    if os.path.exists(out): return out
+    j["msg"] = "making proxy…"
+    ff(["-i", p, "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale=-2:'min(720,ih)'", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", out]); return out
+def do_resolve(j, d):
+    # FCPXML 1.9 timeline: Resolve > File > Import > Timeline. Notes become markers; in/out points are kept.
+    from xml.sax.saxutils import quoteattr
+    items = d.get("items", []); name = safe_name(d.get("name") or "Footage Finder")
+    if not items: raise RuntimeError("no clips")
+    fps = 30; fr = f"100/{fps * 100}s"
+    tc = lambda sec: f"{int(round(sec * fps * 100))}/{fps * 100}s"
+    res, spine, off = [], [], 0.0
+    for i, it in enumerate(items):
+        j["msg"] = f"reading clip {i + 1}/{len(items)}"
+        pr = probe(it["p"]); a = float(it.get("in") or 0); b = float(it.get("out") or 0) or pr["dur"]
+        if b <= a: b = pr["dur"]
+        dur = max(0.04, b - a); uri = "file:///" + urllib.parse.quote(it["p"].replace("\\", "/").lstrip("/"), safe="/:")
+        res.append(f'<format id="f{i}" frameDuration="{fr}" width="{pr["w"]}" height="{pr["h"]}"/>')
+        res.append(f'<asset id="a{i}" name={quoteattr(os.path.basename(it["p"]))} start="0s" duration="{tc(pr["dur"])}" hasVideo="1" hasAudio="{1 if pr["audio"] else 0}" format="f{i}"><media-rep kind="original-media" src={quoteattr(uri)}/></asset>')
+        mk = f'<marker start="{tc(a)}" duration="{fr}" value={quoteattr(it["note"][:250])}/>' if it.get("note") else ""
+        spine.append(f'<asset-clip ref="a{i}" name={quoteattr(os.path.basename(it["p"]))} offset="{tc(off)}" start="{tc(a)}" duration="{tc(dur)}" format="f{i}">{mk}</asset-clip>')
+        off += dur
+    xml = (f'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9"><resources><format id="tl" frameDuration="{fr}" width="1920" height="1080"/>'
+           + "".join(res) + f'</resources><library><event name={quoteattr(name)}><project name={quoteattr(name)}><sequence format="tl" duration="{tc(off)}" tcStart="0s">'
+           + f'<spine>{"".join(spine)}</spine></sequence></project></event></library></fcpxml>\n')
+    os.makedirs(os.path.join(EXPORTS, "Resolve"), exist_ok=True)
+    out = os.path.join(EXPORTS, "Resolve", name + ".fcpxml"); open(out, "w", encoding="utf-8").write(xml); return out
+
 def rebuild():
     hid = os.path.join(DATA, "hidden folders.txt")
     if not os.path.exists(hid):
@@ -217,6 +320,10 @@ def rebuild():
         print(f"App saves carried into my_picks.js: {len(s.get('picks', {}))} picks, {len(s.get('names', {}))} people names, {len(s.get('tags', {}))} clips tagged by hand")
 
 class Api:   # functions the page can call through pywebview
+    def pick_file(self):
+        import webview
+        r = webview.windows[0].create_file_dialog(webview.OPEN_DIALOG, file_types=("Audio (*.wav;*.mp3;*.m4a;*.aif;*.aiff;*.flac)", "All files (*.*)"))
+        return r[0] if r else ""
     def pick_folder(self):
         import webview
         r = webview.windows[0].create_file_dialog(webview.FOLDER_DIALOG)

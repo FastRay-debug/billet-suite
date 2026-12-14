@@ -129,6 +129,7 @@
     <button id="exportBtn" title="Download your picks as a list">Export picks</button>
     <button id="removedBtn" title="Clips you removed from the library – nothing is ever deleted from your drives">🗑 Removed (<span id="rc">0</span>)</button>
     <button id="adultBtn" title="Adult clips: hidden from the library and from shared copies">🔞 Hidden (<span id="ac">0</span>)</button>
+    <button id="resolveBtn" style="display:none" title="Send the clips shown now (in this order, with in/out points and notes) to DaVinci Resolve as a timeline">🎬 Send to Resolve</button>
     <button id="histBtn" title="Every change you made – undo any of them (Ctrl+Z / Ctrl+Y)">↶ History</button>
     <button id="rebuildBtn" style="display:none" title="Re-read the scan and rebuild the catalogue">⟳ Rebuild</button>
     <button id="shareBtn" title="Save your picks, notes and people names to a file that travels with the Finder">Save for sharing</button>
@@ -150,6 +151,13 @@
         <button id="playBtn">▶ Play</button>
         <a id="openLink" target="_blank"><button>Open video in new tab</button></a>
         <button id="revealBtn" style="display:none">Show in folder</button>
+        <span id="editTools" style="display:none">
+          <button id="expBtn" title="Export the marked part (or the whole clip) as a high-quality MP4">⬇ Export</button>
+          <button id="exp916Btn" title="Export a vertical 9:16 version for socials">⬇ 9:16</button>
+          <label style="font-size:12px;color:var(--dim)"><input type="checkbox" id="tagChk"> with my tag</label>
+          <button id="stillBtn" title="Save the sharpest full-quality frame around this moment (for the books)">📷 Grab still</button>
+          <button id="proxyBtn" title="Make a light 720p editing copy in a Proxies folder next to the clip">Make proxy</button>
+        </span>
         <button id="copyBtn">Copy path</button>
         <button id="pickBtn">☆ Pick for a book</button>
         <select id="bookSel">
@@ -167,7 +175,7 @@
       <datalist id="placeList"></datalist>
       <datalist id="nameList"></datalist>
       <textarea id="noteBox" placeholder="Notes for this clip (who's in it, the story, which chapter)… saved automatically"></textarea>
-      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>Space</kbd> play/pause, <kbd>J</kbd> <kbd>L</kbd> back/forward 10 s, <kbd>←</kbd> <kbd>→</kbd> previous/next clip, <kbd>S</kbd> pick, <kbd>Del</kbd> remove from library (file kept), <kbd>H</kbd> hide as adult, <kbd>1</kbd>–<kbd>9</kbd> flags, <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom (or wheel / pinch on the picture, drag to move), <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Esc</kbd> close.</div>
+      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>Space</kbd> play/pause, <kbd>J</kbd> <kbd>L</kbd> back/forward 10 s, <kbd>←</kbd> <kbd>→</kbd> previous/next clip, <kbd>S</kbd> pick, <kbd>Del</kbd> remove from library (file kept), <kbd>H</kbd> hide as adult, <kbd>1</kbd>–<kbd>9</kbd> flags, <kbd>I</kbd> <kbd>O</kbd> in/out (<kbd>X</kbd> clears), <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom (or wheel / pinch on the picture, drag to move), <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Esc</kbd> close.</div>
     </div>
   </div>
 </div>
@@ -193,13 +201,13 @@
   // This browser's own saves win once it has any; a fresh browser (Lala's) starts from the shared my_picks.js.
   const APP = window.APP || null;                 // set when running inside the Windows app
   const AS = window.APP_SAVED || null;            // the app's saved.json
-  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names", ff_tags: "tags", ff_removed: "removed", ff_adult: "adult", ff_places: "places", ff_flags: "flags", ff_flagdefs: "flagdefs" };
+  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names", ff_tags: "tags", ff_removed: "removed", ff_adult: "adult", ff_places: "places", ff_flags: "flags", ff_flagdefs: "flagdefs", ff_marks: "marks" };
   const mine = (k, saved) => {
     if (APP) return Object.assign({}, AS ? (AS[AKEY[k]] || {}) : (saved || {}));
     try { if (localStorage.getItem(k) !== null) return store.get(k, {}); } catch (e) {} return Object.assign({}, saved || {}); };
   let saveT;
   if (APP) { const s0 = store.set; store.set = (k, v) => { if (!AKEY[k]) return s0(k, v); clearTimeout(saveT);
-    saveT = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs } }) }).catch(() => toast("Could not save – is Footage Finder still open?")), 300); }; }
+    saveT = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks }) }).catch(() => toast("Could not save – is Footage Finder still open?")), 300); }; }
   let picks = mine("ff_picks", SAVED.picks);          // path -> book
   let notes = mine("ff_notes", SAVED.notes);          // path -> text
   let names = mine("ff_people_names", SAVED.names);   // face group id -> name
@@ -208,6 +216,7 @@
   const isAdult = p => p in adultM ? !!adultM[p] : !!AUTO_ADULT[p];
   let moved = {};                                      // path -> new path (files moved to the hidden folder, app only)
   let removed = mine("ff_removed", SAVED.removed);
+  let marks = mine("ff_marks", SAVED.marks);          // path -> {in, out} seconds
   // clip flags: several kinds, as many per clip as you like; keys 1-9 in the player
   const DEFAULT_FLAGS = [["best", "Best moment", "#ffc94a"], ["viral", "Viral clip", "#ff7a1a"], ["book", "Book still", "#4aa8ff"],
     ["film", "Feature film", "#a879ff"], ["mv", "Music video", "#ff5ab4"], ["funny", "Funny", "#3ddc84"], ["family", "Family", "#2ed6c4"],
@@ -384,6 +393,7 @@
       <div class="bar"><button id="pp" title="Play / pause (space)">❚❚</button><span class="time" id="tNow">0:00</span>
       <input class="seek" id="seek" type="range" min="0" max="1000" step="0.1" value="0"><span class="time" id="tLen">${fmtT(r[6])}</span>
       <button id="mute" title="Mute">🔊</button><input class="vol" id="vol" type="range" min="0" max="1" step="0.05" value="${store.get("ff_vol", 1)}">
+      <button id="inBtn" title="Mark in (I)">[ I</button><button id="outBtn" title="Mark out (O)">O ]</button><button id="clrBtn" title="Clear in/out (X)">✕</button>
       <span class="zl" id="zl" title="Zoom – mouse wheel or pinch on the picture, drag to move around, click here or press 0 to reset">1.0×</span>
       <button id="fs" title="Full screen">⛶</button></div><div class="spin" id="spin">Loading…</div></div>`;
     const v = $("media").querySelector("video"); v.volume = +$("vol").value;
@@ -394,7 +404,10 @@
     const draw = () => { if (P !== me) return; const t = total(); $("tNow").textContent = fmtT(pos()); $("tLen").textContent = fmtT(t);
       if (!me.drag && t) { $("seek").max = t; $("seek").value = Math.min(pos(), t); }
       const pct = t ? Math.min(100, pos() / t * 100) : 0;
-      $("seek").style.background = `linear-gradient(90deg, var(--accent) ${pct}%, #2a2d36 ${pct}%)`;
+      const mk = marks[r[0]] || {}; const mi = t && mk.in != null ? mk.in / t * 100 : null, mo = t && mk.out != null ? mk.out / t * 100 : null;
+      const base = `linear-gradient(90deg, var(--accent) ${pct}%, transparent ${pct}%)`;
+      const range = mi != null || mo != null ? `, linear-gradient(90deg, transparent ${mi || 0}%, #4aa8ff88 ${mi || 0}%, #4aa8ff88 ${mo != null ? mo : 100}%, transparent ${mo != null ? mo : 100}%)` : "";
+      $("seek").style.background = base + range + ", #2a2d36";
       $("pp").textContent = v.paused ? "▶" : "❚❚"; };
     me.tick = setInterval(draw, 250);
     const startConv = t => { me.conv = true; me.off = Math.max(0, t); $("spin").style.display = "block";
@@ -419,6 +432,14 @@
     $("mute").onclick = () => { v.muted = !v.muted; $("mute").textContent = v.muted ? "🔇" : "🔊"; };
     $("fs").onclick = () => { const el = $("media").querySelector(".player"); document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen && el.requestFullscreen(); };
     me.seekBy = d => seekTo(pos() + d);
+    me.pos = pos;
+    const setMark = (k, v) => { const m = Object.assign({}, marks[r[0]] || {}); if (v == null) delete m[k]; else m[k] = Math.round(v * 100) / 100;
+      if (m.in != null && m.out != null && m.out <= m.in) { if (k === "in") delete m.out; else delete m.in; }
+      nextLabel = v == null ? `Cleared ${k} on ${r[3]}` : `Marked ${k} at ${fmtT(v)} on ${r[3]}`;
+      if (Object.keys(m).length) marks[r[0]] = m; else delete marks[r[0]]; store.set("ff_marks", marks); draw(); toast(v == null ? "Cleared" : `${k === "in" ? "In" : "Out"} at ${fmtT(v)}`); };
+    me.markIn = () => setMark("in", pos()); me.markOut = () => setMark("out", pos());
+    me.clearMarks = () => { nextLabel = "Cleared in/out on " + r[3]; delete marks[r[0]]; store.set("ff_marks", marks); draw(); toast("In/out cleared"); };
+    $("inBtn").onclick = me.markIn; $("outBtn").onclick = me.markOut; $("clrBtn").onclick = me.clearMarks;
     // ---- zoom: mouse wheel / trackpad pinch / touch pinch on the picture, drag to pan ----
     const Z = me.z = { s: 1, x: 0, y: 0 }; const box = $("vz");
     const applyZ = () => { const bw = box.clientWidth, bh = box.clientHeight;
@@ -449,15 +470,15 @@
   $("revealBtn").onclick = () => fetch("/api/reveal", { method: "POST", body: JSON.stringify({ p: C[list[current]][0] }) });
   $("copyBtn").onclick = () => { const p = C[list[current]][0]; (navigator.clipboard ? navigator.clipboard.writeText(p) : Promise.reject()).then(() => toast("Path copied"), () => { prompt("Copy this path:", p); }); };
   // ---- History (undo matrix): every change is recorded; undo/redo any number of steps ----
-  const snap = () => JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs } });
+  const snap = () => JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks });
   let committed = snap(), undoS = [], redoS = [], nextLabel = "";
-  const DATA_KEYS = ["ff_picks", "ff_notes", "ff_people_names", "ff_tags", "ff_removed", "ff_adult", "ff_places", "ff_flags", "ff_flagdefs"];
+  const DATA_KEYS = ["ff_picks", "ff_notes", "ff_people_names", "ff_tags", "ff_removed", "ff_adult", "ff_places", "ff_flags", "ff_flagdefs", "ff_marks"];
   const rawSet = store.set;
   store.set = (k, v) => {
     if (DATA_KEYS.includes(k) && !store._restoring) {
       const now = snap();
       if (now !== committed) {
-        const label = nextLabel || ({ ff_picks: "Pick changed", ff_notes: "Note edited", ff_people_names: "Person named", ff_tags: "Name tag changed", ff_removed: "Removed / restored", ff_adult: "Adult mark changed", ff_places: "Place changed", ff_flags: "Flag changed", ff_flagdefs: "Flag types changed" })[k];
+        const label = nextLabel || ({ ff_picks: "Pick changed", ff_notes: "Note edited", ff_people_names: "Person named", ff_tags: "Name tag changed", ff_removed: "Removed / restored", ff_adult: "Adult mark changed", ff_places: "Place changed", ff_flags: "Flag changed", ff_flagdefs: "Flag types changed", ff_marks: "In/out changed" })[k];
         const top = undoS[undoS.length - 1];
         const np = k === "ff_notes" ? C[list[current]][0] : "";
         if (np && top && top.note === np && Date.now() - top.ts < 4000) top.ts = Date.now();   // one typing burst = one undo step
@@ -470,11 +491,11 @@
   };
   function restoreState(st) {
     const o = JSON.parse(st); picks = o.picks; notes = o.notes; names = o.names; tags = o.tags || {}; removed = o.removed || {};
-    store._restoring = true; store.set("ff_adult", o.adult || {}); store.set("ff_places", o.places || {}); store.set("ff_flags", flags); store.set("ff_flagdefs", { list: flagDefs });
+    store._restoring = true; store.set("ff_adult", o.adult || {}); store.set("ff_places", o.places || {}); store.set("ff_flags", flags); store.set("ff_flagdefs", { list: flagDefs }); store.set("ff_marks", marks);
     store.set("ff_picks", picks); store.set("ff_notes", notes); store.set("ff_people_names", names); store.set("ff_tags", tags); store.set("ff_removed", removed);
     store._restoring = false; committed = snap();
     hay = C.map(hayOf); fillPeople(); fillPlaces(); fillFlags(); $("pc").textContent = Object.keys(picks).length;
-    adultM = o.adult || {}; placesM = o.places || {}; flags = o.flags || {}; flagDefs = (o.flagdefs && o.flagdefs.list) || DEFAULT_FLAGS;
+    adultM = o.adult || {}; placesM = o.places || {}; flags = o.flags || {}; marks = o.marks || {}; flagDefs = (o.flagdefs && o.flagdefs.list) || DEFAULT_FLAGS;
     const keepOpen = $("modal").classList.contains("open") ? C[list[current]] : null;
     apply(); if (keepOpen) { const k = list.indexOf(C.indexOf(keepOpen)); if (k >= 0) { current = k; drawWho(keepOpen); drawPlace(keepOpen); drawFlags(keepOpen); drawFolder(keepOpen); setAdultBtn(keepOpen); $("pickBtn").textContent = picks[keepOpen[0]] ? "★ Picked: " + picks[keepOpen[0]] + " (click to remove)" : "☆ Pick for a book"; $("noteBox").value = notes[keepOpen[0]] || ""; setRemoveBtn(keepOpen); } else close(); }
     drawHist();
@@ -647,6 +668,9 @@
       else if (!typing && (e.key === "+" || e.key === "=") && P) P.zoomBy(1.25);
       else if (!typing && (e.key === "-" || e.key === "_") && P) P.zoomBy(0.8);
       else if (!typing && e.key === "0" && P) P.zoomReset();
+      else if (!typing && (e.key === "i" || e.key === "I") && P) P.markIn();
+      else if (!typing && (e.key === "o" || e.key === "O") && P) P.markOut();
+      else if (!typing && (e.key === "x" || e.key === "X") && P) P.clearMarks();
       else if (!typing && /^[1-9]$/.test(e.key) && flagDefs[+e.key - 1]) toggleFlag(flagDefs[+e.key - 1].id);
       else if (!typing && e.key === " " && P) { e.preventDefault(); $("pp").click(); }
       else if (!typing && (e.key === "l" || e.key === "L") && P) P.seekBy(10);
@@ -667,6 +691,50 @@
     $("thing").style.display = Object.keys(n).length ? "" : "none"; })();
   $("thing").onchange = e => { S.thing = e.target.value; apply(); };
   $("person").onchange = e => { S.person = e.target.value; if (S.view === "people") S.view = "clips"; setView(S.view); };
+  // ---- editing tools (app) : jobs run in the background; a toast says when the file is ready ----
+  const seen = new Set();
+  async function runJob(path, body, what) {
+    const j = await (await fetch(path, { method: "POST", body: JSON.stringify(body) })).json();
+    if (!j.id) return toast("Could not start: " + (j.msg || "error"));
+    toast(what + " started…"); seen.add(j.id); pollJobs();
+  }
+  let pollT;
+  function pollJobs() { clearTimeout(pollT); pollT = setTimeout(async () => {
+    const js = await (await fetch("/api/jobs", { method: "POST", body: "{}" })).json(); let busy = false;
+    js.forEach(j => { if (!seen.has(j.id)) return; if (j.state === "running") { busy = true; return; } seen.delete(j.id);
+      const t = $("toast");
+      if (j.state === "done") { t.innerHTML = `Ready: ${esc(j.out.split(/[\\/]/).pop())} <a data-f="${esc(j.out)}" id="tShow">Show</a>`; t.style.display = "block";
+        clearTimeout(t._t); t._t = setTimeout(() => t.style.display = "none", 9000);
+        $("tShow").onclick = () => fetch("/api/showfile", { method: "POST", body: JSON.stringify({ f: j.out }) }); }
+      else toast(`${j.kind} failed: ${j.msg}`); });
+    if (busy) pollJobs(); }, 1200); }
+  async function tagPath() {
+    let st = await (await fetch("/api/settings", { method: "POST", body: "{}" })).json();
+    if (st.tag_audio) return st.tag_audio;
+    alert("Pick your producer tag audio file (the WET Dat Boy Fast tag). It's remembered after this.");
+    const f = window.pywebview ? await window.pywebview.api.pick_file() : prompt("Full path of your tag audio file:");
+    if (!f) return null; await fetch("/api/settings", { method: "POST", body: JSON.stringify({ tag_audio: f }) }); return f;
+  }
+  async function exportClip(vertical) {
+    const r = C[list[current]]; const m = marks[r[0]] || {}; const tag = $("tagChk").checked ? await tagPath() : null;
+    if ($("tagChk").checked && !tag) return;
+    runJob("/api/export", { p: r[0], in: m.in || 0, out: m.out || 0, vertical, tag }, vertical ? "9:16 export" : "Export");
+  }
+  if (APP) {
+    $("editTools").style.display = ""; $("resolveBtn").style.display = "";
+    $("expBtn").onclick = () => exportClip(false); $("exp916Btn").onclick = () => exportClip(true);
+    $("stillBtn").onclick = () => { const r = C[list[current]]; runJob("/api/still", { p: r[0], t: P && P.r === r ? P.pos() : 0 }, "Grab still"); };
+    $("proxyBtn").onclick = () => runJob("/api/proxy", { p: C[list[current]][0] }, "Proxy");
+    $("resolveBtn").onclick = () => {
+      const items = list.slice(0, 500).map(i => C[i]).map(r => ({ p: r[0], in: (marks[r[0]] || {}).in || 0, out: (marks[r[0]] || {}).out || 0,
+        note: [notes[r[0]], who(r).join(", "), placeOf(r[0])].filter(Boolean).join(" · ") }));
+      if (!items.length) return toast("No clips shown");
+      const name = prompt(`Send the ${items.length} clips shown now to Resolve as a timeline (this order, with in/out points; notes become markers).\nTimeline name:`, S.flag ? (flagDefs.find(x => x.id === S.flag) || {}).name || "Footage Finder" : S.picksOnly ? "Picks" : "Footage Finder");
+      if (name === null) return;
+      runJob("/api/resolve", { name, items }, "Resolve timeline");
+      toast("In Resolve: File > Import > Timeline… and pick the .fcpxml (Show opens it)");
+    };
+  }
   if (APP) {
     $("openLink").style.display = "none"; $("revealBtn").style.display = ""; $("rebuildBtn").style.display = "";
     $("shareBtn").title = "Write your picks, notes and people names into the scan folder (my_picks.js) so a zip of it carries them";
@@ -674,7 +742,7 @@
   }
   $("shareBtn").onclick = () => {
     if (APP) { fetch("/api/share", { method: "POST", body: "{}" }).then(r => r.json()).then(j => toast(j.ok ? "Saved my_picks.js in the scan folder" : "Could not save: " + j.error)); return; }
-    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
+    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
     a.download = "my_picks.js"; a.click(); toast("Saved my_picks.js to Downloads – put it next to Footage Finder.html");
   };
