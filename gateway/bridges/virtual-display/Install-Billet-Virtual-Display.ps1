@@ -91,6 +91,7 @@ param(
     [string]$Version = '26.12.3',
     [switch]$NonInteractive
 )
+if ($PSVersionTable.PSEdition -ne 'Core') { $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Program Files\\PowerShell\\Modules' -and $_ -notmatch '\\Documents\\PowerShell\\Modules' }) -join ';' }  # v1.3.14: use Windows PowerShell 5.1's own modules (PS7 module paths broke Get-FileHash / Expand-Archive)
 
 $ErrorActionPreference = 'Continue'
 $script:LogFile = $LogPath
@@ -180,7 +181,7 @@ try {
     Write-VdWarn "No internet, or GitHub did not answer. Manual fallback (free, official): open $script:ManualLink, download the Virtual Driver Control portable app or the driver-only ZIP for your architecture, and install it from there. Then re-run this script - it will see the driver and stop with 'already installed'."
     exit 2
 }
-$hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
+$hash = (([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($zipPath)))) -replace '-','')
 Write-VdInfo "Downloaded ZIP SHA-256: $hash"
 $expected = $script:KnownHashes[$arch]
 if ($expected -and $hash -ne $expected) {

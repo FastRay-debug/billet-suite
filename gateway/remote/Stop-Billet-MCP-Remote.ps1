@@ -4,6 +4,7 @@
 # (port 8001), Studio, or any project. For a full stop of everything,
 # use the Billet Kill Switch instead.
 
+if ($PSVersionTable.PSEdition -ne 'Core') { $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Program Files\\PowerShell\\Modules' -and $_ -notmatch '\\Documents\\PowerShell\\Modules' }) -join ';' }  # v1.3.14: use Windows PowerShell 5.1's own modules (PS7 module paths broke Get-FileHash / Expand-Archive)
 $ErrorActionPreference = 'Continue'
 $LogDir = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\MCP\logs'
 $pidFile = Join-Path $LogDir 'remote.pid'

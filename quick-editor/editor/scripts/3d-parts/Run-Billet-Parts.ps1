@@ -4,6 +4,7 @@
 # Finds Blender generally (registry / Program Files / custom paths),
 # runs Billet-Parts-Blender.py headless, drops parts categorized into
 # C:\Rap Tyght\AI\3D Library. Never hard-codes one Blender version/path.
+if ($PSVersionTable.PSEdition -ne 'Core') { $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Program Files\\PowerShell\\Modules' -and $_ -notmatch '\\Documents\\PowerShell\\Modules' }) -join ';' }  # v1.3.14: use Windows PowerShell 5.1's own modules (PS7 module paths broke Get-FileHash / Expand-Archive)
 $ErrorActionPreference = 'Stop'
 $Library = 'C:\Rap Tyght\AI\3D Library'
 $Script  = Join-Path $PSScriptRoot 'Billet-Parts-Blender.py'

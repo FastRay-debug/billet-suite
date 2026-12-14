@@ -1284,6 +1284,10 @@ FunctionEnd
 ; ============================================================
 Section "un.Billet Quick Editor (required)" unSecEditor
   SectionIn RO
+  ; v1.0.27: close a running Editor first - an open Editor window keeps its icon file locked, so an uninstall
+  ; left branding\billet-quick-editor-b.png behind (seen on a clean test machine).
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $$_.CommandLine -and $$_.CommandLine -match ''BilletQuickEditor|BilletShortcuts|BilletHelp'' -and $$_.ProcessId -ne $$PID } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 1"'
+  Pop $0
   Delete "$INSTDIR\BilletQuickEditor.ps1"
   Delete "$INSTDIR\BilletQuickEditor-Engine.py"
   Delete "$INSTDIR\Billet-Kill-Switch.ps1"

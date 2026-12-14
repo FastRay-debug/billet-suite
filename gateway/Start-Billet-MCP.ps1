@@ -26,6 +26,7 @@
 #    fallback - never silently aborts or pretends success.
 
 param([switch]$NonInteractive)
+if ($PSVersionTable.PSEdition -ne 'Core') { $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Program Files\\PowerShell\\Modules' -and $_ -notmatch '\\Documents\\PowerShell\\Modules' }) -join ';' }  # v1.3.14: use Windows PowerShell 5.1's own modules (PS7 module paths broke Get-FileHash / Expand-Archive)
 $ErrorActionPreference = 'Stop'
 $Root   = "$env:LOCALAPPDATA\Billet Audio Works\MCP"
 $LogDir = "$Root\logs"
@@ -151,7 +152,7 @@ if (-not (Test-Path $Server)) {
 }
 Log "Server: $Server"
 Log "Gateway: http://0.0.0.0:8001/mcp  (Tailscale only - Blender 9877 and ComfyUI 8188 stay localhost)"
-Log "Token fingerprint: $((Get-FileHash $TokenFile -Algorithm SHA256).Hash.Substring(0,12)) (token itself is never logged)"
+Log "Token fingerprint: $((([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($TokenFile)))) -replace '-','').Substring(0,12)) (token itself is never logged)"
 if (Test-GatewayPort 8001) {
     Log 'Gateway is ALREADY answering on port 8001 - using it, not starting a second copy.'
     Log "Done. Log: $Log"

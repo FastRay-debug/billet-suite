@@ -31,6 +31,7 @@
 # install logs). Falls back to %TEMP%\Billet-Kill-Switch-logs if the
 # editor folder does not exist yet.
 param([switch]$NoRestart)
+if ($PSVersionTable.PSEdition -ne 'Core') { $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Program Files\\PowerShell\\Modules' -and $_ -notmatch '\\Documents\\PowerShell\\Modules' }) -join ';' }  # v1.3.14: use Windows PowerShell 5.1's own modules (PS7 module paths broke Get-FileHash / Expand-Archive)
 $ErrorActionPreference = 'Continue'
 # Let a calling GUI close itself gracefully first (it launches us, then closes).
 Start-Sleep -Seconds 2

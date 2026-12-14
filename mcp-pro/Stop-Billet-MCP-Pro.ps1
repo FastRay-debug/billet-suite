@@ -6,6 +6,7 @@
 # v1.3.5 BRIDGE PORT: reads the port from the registry, then
 # bridge-port.txt, else 8000 - so a server moved off 8000 still stops.
 
+if ($PSVersionTable.PSEdition -ne 'Core') { $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Program Files\\PowerShell\\Modules' -and $_ -notmatch '\\Documents\\PowerShell\\Modules' }) -join ';' }  # v1.3.14: use Windows PowerShell 5.1's own modules (PS7 module paths broke Get-FileHash / Expand-Archive)
 $ErrorActionPreference = 'Continue'
 
 $bridgePort = 8000

@@ -5,6 +5,7 @@
 # Usage: powershell -STA -NoProfile -ExecutionPolicy Bypass -File Billet-Cleanup.ps1 [-Mode Leftovers|Everything] [-Yes] [-ScanOnly]
 # -ScanOnly: list what would be removed (log only), remove nothing, show nothing.
 param([ValidateSet('', 'Leftovers', 'Everything')][string]$Mode = '', [switch]$Yes, [switch]$ScanOnly)
+if ($PSVersionTable.PSEdition -ne 'Core') { $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Program Files\\PowerShell\\Modules' -and $_ -notmatch '\\Documents\\PowerShell\\Modules' }) -join ';' }  # v1.3.14: use Windows PowerShell 5.1's own modules (PS7 module paths broke Get-FileHash / Expand-Archive)
 $ErrorActionPreference = 'Continue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing

@@ -22,6 +22,7 @@
 param(
     [string]$SourceDir = $PSScriptRoot
 )
+if ($PSVersionTable.PSEdition -ne 'Core') { $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Program Files\\PowerShell\\Modules' -and $_ -notmatch '\\Documents\\PowerShell\\Modules' }) -join ';' }  # v1.3.14: use Windows PowerShell 5.1's own modules (PS7 module paths broke Get-FileHash / Expand-Archive)
 
 $ErrorActionPreference = "Stop"
 $logDir = Join-Path $env:LOCALAPPDATA "Billet Audio Works\MCP\logs"
@@ -92,8 +93,8 @@ else {
     try {
         New-Item -ItemType Directory -Force -Path $destDir | Out-Null
         Copy-Item -Path $src -Destination $dest -Force
-        $h1 = (Get-FileHash $src -Algorithm SHA256).Hash
-        $h2 = (Get-FileHash $dest -Algorithm SHA256).Hash
+        $h1 = (([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($src)))) -replace '-','')
+        $h2 = (([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($dest)))) -replace '-','')
         if ($h1 -eq $h2) { Log "OK: Remote Script installed and verified: $dest" }
         else { Log "MISMATCH: copied file hash does not match the source."; $ok = $false }
     } catch {
