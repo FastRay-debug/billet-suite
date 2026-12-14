@@ -129,10 +129,14 @@ class H(BaseHTTPRequestHandler):
         try: d = json.loads(body or b"{}")
         except Exception: return self._send(400, b"bad json")
         if self.path == "/api/save":
-            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names", "tags", "removed", "adult", "places")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names", "tags", "removed", "adult", "places", "flags", "flagdefs")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
             os.replace(tmp, SAVED); return self._send(200, b"{}", "application/json")
         if self.path in ("/api/move", "/api/unmove", "/api/moves"):
             return self._send(200, json.dumps(moves_api(self.path, d)).encode(), "application/json")
+        if self.path == "/api/openfolder":
+            path = d.get("p", "")
+            if path.lower() in known_paths() and os.path.isdir(os.path.dirname(path)): subprocess.Popen(["explorer", os.path.dirname(path)], creationflags=NOWIN)
+            return self._send(200, b"{}", "application/json")
         if self.path == "/api/reveal":
             path = d.get("p", "")
             if path.lower() in known_paths(): subprocess.Popen(["explorer", "/select,", path], creationflags=NOWIN)

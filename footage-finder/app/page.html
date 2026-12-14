@@ -90,6 +90,15 @@
   .hist .hl.redo { opacity:.45; }
   .card.gone { opacity:.55; } .card .restore { position:absolute; bottom:52px; left:8px; }
   .toast a { color:#111; font-weight:800; text-decoration:underline; cursor:pointer; margin-left:8px; }
+  .frow { margin-top:8px; padding:8px; border:1px dashed var(--line); border-radius:8px; }
+  .frow .lbl { color:var(--dim); font-size:12px; max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .flags { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .flags .fl { border:1px solid var(--line); background:#101117; color:var(--text); border-radius:999px; padding:4px 10px; font-size:12.5px; cursor:pointer; display:flex; gap:6px; align-items:center; }
+  .flags .fl i { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .flags .fl.on { color:#111; font-weight:700; }
+  .flags .fl kbd { font-size:10px; padding:0 4px; }
+  .card .dots { position:absolute; bottom:52px; right:8px; display:flex; gap:3px; }
+  .card .dots i { width:11px; height:11px; border-radius:50%; border:1px solid #0008; }
   .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:#111; padding:8px 14px; border-radius:8px; font-weight:600; display:none; z-index:20; }
   kbd { background:#222; border:1px solid #444; border-radius:4px; padding:0 5px; font-size:11px; }
 </style>
@@ -114,6 +123,7 @@
     <button id="picksBtn" title="Show only your picks (P)">★ Picks (<span id="pc">0</span>)</button>
     <select id="person"><option value="">All people</option></select>
     <select id="place"><option value="">All places</option></select>
+    <select id="flagF"><option value="">🚩 All flags</option></select>
     <select id="thing"><option value="">Pets &amp; rides</option></select>
     <button id="peopleBtn" title="See and name the faces found in your footage">👤 Name people</button>
     <button id="exportBtn" title="Download your picks as a list">Export picks</button>
@@ -149,13 +159,15 @@
         <button id="removeBtn" title="Hide this clip from the library. The file stays on your drive; undo any time.">🗑 Remove from library</button>
         <button id="closeBtn">Close (Esc)</button>
       </div>
+      <div class="flags" id="mFlags"></div>
+      <div class="row frow" id="mFolder"></div>
       <div class="kv" id="mKv"></div>
       <div class="who" id="mWho"></div>
       <div class="who" id="mPlace"></div>
       <datalist id="placeList"></datalist>
       <datalist id="nameList"></datalist>
       <textarea id="noteBox" placeholder="Notes for this clip (who's in it, the story, which chapter)… saved automatically"></textarea>
-      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>Space</kbd> play/pause, <kbd>J</kbd> <kbd>L</kbd> back/forward 10 s, <kbd>←</kbd> <kbd>→</kbd> previous/next clip, <kbd>S</kbd> pick, <kbd>Del</kbd> remove from library (file kept), <kbd>H</kbd> hide as adult, <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom (or wheel / pinch on the picture, drag to move), <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Esc</kbd> close.</div>
+      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>Space</kbd> play/pause, <kbd>J</kbd> <kbd>L</kbd> back/forward 10 s, <kbd>←</kbd> <kbd>→</kbd> previous/next clip, <kbd>S</kbd> pick, <kbd>Del</kbd> remove from library (file kept), <kbd>H</kbd> hide as adult, <kbd>1</kbd>–<kbd>9</kbd> flags, <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom (or wheel / pinch on the picture, drag to move), <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Esc</kbd> close.</div>
     </div>
   </div>
 </div>
@@ -181,13 +193,13 @@
   // This browser's own saves win once it has any; a fresh browser (Lala's) starts from the shared my_picks.js.
   const APP = window.APP || null;                 // set when running inside the Windows app
   const AS = window.APP_SAVED || null;            // the app's saved.json
-  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names", ff_tags: "tags", ff_removed: "removed", ff_adult: "adult", ff_places: "places" };
+  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names", ff_tags: "tags", ff_removed: "removed", ff_adult: "adult", ff_places: "places", ff_flags: "flags", ff_flagdefs: "flagdefs" };
   const mine = (k, saved) => {
     if (APP) return Object.assign({}, AS ? (AS[AKEY[k]] || {}) : (saved || {}));
     try { if (localStorage.getItem(k) !== null) return store.get(k, {}); } catch (e) {} return Object.assign({}, saved || {}); };
   let saveT;
   if (APP) { const s0 = store.set; store.set = (k, v) => { if (!AKEY[k]) return s0(k, v); clearTimeout(saveT);
-    saveT = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM }) }).catch(() => toast("Could not save – is Footage Finder still open?")), 300); }; }
+    saveT = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs } }) }).catch(() => toast("Could not save – is Footage Finder still open?")), 300); }; }
   let picks = mine("ff_picks", SAVED.picks);          // path -> book
   let notes = mine("ff_notes", SAVED.notes);          // path -> text
   let names = mine("ff_people_names", SAVED.names);   // face group id -> name
@@ -196,6 +208,12 @@
   const isAdult = p => p in adultM ? !!adultM[p] : !!AUTO_ADULT[p];
   let moved = {};                                      // path -> new path (files moved to the hidden folder, app only)
   let removed = mine("ff_removed", SAVED.removed);
+  // clip flags: several kinds, as many per clip as you like; keys 1-9 in the player
+  const DEFAULT_FLAGS = [["best", "Best moment", "#ffc94a"], ["viral", "Viral clip", "#ff7a1a"], ["book", "Book still", "#4aa8ff"],
+    ["film", "Feature film", "#a879ff"], ["mv", "Music video", "#ff5ab4"], ["funny", "Funny", "#3ddc84"], ["family", "Family", "#2ed6c4"],
+    ["fix", "Needs fixing", "#e8e04a"], ["bad", "Blurry / bad", "#ff4d4d"]].map(([id, name, color]) => ({ id, name, color }));
+  let flags = mine("ff_flags", SAVED.flags);          // path -> [flag ids]
+  let flagDefs = (() => { const d = mine("ff_flagdefs", SAVED.flagdefs); return Array.isArray(d.list) && d.list.length ? d.list : DEFAULT_FLAGS; })();
   const GPS = window.CLIP_PLACES || {};                // path -> {place, lat, lon} from the clip's own GPS
   let placesM = mine("ff_places", SAVED.places);      // path -> place you typed (wins over GPS)
   const placeOf = p => placesM[p] || (GPS[p] && GPS[p].place) || "";    // path -> {at} : hidden from the library, file untouched
@@ -205,7 +223,7 @@
   const CT = window.CLIP_THINGS || {};       // path -> ["Dog", "Motorcycle", ...]
   const who = r => [...new Set((CF[r[0]] || []).map(g => names[g]).filter(Boolean).concat(tags[r[0]] || []))];
   const allNames = () => [...new Set(Object.values(names).concat(...Object.values(tags)))].filter(Boolean).sort((a, b) => a.localeCompare(b));
-  const S = { q: "", drive: "", folder: "", len: 0, sort: "new", year: "", view: "clips", picksOnly: false, person: "", thing: "", place: "" };
+  const S = { q: "", drive: "", folder: "", len: 0, sort: "new", year: "", view: "clips", picksOnly: false, person: "", thing: "", place: "", flag: "" };
   let list = [], shown = 0, current = -1;
   const PAGE = 120;
 
@@ -214,7 +232,7 @@
   const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(0) + " MB";
   const fileUrl = p => window.APP ? "/video?p=" + encodeURIComponent(p) : "file:///" + p.replace(/\\/g, "/").split("/").map((x, i) => i === 0 ? x : encodeURIComponent(x)).join("/");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const hayOf = r => (r[0] + " " + r[9] + " " + (notes[r[0]] || "") + " " + who(r).join(" ") + " " + (CT[r[0]] || []).join(" ") + " " + placeOf(r[0])).toLowerCase();
+  const hayOf = r => (r[0] + " " + r[9] + " " + (notes[r[0]] || "") + " " + who(r).join(" ") + " " + (CT[r[0]] || []).join(" ") + " " + placeOf(r[0]) + " " + (flags[r[0]] || []).map(f => (flagDefs.find(x => x.id === f) || {}).name || "").join(" ")).toLowerCase();
   let hay = C.map(hayOf);
   function fillPeople() {
     const n = {}; C.forEach(r => who(r).forEach(x => n[x] = (n[x] || 0) + 1));
@@ -248,6 +266,7 @@
       if (S.person && !who(r).includes(S.person)) continue;
       if (S.thing && !(CT[r[0]] || []).includes(S.thing)) continue;
       if (S.place && placeOf(r[0]) !== S.place) continue;
+      if (S.flag && !(S.flag === "*" ? (flags[r[0]] || []).length : (flags[r[0]] || []).includes(S.flag))) continue;
       if (words.length && !words.every(w => hay[i].includes(w))) continue;
       list.push(i);
     }
@@ -270,7 +289,7 @@
   function card(i) {
     const r = C[i];
     const img = r[7] ? `<img loading="lazy" src="thumbs/${r[7]}" alt="" onerror="this.outerHTML='<div class=noimg>no picture</div>'">` : `<div class="noimg">no picture</div>`;
-    return `<div class="card${removed[r[0]] ? " gone" : ""}" data-i="${i}">${img}<span class="len">${fmtLen(r[6])}</span>${picks[r[0]] ? '<span class="star">★</span>' : ""}
+    return `<div class="card${removed[r[0]] ? " gone" : ""}" data-i="${i}">${img}<span class="len">${fmtLen(r[6])}</span>${(flags[r[0]] || []).length ? `<span class="dots">${flags[r[0]].map(f => { const d = flagDefs.find(x => x.id === f); return d ? `<i style="background:${d.color}" title="${esc(d.name)}"></i>` : ""; }).join("")}</span>` : ""}${picks[r[0]] ? '<span class="star">★</span>' : ""}
       <div class="meta"><div class="name" title="${esc(r[3])}">${esc(r[3])}</div><div class="sub" title="${esc(r[2])}">${who(r).length ? "👤 " + esc(who(r).join(", ")) + " · " : ""}${placeOf(r[0]) ? "📍 " + esc(placeOf(r[0])) + " · " : ""}${esc(r[1] + ": " + r[2])} · ${r[5]}</div></div></div>`;
   }
   function more() {
@@ -324,7 +343,7 @@
         $("mKv").innerHTML = (who(r).length ? `👤 <b>${esc(who(r).join(", "))}</b> · ` : "") + `<b>${fmtLen(r[6])}</b> long · <b>${fmtSize(r[4])}</b> · file date <b>${r[5]}</b> · year <b>${r[9]}</b> · ${r[1]}: drive` + (r[8] ? ` · <b>${r[8]}</b> duplicate cop${r[8] > 1 ? "ies" : "y"} elsewhere` : "");
     $("pickBtn").textContent = picks[r[0]] ? "★ Picked: " + picks[r[0]] + " (click to remove)" : "☆ Pick for a book";
     $("noteBox").value = notes[r[0]] || "";
-    drawWho(r); drawPlace(r); setRemoveBtn(r); setAdultBtn(r);
+    drawWho(r); drawPlace(r); drawFlags(r); drawFolder(r); setRemoveBtn(r); setAdultBtn(r);
     $("modal").classList.add("open");
     play(r);
   }
@@ -430,15 +449,15 @@
   $("revealBtn").onclick = () => fetch("/api/reveal", { method: "POST", body: JSON.stringify({ p: C[list[current]][0] }) });
   $("copyBtn").onclick = () => { const p = C[list[current]][0]; (navigator.clipboard ? navigator.clipboard.writeText(p) : Promise.reject()).then(() => toast("Path copied"), () => { prompt("Copy this path:", p); }); };
   // ---- History (undo matrix): every change is recorded; undo/redo any number of steps ----
-  const snap = () => JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM });
+  const snap = () => JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs } });
   let committed = snap(), undoS = [], redoS = [], nextLabel = "";
-  const DATA_KEYS = ["ff_picks", "ff_notes", "ff_people_names", "ff_tags", "ff_removed", "ff_adult", "ff_places"];
+  const DATA_KEYS = ["ff_picks", "ff_notes", "ff_people_names", "ff_tags", "ff_removed", "ff_adult", "ff_places", "ff_flags", "ff_flagdefs"];
   const rawSet = store.set;
   store.set = (k, v) => {
     if (DATA_KEYS.includes(k) && !store._restoring) {
       const now = snap();
       if (now !== committed) {
-        const label = nextLabel || ({ ff_picks: "Pick changed", ff_notes: "Note edited", ff_people_names: "Person named", ff_tags: "Name tag changed", ff_removed: "Removed / restored", ff_adult: "Adult mark changed", ff_places: "Place changed" })[k];
+        const label = nextLabel || ({ ff_picks: "Pick changed", ff_notes: "Note edited", ff_people_names: "Person named", ff_tags: "Name tag changed", ff_removed: "Removed / restored", ff_adult: "Adult mark changed", ff_places: "Place changed", ff_flags: "Flag changed", ff_flagdefs: "Flag types changed" })[k];
         const top = undoS[undoS.length - 1];
         const np = k === "ff_notes" ? C[list[current]][0] : "";
         if (np && top && top.note === np && Date.now() - top.ts < 4000) top.ts = Date.now();   // one typing burst = one undo step
@@ -451,13 +470,13 @@
   };
   function restoreState(st) {
     const o = JSON.parse(st); picks = o.picks; notes = o.notes; names = o.names; tags = o.tags || {}; removed = o.removed || {};
-    store._restoring = true; store.set("ff_adult", o.adult || {}); store.set("ff_places", o.places || {});
+    store._restoring = true; store.set("ff_adult", o.adult || {}); store.set("ff_places", o.places || {}); store.set("ff_flags", flags); store.set("ff_flagdefs", { list: flagDefs });
     store.set("ff_picks", picks); store.set("ff_notes", notes); store.set("ff_people_names", names); store.set("ff_tags", tags); store.set("ff_removed", removed);
     store._restoring = false; committed = snap();
-    hay = C.map(hayOf); fillPeople(); fillPlaces(); $("pc").textContent = Object.keys(picks).length;
-    adultM = o.adult || {}; placesM = o.places || {};
+    hay = C.map(hayOf); fillPeople(); fillPlaces(); fillFlags(); $("pc").textContent = Object.keys(picks).length;
+    adultM = o.adult || {}; placesM = o.places || {}; flags = o.flags || {}; flagDefs = (o.flagdefs && o.flagdefs.list) || DEFAULT_FLAGS;
     const keepOpen = $("modal").classList.contains("open") ? C[list[current]] : null;
-    apply(); if (keepOpen) { const k = list.indexOf(C.indexOf(keepOpen)); if (k >= 0) { current = k; drawWho(keepOpen); drawPlace(keepOpen); setAdultBtn(keepOpen); $("pickBtn").textContent = picks[keepOpen[0]] ? "★ Picked: " + picks[keepOpen[0]] + " (click to remove)" : "☆ Pick for a book"; $("noteBox").value = notes[keepOpen[0]] || ""; setRemoveBtn(keepOpen); } else close(); }
+    apply(); if (keepOpen) { const k = list.indexOf(C.indexOf(keepOpen)); if (k >= 0) { current = k; drawWho(keepOpen); drawPlace(keepOpen); drawFlags(keepOpen); drawFolder(keepOpen); setAdultBtn(keepOpen); $("pickBtn").textContent = picks[keepOpen[0]] ? "★ Picked: " + picks[keepOpen[0]] + " (click to remove)" : "☆ Pick for a book"; $("noteBox").value = notes[keepOpen[0]] || ""; setRemoveBtn(keepOpen); } else close(); }
     drawHist();
   }
   function undo() { const s0 = undoS.pop(); if (!s0) return toast("Nothing to undo"); redoS.push({ ...s0, state: snap() }); restoreState(s0.state); toast("Undone: " + s0.label); }
@@ -527,6 +546,69 @@
     nextLabel = `Place "${v}" for folder ${r[2]} (${same.length} clips)`; same.forEach(x => { placesM[x[0]] = v; });
     store.set("ff_places", placesM); hay = C.map(hayOf); fillPlaces(); apply(); toast(`📍 ${v} → ${same.length} clips`); });
   $("place").onchange = e => { S.place = e.target.value; apply(); };
+  // ---- whole-folder actions from the player ----
+  const folderClips = r => C.filter(x => x[1] === r[1] && x[2] === r[2]);
+  function drawFolder(r) {
+    const all = folderClips(r), ad = all.filter(x => isAdult(x[0])).length, rm = all.filter(x => removed[x[0]]).length;
+    $("mFolder").innerHTML = `<span class="lbl" title="${esc(r[1] + ": " + r[2])}">📁 ${esc(r[2] || "(top level)")} · ${all.length} clips</span>
+      <button id="fShow" title="Show every clip in this folder">Show folder's clips</button>` +
+      (APP ? `<button id="fOpen" title="Open this folder in Explorer">📂 Open folder</button>` : "") +
+      `<button id="fAdult">${ad === all.length ? "✓ Whole folder not adult" : "🔞 Whole folder adult"}</button>
+      <button id="fRemove">${rm === all.length ? "↩ Restore whole folder" : "🗑 Remove whole folder"}</button>`;
+  }
+  function folderSet(r, label, fn, key) {
+    const all = folderClips(r); nextLabel = `${label}: ${r[2] || "(top level)"} (${all.length} clips)`; all.forEach(fn);
+    store.set(key, key === "ff_adult" ? adultM : removed);
+    const t = $("toast"); t.innerHTML = `${esc(nextLabel || label)} <a id="tUndo">Undo</a>`; t.style.display = "block";
+    clearTimeout(t._t); t._t = setTimeout(() => t.style.display = "none", 7000); $("tUndo").onclick = () => { undo(); t.style.display = "none"; };
+    const pos = current; apply(); if (list.length) open(Math.min(pos, list.length - 1)); else close();
+  }
+  $("mFolder").addEventListener("click", e => {
+    const r = C[list[current]]; if (!r) return; const id = e.target.id;
+    if (id === "fShow") { close(); S.view = "clips"; S.folder = r[1] + ":" + top(r); $("folder").value = S.folder; $("q").value = r[2]; S.q = r[2]; setView("clips"); }
+    else if (id === "fOpen") fetch("/api/openfolder", { method: "POST", body: JSON.stringify({ p: r[0] }) });
+    else if (id === "fAdult") { const all = folderClips(r); const allAd = all.every(x => isAdult(x[0]));
+      if (!confirm(`${allAd ? "Bring back" : "Hide as adult"} all ${all.length} clips in "${r[2]}"? (Undo any time. Files stay where they are.)`)) return;
+      folderSet(r, allAd ? "Folder not adult" : "Folder marked adult", x => { const want = !allAd; if (want === !!AUTO_ADULT[x[0]]) delete adultM[x[0]]; else adultM[x[0]] = want; }, "ff_adult"); }
+    else if (id === "fRemove") { const all = folderClips(r); const allRm = all.every(x => removed[x[0]]);
+      if (!confirm(`${allRm ? "Restore" : "Remove from the library"} all ${all.length} clips in "${r[2]}"? (Files stay on your drive. Undo any time.)`)) return;
+      folderSet(r, allRm ? "Folder restored" : "Folder removed", x => { if (allRm) delete removed[x[0]]; else removed[x[0]] = { at: new Date().toISOString().slice(0, 16) }; }, "ff_removed"); }
+  });
+  // ---- flags ----
+  function fillFlags() {
+    const n = {}; C.forEach(r => (flags[r[0]] || []).forEach(f => n[f] = (n[f] || 0) + 1));
+    $("flagF").innerHTML = '<option value="">🚩 All flags</option><option value="*">Any flag</option>' +
+      flagDefs.map(d => `<option value="${d.id}">● ${esc(d.name)} – ${n[d.id] || 0}</option>`).join("") + '<option value="__edit">✎ Edit flag types…</option>';
+    $("flagF").value = S.flag;
+  }
+  function drawFlags(r) {
+    const on = flags[r[0]] || [];
+    $("mFlags").innerHTML = `<span class="lbl" style="color:var(--dim);font-size:12px">Flags:</span>` + flagDefs.map((d, i) =>
+      `<span class="fl${on.includes(d.id) ? " on" : ""}" data-f="${d.id}" style="${on.includes(d.id) ? `background:${d.color};border-color:${d.color}` : ""}"><i style="background:${d.color}"></i>${esc(d.name)}${i < 9 ? `<kbd>${i + 1}</kbd>` : ""}</span>`).join("");
+  }
+  function toggleFlag(id) {
+    const r = C[list[current]]; const d = flagDefs.find(x => x.id === id); if (!r || !d) return;
+    const L = flags[r[0]] = (flags[r[0]] || []).slice(); const was = L.includes(id);
+    nextLabel = `${was ? "Unflagged" : "Flagged"} ${d.name}: ${r[3]}`;
+    if (was) L.splice(L.indexOf(id), 1); else L.push(id); if (!L.length) delete flags[r[0]];
+    store.set("ff_flags", flags); hay[list[current]] = hayOf(r); fillFlags(); drawFlags(r);
+    const el = $("grid").querySelector(`.card[data-i="${list[current]}"]`); if (el) el.outerHTML = card(list[current]);
+  }
+  $("mFlags").addEventListener("click", e => { const f = e.target.closest(".fl"); if (f) toggleFlag(f.dataset.f); });
+  $("flagF").onchange = e => {
+    if (e.target.value !== "__edit") { S.flag = e.target.value; apply(); return; }
+    e.target.value = S.flag;
+    const txt = prompt("Flag types – one per line as  Name, #color  (up to 9 get number keys).\nRenaming keeps the clips already flagged; a deleted type is removed from clips (Undo brings it back).",
+      flagDefs.map(d => `${d.name}, ${d.color}`).join("\n"));
+    if (txt === null) return;
+    const old = flagDefs; const next = txt.split(/\n+/).map(l => l.trim()).filter(Boolean).map((l, i) => {
+      const m = l.match(/^(.*?)(?:,\s*(#[0-9a-f]{3,8}))?$/i); const name = m[1].trim(); const prev = old[i];
+      return { id: prev && (prev.name === name || !old.some(o => o.name === name)) ? prev.id : (old.find(o => o.name === name) || {}).id || "f" + Date.now().toString(36) + i, name, color: m[2] || (prev && prev.color) || "#888" }; });
+    if (!next.length) return toast("Keep at least one flag type");
+    nextLabel = "Edited flag types"; flagDefs = next; const ids = new Set(next.map(d => d.id));
+    Object.keys(flags).forEach(p => { flags[p] = flags[p].filter(f => ids.has(f)); if (!flags[p].length) delete flags[p]; });
+    store.set("ff_flagdefs", { list: flagDefs }); store.set("ff_flags", flags); hay = C.map(hayOf); fillFlags(); apply();
+  };
   function setRemoveBtn(r) { $("removeBtn").textContent = removed[r[0]] ? "↩ Restore to library" : "🗑 Remove from library"; }
   function toggleRemove() {
     const r = C[list[current]]; const wasGone = !!removed[r[0]];
@@ -565,6 +647,7 @@
       else if (!typing && (e.key === "+" || e.key === "=") && P) P.zoomBy(1.25);
       else if (!typing && (e.key === "-" || e.key === "_") && P) P.zoomBy(0.8);
       else if (!typing && e.key === "0" && P) P.zoomReset();
+      else if (!typing && /^[1-9]$/.test(e.key) && flagDefs[+e.key - 1]) toggleFlag(flagDefs[+e.key - 1].id);
       else if (!typing && e.key === " " && P) { e.preventDefault(); $("pp").click(); }
       else if (!typing && (e.key === "l" || e.key === "L") && P) P.seekBy(10);
       else if (!typing && (e.key === "j" || e.key === "J") && P) P.seekBy(-10);
@@ -591,7 +674,7 @@
   }
   $("shareBtn").onclick = () => {
     if (APP) { fetch("/api/share", { method: "POST", body: "{}" }).then(r => r.json()).then(j => toast(j.ok ? "Saved my_picks.js in the scan folder" : "Could not save: " + j.error)); return; }
-    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
+    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
     a.download = "my_picks.js"; a.click(); toast("Saved my_picks.js to Downloads – put it next to Footage Finder.html");
   };
@@ -611,7 +694,7 @@
   $("sort").onchange = e => { S.sort = e.target.value; apply(); };
   function toast(m) { const x = $("toast"); x.textContent = m; x.style.display = "block"; clearTimeout(x._t); x._t = setTimeout(() => x.style.display = "none", 2600); }
 
-  $("pc").textContent = Object.keys(picks).length; fillPeople(); fillPlaces();
+  $("pc").textContent = Object.keys(picks).length; fillPeople(); fillPlaces(); fillFlags();
   // ---- picture size for the clip grid: slider, Ctrl + wheel, trackpad pinch, touch pinch ----
   const setGZ = w => { w = Math.max(120, Math.min(520, Math.round(w))); document.documentElement.style.setProperty("--cw", w + "px"); $("gz").value = w; store.set("ff_gridzoom", w); };
   setGZ(store.get("ff_gridzoom", 220));
