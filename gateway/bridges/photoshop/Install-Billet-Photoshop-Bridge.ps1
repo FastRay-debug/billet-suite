@@ -2,7 +2,7 @@
 # ============================================================================
 # Billet Audio Works - install the Photoshop bridges on the tower.
 #
-# Run by the Billet MCP Pro installer (Photoshop component ticked), or by hand
+# Run by the Billet MCP Suite installer (Photoshop component ticked), or by hand
 # from the mcp\bridges\photoshop folder. It:
 #   1. Finds Photoshop.exe GENERALLY (registry both views, Program Files
 #      2022-2026, PATH, manual -PhotoshopPath) - never one path.
@@ -128,7 +128,7 @@ foreach ($file in @("billet_photoshop_bridge.jsx", "run_photoshop_bridge.ps1", "
     $src = Join-Path $SourceDir $file
     if (-not (Test-Path -LiteralPath $src)) {
         Write-Step "ERROR: bridge file missing from the installer: $src"
-        Write-Step "Fix: re-run Billet-Pro-Setup.exe with the Photoshop component ticked - the bridge files ship with it."
+        Write-Step "Fix: re-run Billet-MCP-Suite-Setup.exe with the Photoshop component ticked - the bridge files ship with it."
         exit 1
     }
     Copy-Item -LiteralPath $src -Destination (Join-Path $dest $file) -Force

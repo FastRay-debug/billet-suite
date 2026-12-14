@@ -44,7 +44,7 @@
 #                    (FL must be CLOSED for the render — an open FL
 #                    swallows the command and writes nothing).
 #
-# INSTALL (tower, once — the Billet MCP Pro installer does steps 1 and 4):
+# INSTALL (tower, once — the Billet MCP Suite installer does steps 1 and 4):
 #   1. Copy this file to FL Studio's MIDI device scripts folder:
 #        %USERPROFILE%\Documents\Image-Line\FL Studio\Settings\Hardware\BilletMCPGateway\
 #      (folder name BilletMCPGateway, file device_BilletMCPGateway.py inside it).

@@ -1,4 +1,4 @@
-# Billet MCP Pro Setup
+# Billet MCP Suite Setup
 
 > Get Studio talking to Muse — one installer, one token, one tray app.
 > • v1.3.7 • 10 December 2026 • By Billet Audio Works
@@ -8,13 +8,13 @@
 > repo on GitHub always ships with that PDF, plus this README.
 >
 > **Private repo** (Billet Audio Works org). The built installer
-> (`Billet-MCP-Pro-Setup.exe`) is **not** in this repo — it ships as a
+> (`Billet-MCP-Suite-Setup.exe`) is **not** in this repo — it ships as a
 > **GitHub Release** attached to the version tag. Build it from source with
 > `makensis Billet-MCP-Pro-Setup.nsi`.
 
 ## What it does
 
-- Installs the **Billet MCP Pro bridge** on any Windows PC with Studio 18.5+
+- Installs the **Billet MCP Suite bridge** on any Windows PC with Studio 18.5+
   (free or Studio), so Muse can read your project, check timelines and
   footage, and edit in Studio — with you directing it verbally. Downloads
   Python 3.12 and Node.js LTS only if missing, runs the bridge setup only if
@@ -28,7 +28,7 @@
 - **Billet MCP Gateway (port 8001, v0.6.4, 202 tools)** — tickable component.
   One endpoint for Studio, Blender, ComfyUI, LUNA, Pro Tools, Ableton, FL Studio,
   Premiere Pro, After Effects, Photoshop, OBS, Spotify and FFmpeg.
-- **Billet MCP Pro Remote Control (port 8002)** — tickable component, off by
+- **Billet MCP Suite Remote Control (port 8002)** — tickable component, off by
   default. Click agent + live screen over your private Tailscale network.
 - **Virtual display driver** — tickable component, OFF by default. Free
   Virtual Display Driver (MIT, SignPath-signed), downloaded from the official
@@ -98,10 +98,10 @@
   tray upgrade takeover.
 - **v1.3.2** — slow space-folder move + NSIS premature stop + tray Test Connection.
 - **v1.3.1** — silent start + antivirus detection + never-stuck rule + standalone Remote.
-- **v1.3.0** — renamed installer to **Billet MCP Pro Setup**
-  (`Billet-MCP-Pro-Setup.exe`); finish tick boxes to start Remote Control and
+- **v1.3.0** — renamed installer to **Billet MCP Suite Setup**
+  (`Billet-MCP-Suite-Setup.exe`); finish tick boxes to start Remote Control and
   the server, both ON by default.
-- **v1.2.9** — Billet MCP Pro Remote Control (port 8002, click + live screen).
+- **v1.2.9** — Billet MCP Suite Remote Control (port 8002, click + live screen).
 - **v1.2.7** — Cancel stays enabled during install; bridge setup timeout.
 - **v1.2.6** — silent mode `/S` (opt-in); no host app needs to be open to install.
 - **v1.2.5** — error pop-ups open in front (TopMost); partial-bridge-folder repair.
@@ -113,7 +113,7 @@
   (if ticked), OBS (if ticked). Already installed = skipped. Offline mode keeps
   going and writes `manual-downloads.txt`. Studio / LUNA / Pro Tools / Adobe are
   never auto-downloaded. Full table: `DEPENDENCIES.md`.
-- **v1.1.0** (2026-12-09) — renamed to Billet MCP Pro. **v1.0.4** — install /
+- **v1.1.0** (2026-12-09) — renamed to Billet MCP Suite. **v1.0.4** — install /
   uninstall menu. **v1.0.3** — Kill Switch tray menu item. **v1.0.2** — tray fixes.
 
 ## Tray app (v1.0.13)
@@ -122,7 +122,7 @@ Left-click: status window (Running / Stopped, bridge port, version, PID, token
 status, Studio path, Gateway (8001) status, Blender (9877) status, Test
 Connection, Copy Token, Change Port button). Right-click: Start / Stop / Restart
 Server, Restart Server (use fixed token), Regenerate Token, Show Token / Status,
-Billet MCP Pro Gateway Start / Stop / Restart, Fix Blender add-on, Change Bridge
+Billet MCP Suite Gateway Start / Stop / Restart, Fix Blender add-on, Change Bridge
 Port, Open Latest Log, Open Studio, Kill Switch, Quit.
 
 ## Install / uninstall
@@ -131,7 +131,7 @@ Wizard pages: Welcome, License, Components (all groups expanded by default —
 tick what to install), Bridge Port (default 8000), Install location, Install,
 Finish (both start boxes checked by default). Silent: `Setup.exe /S`, with
 `/BridgePort=NNNN`, `/NoStart`, `/StartRemote`, `/StartServer`.
-Uninstaller (Settings > Apps > Billet MCP Pro Setup > Uninstall) shows the same
+Uninstaller (Settings > Apps > Billet MCP Suite Setup > Uninstall) shows the same
 menu. Uninstall asks separately (default No) about removing the bridge folder
 and the token file. Your projects are never touched.
 

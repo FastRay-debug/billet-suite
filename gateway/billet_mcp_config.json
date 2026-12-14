@@ -99,7 +99,7 @@
    ]
   },
   "download_url": "https://www.comfy.org/",
-  "setup_step": "ComfyUI must listen on port 8188 (Billet MCP Pro uses 8000, the gateway 8001). If Comfy Desktop shows 'Port already in use', run the Billet-Fix-ComfyUI-Port-8188 script."
+  "setup_step": "ComfyUI must listen on port 8188 (Billet MCP Suite uses 8000, the gateway 8001). If Comfy Desktop shows 'Port already in use', run the Billet-Fix-ComfyUI-Port-8188 script."
  },
  "ollama": {
   "_comment": "Local LLM on the tower — Ollama 127.0.0.1:11434, localhost only, Cloud OFF, no API key, no cloud. Qwen Code (terminal app) is a different front end to the same model, for Fast to type to — the gateway never drives it by typing. Models VERIFIED 2026-12-10, already downloaded — do NOT pull them again. The ComfyUI Qwen-Image models (.safetensors) are image models, NOT coder models, and Ollama cannot load them.",
@@ -160,14 +160,14 @@
   "token_file": "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\.billet-mcp-token"
  },
  "remote": {
-  "_comment": "Billet MCP Pro Remote Control (part of Billet MCP Pro, NOT the Studio bridge on port 8000). Click agent + live screen on the tower, port 8002, Tailscale only, same fixed token as the gateway. Default OFF. On/off works for BOTH Fast and Muse: Fast locally (tray / Start Menu / Kill Switch), Muse OFF any time via remote_stop and ON via remote_start while the gateway is up; if the gateway is down too, Fast must turn it on locally. Screen is near-live stills, 1-5 fps, not true video.",
+  "_comment": "Billet MCP Suite Remote Control (part of Billet MCP Suite, NOT the Studio bridge on port 8000). Click agent + live screen on the tower, port 8002, Tailscale only, same fixed token as the gateway. Default OFF. On/off works for BOTH Fast and Muse: Fast locally (tray / Start Menu / Kill Switch), Muse OFF any time via remote_stop and ON via remote_start while the gateway is up; if the gateway is down too, Fast must turn it on locally. Screen is near-live stills, 1-5 fps, not true video.",
   "host": "0.0.0.0",
   "port": 8002,
   "fps": 2,
   "token_env": "BILLET_MCP_TOKEN",
   "token_file": "%LOCALAPPDATA%\\Billet Audio Works\\MCP\\.billet-mcp-token",
   "scope": [
-   "Billet MCP Pro Setup",
+   "Billet MCP Suite Setup",
    "Billet Quick Editor Setup",
    "Billet MCP Gateway",
    "DaVinci Resolve",
@@ -197,7 +197,7 @@
   "token_env": "DAVINCI_MCP_TOKEN",
   "token_file": "%LOCALAPPDATA%\\davinci-resolve-mcp\\.mcp-token",
   "download_url": "https://www.blackmagicdesign.com/products/davinciresolve",
-  "setup_step": "Open Studio - the Billet MCP Pro bridge on port 8000 (configurable) must be running; see the Billet MCP Pro tray Test Connection."
+  "setup_step": "Open Studio - the Billet MCP Suite bridge on port 8000 (configurable) must be running; see the Billet MCP Suite tray Test Connection."
  },
  "luna": {
   "exe_candidates": [
@@ -208,7 +208,7 @@
    "D:\\Program Files\\Universal Audio\\LUNA\\LUNA.exe"
   ],
   "api": "LUNA Builder SDK (beta, @uaudio/luna-builder-sdk, Node 22+): Add Ons that run inside LUNA or in a browser page talking to LUNA on the same machine. Sessions, transport, tracks, controls, buses, playlists, clips, MIDI, automation, renders, recording — implemented and tested against a live LUNA. Streaming audio NOT supported (MIDI only). LUNA 3.1.2+ required for Add Ons. Fast's LUNA is 3.1.2.4699. LUNA Free on Windows since 21 May 2024; LUNA 3.0 Sep 2026.",
-  "bridge": "Billet LUNA Bridge — BUILT 2026-12-09 (gateway v0.5.0): Add On panel (bridges/luna/) + Node bridge server on 127.0.0.1:8790 (the panel is a web page and cannot listen on a port; the server loads the SDK and talks to LUNA's engine on 4718). SDK already installed on the tower — detected, never downloaded again. Install via Billet MCP Pro installer (LUNA Bridge component) or bridges/luna/Install-Billet-LUNA-Addon.ps1. Live Windows test still needed: Add Ons > Windows > Billet LUNA Bridge, then Start-Billet-LUNA-Bridge.ps1, then luna_status.",
+  "bridge": "Billet LUNA Bridge — BUILT 2026-12-09 (gateway v0.5.0): Add On panel (bridges/luna/) + Node bridge server on 127.0.0.1:8790 (the panel is a web page and cannot listen on a port; the server loads the SDK and talks to LUNA's engine on 4718). SDK already installed on the tower — detected, never downloaded again. Install via Billet MCP Suite installer (LUNA Bridge component) or bridges/luna/Install-Billet-LUNA-Addon.ps1. Live Windows test still needed: Add Ons > Windows > Billet LUNA Bridge, then Start-Billet-LUNA-Bridge.ps1, then luna_status.",
   "bridge_port": 8790,
   "cannot": [
    "Stream audio out of LUNA to Muse (SDK carries MIDI/control only, not audio)",

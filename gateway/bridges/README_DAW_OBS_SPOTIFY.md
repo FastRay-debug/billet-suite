@@ -25,7 +25,7 @@ integrates them into `tools.json`; this file does not touch it).
 | `ableton/device_BilletMCPGateway.py` | Ableton Live Remote Script — localhost socket 127.0.0.1:9878, JSON in/out |
 | `flstudio/device_BilletMCPGateway.py` | FL Studio device script — JSON mailbox, transport/mixer/channels/patterns |
 | `flstudio/Billet_PianoRoll.pyscript` | FL Piano Roll script (on demand) — applies Muse's queued notes, one click |
-| `flstudio/Install-Billet-FL-Bridge.ps1` | FL Studio installer — finds FL64.exe generally, copies both scripts into FL's user-data folder, verifies by hash, tries winget for loopMIDI (run by the Billet MCP Pro installer when FL Studio is ticked) |
+| `flstudio/Install-Billet-FL-Bridge.ps1` | FL Studio installer — finds FL64.exe generally, copies both scripts into FL's user-data folder, verifies by hash, tries winget for loopMIDI (run by the Billet MCP Suite installer when FL Studio is ticked) |
 | `flstudio/LOOPMIDI_SETUP.md` | loopMIDI install + "FL MCP" port + FL MIDI settings, step by step |
 | `obs/obs_client.py` + `obs/OBS_SETUP.md` + `obs/test_obs_client.py` | OBS client — stdlib-only WebSocket (handshake + framing by hand), obs-websocket v5, 127.0.0.1:4455. The one bridge the gateway calls directly. Setup doc + mock-server test (21 checks, all passing on Linux). |
 | `spotify/spotify_client.py` + `spotify/spotify_auth.py` + `spotify/spotify_oauth_setup.md` + `spotify/test_spotify_client.py` | Spotify Web API client (stdlib-only, auto token refresh, honest Premium / no-device / not-authorised errors) + one-time OAuth helper + setup doc + mock-API test (29 checks, all passing on Linux). |
@@ -76,7 +76,7 @@ integrates them into `tools.json`; this file does not touch it).
 
 **BUILT 2026-12-09 (gateway v0.5.0, mock-tested on Linux — see
 `../test_fl_premiere.py`).** Tick the **FL Studio bridge** component in
-the Billet MCP Pro installer (v1.2.0+): it runs
+the Billet MCP Suite installer (v1.2.0+): it runs
 `Install-Billet-FL-Bridge.ps1`, which finds FL Studio generally, copies
 both scripts into FL's user-data folder and verifies them by hash, and
 tries winget for loopMIDI. By hand, the same steps are:
@@ -97,7 +97,7 @@ Full steps: [`flstudio/LOOPMIDI_SETUP.md`](sandbox://workspace/goals/billet-audi
 ### OBS Studio — easiest one, password only
 
 1. OBS 28+ on the tower (obs-websocket v5 is built in). Tick **OBS
-   Studio** in the Billet MCP Pro installer and it downloads OBS from the
+   Studio** in the Billet MCP Suite installer and it downloads OBS from the
    official source only if it is missing.
 2. OBS > Tools > WebSocket Server Settings: enable, port **4455**,
    set a password.
@@ -109,7 +109,7 @@ Full steps: [`flstudio/LOOPMIDI_SETUP.md`](sandbox://workspace/goals/billet-audi
 
 ### Spotify — developer app + one-time OAuth on the tower
 
-1. Tick **Spotify** in the Billet MCP Pro installer and it downloads the
+1. Tick **Spotify** in the Billet MCP Suite installer and it downloads the
    Spotify desktop app from the official source only if it is missing.
    (Premium is still needed for playback control — the installer
    cannot buy that.)

@@ -25,7 +25,7 @@ function Get-BilletAntivirusExclusionFolders {
 }
 function Get-BilletAntivirusExclusionSteps {
     $folders = Get-BilletAntivirusExclusionFolders
-    return 'To whitelist the Billet folders yourself: open Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder, and add these two folders: ' + ($folders -join ' and ') + '. (Tip: use Copy path below and paste it straight into the exclusion dialog - no typing.) Then restart Billet MCP Pro Remote Control from the tray, or re-run Billet-MCP-Pro-Setup.exe.'
+    return 'To whitelist the Billet folders yourself: open Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder, and add these two folders: ' + ($folders -join ' and ') + '. (Tip: use Copy path below and paste it straight into the exclusion dialog - no typing.) Then restart Billet MCP Suite Remote Control from the tray, or re-run Billet-MCP-Suite-Setup.exe.'
 }
 function Test-BilletIsAdmin {
     try {

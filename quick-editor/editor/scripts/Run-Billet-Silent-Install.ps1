@@ -2,7 +2,7 @@
 # REMOTE-TEST ENTRY POINT (v1.2.6 Pro / v1.0.11 Editor, 2026-12-10, Fast:
 # "build that and you can use it to test and control things after that?").
 #
-# Runs Billet-MCP-Pro-Setup.exe or Billet-Quick-Editor-Setup.exe SILENTLY (/S) and
+# Runs Billet-MCP-Suite-Setup.exe or Billet-Quick-Editor-Setup.exe SILENTLY (/S) and
 # returns the result as JSON: exit code, install log path, log tail,
 # skipped steps and failed steps. No GUI, no pop-ups, no clicks.
 #
@@ -12,7 +12,7 @@
 #      reachable: app_launch / app_open the runner, or run it through
 #      the gateway. That is the route that lets Muse drive it directly.
 #   2. Studio script: Billet-Test-Silent-Install.py (shipped in the
-#      Billet MCP Pro installer) - Muse installs it via the bridge
+#      Billet MCP Suite installer) - Muse installs it via the bridge
 #      script_plugin, Fast clicks Workspace > Scripts > Utility >
 #      Billet-Test-Silent-Install once in Studio, and it launches this
 #      runner detached. Muse then reads silent-result.json.
@@ -41,8 +41,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $products = @{
-    Pro    = @{ SetupName = 'Billet-MCP-Pro-Setup.exe'; Version = '1.3.1' }
-    Editor = @{ SetupName = 'Billet-Quick-Editor-Setup.exe'; Version = '1.0.26' }
+    Pro    = @{ SetupName = 'Billet-MCP-Suite-Setup.exe'; Version = '1.3.1' }
+    Editor = @{ SetupName = 'Billet-Quick-Editor-Setup.exe'; Version = '1.0.27' }
 }
 $info = $products[$Product]
 function Get-BilletLogsDir {

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Copy the one gateway source into the two installer trees.
 
-The gateway lives ONCE in this repo, in gateway/. Both installers
-(mcp-pro and quick-editor) expect a copy in a folder named mcp/, so run
+The gateway lives ONCE in this repo, in gateway/. Billet MCP Suite Setup
+(mcp-pro) expects a copy in a folder named mcp/ (the Quick Editor no longer ships the gateway, v1.0.27), so run
 this before building either Setup.exe. The mcp/ copies are build output:
 they are git-ignored and must never be edited by hand.
 
@@ -18,9 +18,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "gateway"
 TARGETS = {
     ROOT / "mcp-pro" / "mcp": ROOT / "mcp-pro" / "installer-extras" / "mcp-README.md",
-    ROOT / "quick-editor" / "mcp": ROOT / "quick-editor" / "installer-extras" / "mcp-README.md",
 }
-SKIP = shutil.ignore_patterns("__pycache__", "*.pyc", "logs", ".gitignore", "claude-pack-*.md")
+SKIP = shutil.ignore_patterns("__pycache__", "*.pyc", "logs", "jobs", "activity.json", ".gitignore", "claude-pack-*.md",
+                              "*token*", "billet_mcp_local.json", "*.log")   # never ship run state or secrets
 
 
 def same(a, b):

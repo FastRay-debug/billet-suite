@@ -2,7 +2,7 @@
 # ============================================================================
 # Billet Audio Works - install the After Effects bridge on the tower.
 #
-# Run by the Billet MCP Pro installer (After Effects component ticked), or by
+# Run by the Billet MCP Suite installer (After Effects component ticked), or by
 # hand from the mcp\bridges\aftereffects folder. It:
 #   1. Finds AfterFX.exe GENERALLY (registry both views, Program Files
 #      2019-2026 + CC 2019, PATH, manual -AfterFXPath) - never one path.
@@ -127,7 +127,7 @@ foreach ($file in @("billet_ae_bridge.jsx", "run_ae_bridge.ps1", "aerender_run.p
     $src = Join-Path $SourceDir $file
     if (-not (Test-Path -LiteralPath $src)) {
         Write-Step "ERROR: bridge file missing from the installer: $src"
-        Write-Step "Fix: re-run Billet-Pro-Setup.exe with the After Effects component ticked - the bridge files ship with it."
+        Write-Step "Fix: re-run Billet-MCP-Suite-Setup.exe with the After Effects component ticked - the bridge files ship with it."
         exit 1
     }
     Copy-Item -LiteralPath $src -Destination (Join-Path $dest $file) -Force

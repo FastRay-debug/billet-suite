@@ -1,6 +1,6 @@
 # Install-Billet-PT-Bridge.ps1 - Billet Audio Works
 # Installs the Pro Tools (PTSL) bridge files on the tower.
-# Run by Billet-Pro-Setup.exe when "Pro Tools" is ticked.
+# Run by Billet-MCP-Suite-Setup.exe when "Pro Tools" is ticked.
 # Can also be run by hand from the bridge folder:
 #   powershell -ExecutionPolicy Bypass -File Install-Billet-PT-Bridge.ps1
 #

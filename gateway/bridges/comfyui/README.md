@@ -43,7 +43,7 @@ Do not run with a guessed checkpoint.
 ## Port rule — ComfyUI MUST be on 8188 (fixed 2026-12-09)
 
 ComfyUI Desktop defaults to port **8000**, not 8188 — and port 8000 is
-already Billet MCP Pro (pythonw.exe, correct, do not kill it, do not move it).
+already Billet MCP Suite (pythonw.exe, correct, do not kill it, do not move it).
 So ComfyUI Desktop pops up "Port already in use — Port 8000 is already
 in use by pythonw.exe" if its port is still 8000.
 
@@ -59,9 +59,9 @@ in use by pythonw.exe" if its port is still 8000.
   Port 8000 → 8188, Listen stays `127.0.0.1`.
 - **Never** click "Use next available port" — that moves ComfyUI to a
   random port Billet MCP Gateway will not look at. **Never** kill pythonw.exe
-  or move port 8000 — that is Billet MCP Pro.
+  or move port 8000 — that is Billet MCP Suite.
 - Verify: http://127.0.0.1:8188 loads ComfyUI; port 8000 still answers
-  Billet MCP Pro (401 without a token = up, auth enforced).
+  Billet MCP Suite (401 without a token = up, auth enforced).
 
 ## What ComfyUI cannot do
 

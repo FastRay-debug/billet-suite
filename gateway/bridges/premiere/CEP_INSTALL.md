@@ -11,9 +11,9 @@ WebSocket, no COM — the panel and the gateway share one jobs folder:
   (the panel writes it every 5 seconds while loaded — this is how
   `premiere_status` knows the panel is up).
 
-## Install (the Billet MCP Pro installer does all of this)
+## Install (the Billet MCP Suite installer does all of this)
 
-1. Run `Billet-Pro-Setup.exe` with the **Premiere Pro** component
+1. Run `Billet-MCP-Suite-Setup.exe` with the **Premiere Pro** component
    ticked. It copies the whole panel folder to:
    `%APPDATA%\Adobe\CEP\extensions\com.billetaudioworks.premiere\`
    (so the panel is `...\com.billetaudioworks.premiere\CSXS\manifest.xml`

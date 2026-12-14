@@ -143,10 +143,10 @@ The installer's "already installed" gate was file-existence only: `server.py` + 
 
 ## Billet MCP Pro v1.3.10 — installed
 
-- **Billet-MCP-Pro-Setup.exe v1.3.10** — 2,380,581 bytes
+- **Billet-MCP-Suite-Setup.exe v1.3.10** — 2,380,581 bytes
   - MD5 `09009f5654d889686283e3de1043680c`
   - SHA-256 `2df7c0a663128d9d4a24937ec2276e9f3642b51d2e7f9fe8aa8076072b45949b`
-  - Download (expires Dec 13, 2026): https://muse.ai/files/1482571618275268/1480181526782958/gw37mly0a5wwd2groaw1zzkw/Billet-MCP-Pro-Setup.exe
+  - Download (expires Dec 13, 2026): https://muse.ai/files/1482571618275268/1480181526782958/gw37mly0a5wwd2groaw1zzkw/Billet-MCP-Suite-Setup.exe
 - Root cause it fixed: installer **did** install the overlay files — the tray v1.0.17 lookup checked next to the tray (`davinci-resolve-mcp`, wrong) and Program Files (wrong install dir) and never checked the real `%LOCALAPPDATA%\Billet Audio Works\Billet Pro\overlay\` folder, so it told Fast "not installed" when it was installed. Tray v1.0.18 checks registry InstallDir first, then the real path.
 - NSI hardening in v1.3.10: SecOverlay creates the Start Menu folder before the shortcut, missing Components description added, VerifyInstall checks overlay files when ticked, RecordComponents records Overlay.
 

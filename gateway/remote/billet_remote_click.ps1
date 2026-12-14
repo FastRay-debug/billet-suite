@@ -1,4 +1,4 @@
-# billet_remote_click.ps1 - Billet MCP Pro Remote Control
+# billet_remote_click.ps1 - Billet MCP Suite Remote Control
 # Clicks / keys / types on the tower, on Muse's command only.
 # Called by billet_remote_server.py (port 8002), never by hand normally.
 # Never clicks without a command from the server. Never clicks Studio
@@ -28,7 +28,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # Scope: only these windows may be clicked by button name.
-$script:WindowScope = @('Billet MCP Pro Setup', 'Billet Quick Editor Setup', 'Billet MCP Gateway', 'Billet Audio Works', 'DaVinci Resolve', 'Studio')
+$script:WindowScope = @('Billet MCP Suite Setup', 'Billet Quick Editor Setup', 'Billet MCP Gateway', 'Billet Audio Works', 'DaVinci Resolve', 'Studio')
 
 # Display scaling (125%, 150%...): without this, Windows hands a script scaled
 # coordinates and a cropped screen, so clicks land in the wrong place. Real pixels everywhere.

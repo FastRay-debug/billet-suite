@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Billet Audio Works Quick Editor — engine v1.0.0
-Auto-edits a Studio bin into a new timeline via Billet MCP Pro
+Auto-edits a Studio bin into a new timeline via Billet MCP Suite
 bridge (http://127.0.0.1:8000/mcp, bearer token from
 %LOCALAPPDATA%\\davinci-resolve-mcp\\.mcp-token, or --token),
 OR in standalone mode (--standalone) with no Studio/MCP at all —
@@ -1614,7 +1614,7 @@ def main():
         tokfile = os.path.join(os.environ.get("LOCALAPPDATA", ""), "davinci-resolve-mcp", ".mcp-token")
         if os.path.exists(tokfile): token = open(tokfile).read().strip()
     if not token:
-        log("ERROR: no MCP token found. Start the Billet MCP Pro server / tray first, pass --token, "
+        log("ERROR: no MCP token found. Start the Billet MCP Suite server / tray first, pass --token, "
             "or use --standalone for a plan without Studio."); return 2
     mcp = MCP(token)
     init = mcp.init(); log(f"MCP initialize: {str(init)[:200]}")

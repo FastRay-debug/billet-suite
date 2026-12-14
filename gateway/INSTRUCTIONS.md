@@ -58,7 +58,7 @@
 ## 1. Start it
 
 1. **Copy the `mcp/` folder** to `%LOCALAPPDATA%\Billet Audio Works\MCP\` on the tower (one time).
-2. **Blender add-on — nothing to do by hand.** The installer (Billet MCP Pro Setup, Blender add-on ticked) installs the add-on into every Blender version, enables it and verifies it. Open Blender and its 127.0.0.1:9877 server starts itself. If it ever stops working, one click fixes it: tray right-click > **Fix Blender add-on**, or the gateway tool `blender_fix_addon`.
+2. **Blender add-on — nothing to do by hand.** The installer (Billet MCP Suite Setup, Blender add-on ticked) installs the add-on into every Blender version, enables it and verifies it. Open Blender and its 127.0.0.1:9877 server starts itself. If it ever stops working, one click fixes it: tray right-click > **Fix Blender add-on**, or the gateway tool `blender_fix_addon`.
 3. **Start ComfyUI.** Leave it running.
 4. **Run `Start-Billet-MCP.ps1`.** It finds Python, generates the fixed token once, and starts the gateway hidden on port **8001**.
 5. **Send the token it prints to Muse — once.** Muse reuses it. Never put the token in a file, a chat log, or a screenshot.
@@ -127,25 +127,25 @@ Log: numbered `billet-mcp-001.log`, `billet-mcp-002.log`, … in the MCP folder.
 ## 7. Kill Switch — Ctrl+Shift+K
 
 1. **Press Ctrl+Shift+K** — or the red KILL SWITCH button, or Start Menu > Billet Kill Switch.
-2. It kills the gateway + Blender + ComfyUI + Billet MCP Pro Remote Control.
+2. It kills the gateway + Blender + ComfyUI + Billet MCP Suite Remote Control.
 3. It restarts clean, one copy.
 4. **It NEVER kills Resolve.exe. It NEVER touches projects.**
 
 ---
 
-## 7b. Billet MCP Pro Remote Control — click + live screen (port 8002)
+## 7b. Billet MCP Suite Remote Control — click + live screen (port 8002)
 
-This is **Billet MCP Gateway**, not Billet MCP Pro. Billet MCP Pro is the Studio
+This is **Billet MCP Gateway**, not Billet MCP Suite. Billet MCP Suite is the Studio
 bridge on the configured bridge port (default 8000 - the installer Bridge Port page or the tray Change Bridge Port setting; the tray status window shows the current port, and the gateway passthrough dials it). Remote Control is the click agent + live screen
 on port 8002, and it reuses the Billet MCP Gateway fixed token.
 
-1. **Tick it** in Billet-Pro-Setup.exe: Billet MCP Pro Remote Control.
+1. **Tick it** in Billet-MCP-Suite-Setup.exe: Billet MCP Suite Remote Control.
    Installing it does NOT start it.
 2. **Turn it ON** when you want Muse testing on your screen: tray
-   right-click > Billet MCP Pro Remote Control - Start, or Start Menu >
-   Billet Audio Works > Billet MCP Pro Remote Control, or
+   right-click > Billet MCP Suite Remote Control - Start, or Start Menu >
+   Billet Audio Works > Billet MCP Suite Remote Control, or
    `mcp\remote\Start-Billet-MCP-Remote.ps1`.
-3. **Turn it OFF** when you don't: tray right-click > Billet MCP Pro
+3. **Turn it OFF** when you don't: tray right-click > Billet MCP Suite
    Remote Control - Stop, or `mcp\remote\Stop-Billet-MCP-Remote.ps1`,
    or Kill Switch (Ctrl+Shift+K).
 4. **What Muse can do with it:** see your screen as near-live stills
@@ -179,7 +179,7 @@ gateway v0.6.6). **Not live-tested on Windows yet.**
 
 **Combined (default):** install Billet MCP Gateway + Remote Control together. Remote Control shares
 the MCP token and the gateway `remote_*` tools above work.
-**Standalone:** install ONLY Remote Control (its own component group in Billet-MCP-Pro-Setup.exe,
+**Standalone:** install ONLY Remote Control (its own component group in Billet-MCP-Suite-Setup.exe,
 no gateway needed). It generates its own fixed token once, works direct on port 8002
 (Tailscale + token), and other people can use it the same way: install just Remote Control,
 turn it on, share the token (tray: Copy Remote Control Token) with their own Muse / assistant.
@@ -201,7 +201,7 @@ detected plainly (tray shows the reason + `tray-server.log` + whitelist steps).
 Control screenshots come back black. A virtual display driver gives Windows
 a screen that is always on, even with no monitor plugged in.
 
-1. **Tick it** in Billet-MCP-Pro-Setup.exe: Virtual display driver.
+1. **Tick it** in Billet-MCP-Suite-Setup.exe: Virtual display driver.
    It is **OFF by default** on purpose — installing a driver needs admin
    (UAC prompt) and is a real system change, so you choose it knowingly.
    It is free (Virtual Display Driver, MIT licence, SignPath-signed —
@@ -216,7 +216,7 @@ a screen that is always on, even with no monitor plugged in.
 4. **If it fails:** the install keeps going — a virtual display failure
    is a warning, never a failed install. Retry / Continue / Abort.
    The log is `logs\virtual-display-install-*.log`.
-5. **Uninstall:** uninstalling Billet MCP Pro removes the driver and
+5. **Uninstall:** uninstalling Billet MCP Suite removes the driver and
    the virtual display cleanly.
 6. **Manual fallback:** download it yourself from
    https://github.com/VirtualDrivers/Virtual-Display-Driver/releases
@@ -253,7 +253,7 @@ Gateway tools: `virtual_display_status`, `virtual_display_fix`.
 | MCP | The bridge that lets Muse drive an app on your tower. |
 | Gateway | The one front door. Everything goes through it. |
 | Token | A secret password for the server. Send it once, reuse it. Never share a screenshot of it. |
-| Port | A door number on the computer. 8002 = Billet MCP Pro Remote Control, 8001 = Billet MCP Gateway, 8000 = Billet MCP Pro (Studio bridge, default - configurable, see below), 8188 = ComfyUI, 9877 = Blender. |
+| Port | A door number on the computer. 8002 = Billet MCP Suite Remote Control, 8001 = Billet MCP Gateway, 8000 = Billet MCP Suite (Studio bridge, default - configurable, see below), 8188 = ComfyUI, 9877 = Blender. |
 | Tailscale | The private network between Muse and your tower. Not the public internet. |
 | Tooltip | A short hint that pops up when you hover over a button. |
 
@@ -271,8 +271,8 @@ Billet MCP Gateway now drives **14 programs** from the one gateway, one token. *
 2. **Studio** — timelines, speed, transitions, fades, grades, Fusion animated zoom. Inspector keyframes do not work — use `fusion_animated_zoom` instead. See `FUSION.md`.
 3. **Blender** — build parts, materials, cameras, lights, render. Reuse a library part first (`blender_append_from_library`).
 4. **ComfyUI** — Qwen builds the part, ZImage renders it. Check model names first (`comfyui_list_models`) — never guess a checkpoint.
-5. **LUNA / Pro Tools / Ableton Live / FL Studio** — your music. **LUNA is built (gateway v0.5.0, Billet LUNA Bridge Add On + Node bridge server, 13/13 MockEngine tests):** tick its component in the Billet MCP Pro installer, then in LUNA check Add Ons > Windows > Billet LUNA Bridge and run `bridges/luna/Start-Billet-LUNA-Bridge.ps1`. The UA LUNA Builder SDK is already on the tower — detected, never downloaded again. Fast's LUNA is 3.1.2.4699, which meets the 3.1.2+ floor. Render to completion still needs a live Windows test (checklist in `bridges/luna/README-Billet-LUNA-Bridge.md`). Pro Tools is built (gateway v0.4.2, PTSL bridge): tick its component in the Billet MCP Pro installer, then do the free Avid signup + certificate once and generate the stubs (`bridges/protools/PTSL_SETUP.md`), then ALWAYS launch Pro Tools as admin (tray right-click > Launch app as admin, or the Start Menu Launch Pro Tools as admin shortcut — WinError 740 otherwise). Ableton Live is built too (Remote Script, socket 9878): tick its component, then in Live pick BilletMCPGateway as a control surface once (Preferences > Link, Tempo & MIDI) and restart Live (`bridges/ableton/ABLETON_SETUP.md`). **FL Studio is built too (gateway v0.5.0, device script + PianoRoll script + loopMIDI):** tick its component, then open loopMIDI, create a port named "FL MCP" and leave loopMIDI running; in FL Studio go to Options > MIDI settings, enable the "FL MCP" port, set its Controller type to BilletMCPGateway, and restart FL Studio (`bridges/flstudio/LOOPMIDI_SETUP.md`). All four still need a live Windows test with the app open.
-6. **Adobe** — After Effects and Photoshop are built (gateway v0.4.2, real COM dispatch): tick their components in the Billet MCP Pro installer, open the app, do the one step (After Effects: Edit > Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network; Photoshop: nothing for most tools — Generative Fill only needs the `.psjs` loaded in the UXP Developer Tool), then Muse can work in it. **Premiere Pro is built too (gateway v0.5.0, CEP panel + `.jsx`, file transport):** tick its component in the Billet MCP Pro installer, restart Premiere, then Window > Extensions > Billet Premiere (`bridges/premiere/CEP_INSTALL.md`). Still needs a live Windows test with Premiere open.
+5. **LUNA / Pro Tools / Ableton Live / FL Studio** — your music. **LUNA is built (gateway v0.5.0, Billet LUNA Bridge Add On + Node bridge server, 13/13 MockEngine tests):** tick its component in the Billet MCP Suite installer, then in LUNA check Add Ons > Windows > Billet LUNA Bridge and run `bridges/luna/Start-Billet-LUNA-Bridge.ps1`. The UA LUNA Builder SDK is already on the tower — detected, never downloaded again. Fast's LUNA is 3.1.2.4699, which meets the 3.1.2+ floor. Render to completion still needs a live Windows test (checklist in `bridges/luna/README-Billet-LUNA-Bridge.md`). Pro Tools is built (gateway v0.4.2, PTSL bridge): tick its component in the Billet MCP Suite installer, then do the free Avid signup + certificate once and generate the stubs (`bridges/protools/PTSL_SETUP.md`), then ALWAYS launch Pro Tools as admin (tray right-click > Launch app as admin, or the Start Menu Launch Pro Tools as admin shortcut — WinError 740 otherwise). Ableton Live is built too (Remote Script, socket 9878): tick its component, then in Live pick BilletMCPGateway as a control surface once (Preferences > Link, Tempo & MIDI) and restart Live (`bridges/ableton/ABLETON_SETUP.md`). **FL Studio is built too (gateway v0.5.0, device script + PianoRoll script + loopMIDI):** tick its component, then open loopMIDI, create a port named "FL MCP" and leave loopMIDI running; in FL Studio go to Options > MIDI settings, enable the "FL MCP" port, set its Controller type to BilletMCPGateway, and restart FL Studio (`bridges/flstudio/LOOPMIDI_SETUP.md`). All four still need a live Windows test with the app open.
+6. **Adobe** — After Effects and Photoshop are built (gateway v0.4.2, real COM dispatch): tick their components in the Billet MCP Suite installer, open the app, do the one step (After Effects: Edit > Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network; Photoshop: nothing for most tools — Generative Fill only needs the `.psjs` loaded in the UXP Developer Tool), then Muse can work in it. **Premiere Pro is built too (gateway v0.5.0, CEP panel + `.jsx`, file transport):** tick its component in the Billet MCP Suite installer, restart Premiere, then Window > Extensions > Billet Premiere (`bridges/premiere/CEP_INSTALL.md`). Still needs a live Windows test with Premiere open.
 7. **OBS** — record / stream. Built + mock-tested on Linux; on the tower enable the WebSocket server in OBS first, set the password once (`bridges/obs/OBS_SETUP.md`), then live-test `obs_status`.
 8. **Spotify** — search and play. Built + mock-tested on Linux; needs the one-time OAuth on the tower (`python bridges/spotify/spotify_auth.py`), and Premium for playback — then live-test `spotify_status`.
 9. **Passwords / Connections (gateway v0.6.3)** — one place for every secret: run `passwords_status`. It says, for OBS, Spotify, Pro Tools, LUNA, Blender, ComfyUI, Studio and the gateway, what each secret is for, whether it is set, and how to set it. Statuses only — no password, token or certificate value is ever shown. OBS: the gateway reads the WebSocket password from OBS's own config file (nothing else to set); `passwords_set_obs` saves a fallback password on the tower only. OBS auth is never silently disabled. The tray has the same list: right-click the tray icon > Passwords / Connections, with Set OBS password there.

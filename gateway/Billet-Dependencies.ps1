@@ -44,7 +44,7 @@
 # the log file is transcript-locked; then Write-DepLog writes to console
 # only and the running transcript captures it into the log. When no
 # transcript is running (MCP launcher), Out-File works as before.
-# Copies in the Billet MCP Pro installer folder and in mcp/ MUST be kept
+# Copies in the Billet MCP Suite installer folder and in mcp/ MUST be kept
 # identical - verify with: Get-FileHash Billet-Dependencies.ps1
 #
 # Usage (dot-source, then call):
@@ -210,7 +210,7 @@ function Find-BilletFFmpeg {
     $checked = @(); $found = $null; $ver = $null
     $cmd = Get-Command 'ffmpeg' -ErrorAction SilentlyContinue
     if ($cmd) { $checked += 'PATH:ffmpeg'; $found = $cmd.Source; $ver = Get-BilletVersionFromString -Text ((& $cmd.Source -version 2>&1 | Select-Object -First 1 | Out-String)) }
-    if (-not $found) { foreach ($p in @("$env:LOCALAPPDATA\Programs\FFmpeg\bin\ffmpeg.exe", 'C:\ffmpeg\bin\ffmpeg.exe', (Join-Path $env:ProgramFiles 'ffmpeg\bin\ffmpeg.exe'), (Join-Path $env:ProgramFiles 'Gyan\FFmpeg\bin\ffmpeg.exe'))) {
+    if (-not $found) { foreach ($p in @("$env:LOCALAPPDATA\Programs\FFmpeg\ffmpeg.exe", "$env:LOCALAPPDATA\Programs\FFmpeg\bin\ffmpeg.exe", 'C:\ffmpeg\bin\ffmpeg.exe', (Join-Path $env:ProgramFiles 'ffmpeg\bin\ffmpeg.exe'), (Join-Path $env:ProgramFiles 'Gyan\FFmpeg\bin\ffmpeg.exe'))) {
         $checked += $p; if (Test-Path $p) { $found = $p; $ver = Get-BilletVersionFromString -Text ((& $p -version 2>&1 | Select-Object -First 1 | Out-String)); break } } }
     return @{ Found = ($null -ne $found); Path = $found; Version = $ver; Checked = $checked }
 }
@@ -298,7 +298,7 @@ function Find-BilletSpotify {
     return @{ Found = ($null -ne $found); Path = $found; Version = $null; Checked = $checked }
 }
 function Find-BilletStudio {
-    # Light check only - the full Studio finder lives in the Billet MCP Pro
+    # Light check only - the full Studio finder lives in the Billet MCP Suite
     # installer (running process, all drives, registry, shortcuts, PATH,
     # manual picker). This one answers "is it there, roughly where".
     $checked = @(); $found = $null; $ver = $null
@@ -336,7 +336,7 @@ function Install-BilletDependency {
     #   @{ Ok=[bool]; Status='found|downloaded|missing|offline-missing';
     #      Path; Version; Name; ManualUrl }
     # -Required + -FailIfMissing: throws at the end with the manual link
-    #   (the caller decides - Billet MCP Pro throws for Python/Node, the
+    #   (the caller decides - Billet MCP Suite throws for Python/Node, the
     #   Editor throws for Python, optional items never throw).
     param([string]$Kind, [switch]$Required, [switch]$FailIfMissing, [switch]$AllowLargeDownloads)
     $entry = Get-BilletDependencyEntry -Kind $Kind
@@ -365,6 +365,22 @@ function Install-BilletDependency {
         }
     }
     Write-DepLog "$name not found (checked: $($detect.Checked -join '; '))." 'WARN'
+    # 0) BUNDLED COPY (Billet MCP Suite 1.3.14 / Quick Editor 1.0.27): FFmpeg ships INSIDE the installer
+    #    (bundled\ffmpeg-release-essentials.zip next to this script, checked against its .sha256 at build
+    #    time). Used before any download, so a fresh PC with no internet still gets FFmpeg.
+    if ($Kind -eq 'FFmpeg') {
+        foreach ($bz in @((Join-Path $PSScriptRoot 'bundled\ffmpeg-release-essentials.zip'), (Join-Path (Split-Path $PSScriptRoot -Parent) 'bundled\ffmpeg-release-essentials.zip'))) {
+            if (Test-Path $bz) {
+                Write-DepLog "Using the FFmpeg that came inside the installer ($bz)." 'OK'
+                if (Install-BilletFFmpegZip -ZipPath $bz) {
+                    $d = Find-BilletFFmpeg
+                    if ($d.Found) { $script:BilletDepsDownloaded += "$name (bundled)"; return @{ Ok = $true; Status = 'bundled'; Path = $d.Path; Version = $d.Version; Name = $name; ManualUrl = $entry.ManualUrl } }
+                }
+                Write-DepLog 'The bundled FFmpeg could not be unpacked - trying the normal download instead.' 'WARN'
+                break
+            }
+        }
+    }
     if ($entry.InstallerType -eq 'never-download') {
         Add-BilletMissing -Name $name -Why 'Not installed. This is paid / licensed / account software - the installer never downloads it automatically.' -ManualUrl $entry.ManualUrl -Required ([bool]$Required)
         $r = @{ Ok = $false; Status = 'missing'; Path = $null; Version = $null; Name = $name; ManualUrl = $entry.ManualUrl }

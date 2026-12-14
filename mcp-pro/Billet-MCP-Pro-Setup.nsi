@@ -1,21 +1,22 @@
 ; Billet-MCP-Pro-Setup.nsi
 ; ============================================================
-; Billet Audio Works - Billet MCP Pro
-; Version 1.3.5 (2026-12-10): BRIDGE PORT SETTING (Fast: "why can't Billet MCP Pro just use a different port instead" + "yes port config setting on install and in tray but leave it on 8000 default") - the Billet MCP Pro bridge port is now CONFIGURABLE, default 8000. A Bridge Port page (after Directory, before InstFiles) shows the port in a text box, prefilled from the existing install or 8000; silent installs use Setup.exe /S /BridgePort=NNNN. The tray (v1.0.10) shows "Bridge port: NNN" in the status window and has Change Bridge Port in the menu and a Change Port button, plus Billet MCP Pro Gateway - Start / Stop / Restart in the menu and "Gateway (8001): Running/Stopped" in the status window. Part 2 (same day, Fast: "so fix it!" - the gateway on 8001 was never running): the finish boxes / silent /S gateway start is now VERIFIED (60 s poll of 8001, real reason from billet-mcp-server-err.log on failure), the gateway launcher never starts a second copy, Remote Control says plainly when Defender blocks the screenshot helper (SCREENSHOT BLOCKED BY ANTIVIRUS + whitelist steps, screenshot_last_error in /api/status), and the ComfyUI section checks whether 8188 actually answers after the port fix. Canonical store: registry HKCU\Software\Billet Audio Works\Billet Pro\BridgePort + bridge-port.txt in the install folder (registry wins, file is the fallback). Validation: 1024-65535, not a reserved Billet port (8001 gateway, 8002 Remote Control, 8188 ComfyUI, 9877 Blender, 9878 Ableton, 4455 OBS, 31416 Pro Tools, 4718 LUNA engine, 8790 LUNA bridge, 38452 Photoshop, 80/443 system). A bad port warns plainly and keeps 8000 - never hangs, never aborts. Everything that connects (installer checks, tray, Start-After-Install, gateway passthrough, Desktop starter) reads the configured port. Existing installs keep 8000 unless the user changes it.
+; Billet Audio Works - Billet MCP Suite
+; Version 1.3.5 (2026-12-10): BRIDGE PORT SETTING (Fast: "why can't Billet MCP Suite just use a different port instead" + "yes port config setting on install and in tray but leave it on 8000 default") - the Billet MCP Suite bridge port is now CONFIGURABLE, default 8000. A Bridge Port page (after Directory, before InstFiles) shows the port in a text box, prefilled from the existing install or 8000; silent installs use Setup.exe /S /BridgePort=NNNN. The tray (v1.0.10) shows "Bridge port: NNN" in the status window and has Change Bridge Port in the menu and a Change Port button, plus Billet MCP Suite Gateway - Start / Stop / Restart in the menu and "Gateway (8001): Running/Stopped" in the status window. Part 2 (same day, Fast: "so fix it!" - the gateway on 8001 was never running): the finish boxes / silent /S gateway start is now VERIFIED (60 s poll of 8001, real reason from billet-mcp-server-err.log on failure), the gateway launcher never starts a second copy, Remote Control says plainly when Defender blocks the screenshot helper (SCREENSHOT BLOCKED BY ANTIVIRUS + whitelist steps, screenshot_last_error in /api/status), and the ComfyUI section checks whether 8188 actually answers after the port fix. Canonical store: registry HKCU\Software\Billet Audio Works\Billet Pro\BridgePort + bridge-port.txt in the install folder (registry wins, file is the fallback). Validation: 1024-65535, not a reserved Billet port (8001 gateway, 8002 Remote Control, 8188 ComfyUI, 9877 Blender, 9878 Ableton, 4455 OBS, 31416 Pro Tools, 4718 LUNA engine, 8790 LUNA bridge, 38452 Photoshop, 80/443 system). A bad port warns plainly and keeps 8000 - never hangs, never aborts. Everything that connects (installer checks, tray, Start-After-Install, gateway passthrough, Desktop starter) reads the configured port. Existing installs keep 8000 unless the user changes it.
 ;   MISSING-APP RULE + PRO TOOLS ADMIN (same v1.3.5 batch, live tower findings 2026-12-10: Pro Tools launch failed WinError 740 - it needs admin; PTSL needs a free Avid developer certificate not installed; Ableton/FL/Premiere/AE were "not found" because the gateway only checked standard C:\Program Files paths; Photoshop launch timed out at 30 s - slow start, not failure; OBS WebSocket 4455 not enabled; Spotify not authorised; LUNA Add On not installed): an app that is not installed NEVER fails the whole install. Every app component is optional - a missing app is a warning, logged, with its official download link in the prompt, in the log AND in logs\manual-downloads.txt, and the install continues. A failed app-bridge install now asks Retry / Continue / Abort (Abort only if the user chooses it) instead of an OK-only box. Adobe apps are NEVER auto-downloaded - link only, install from Creative Cloud. Install-Billet-MCP-Pro.ps1 also creates a Start Menu "Launch Pro Tools as admin" shortcut when Pro Tools is found (or a plain note in manual-downloads.txt when it is not), and the tray v1.0.13 has Launch app as admin + Check all apps.
 ;   BLENDER FUTURE-PROOF (same v1.3.5 batch, Fast: "future proof this so users won't have to do all this"): the installer now RUNS Install-Billet-Blender-Addon.ps1 (installs the add-on into every Blender version, enables it headless, verifies it); add-on v0.3.0 auto-starts its 9877 server on register() + after every .blend load; tray v1.0.12 has Fix Blender add-on + a Blender (9877) status line; gateway v0.6.1 has blender_fix_addon (197 tools) and blender_status reports addon_installed + fix. No manual steps in Blender any more.
 ; Version 1.3.5 (2026-12-10): OBS PASSWORDS + LOOK (Fast: \"don't give me that plain look again!\" + OBS auth turned off live because the password was unknown) - (a) the gateway (v0.6.3) reads the OBS WebSocket password straight from OBS's own config file, with the tray credentials file as fallback - see mcp\\bridges\\obs\\obs_client.py; new gateway tools passwords_status / passwords_set_obs and a tray Passwords / Connections window (OBS, Spotify OAuth, Pro Tools PTSL certificate, LUNA, Blender/ComfyUI, Studio + gateway tokens - status only, never a value; auth is never silently disabled). (b) LOOK: the installer is Look A Gunmetal Orange throughout - MUI_BGCOLOR 0E0E12 + MUI_TEXTCOLOR EDEDEF (was black text on a near-black background), branded welcome/finish bitmaps, the components tree + all MUI page labels coloured dark (ColorMUIPage), and the custom Start / Bridge Port / Look pages coloured with SetCtlColors. The installer itself stays Look A (approved); a new Look page picks the tray's starting skin - the 4 skins (Gunmetal Orange #FF6B1A/#1C1C22, Carbon Gold #D4AF37/#211D15, Blueprint Cyan #35E0E6/#173A5E header #2A5A8A, Bunker Dark #A78BFA/#1D1830) switch live in the tray (Look menu + status window), saved to registry TraySkin + tray-skin.txt. (c) ICON: the installer/tray icon is now Fast's new orange 3D B (branding\\billet.ico, converted from his thumbnail); the knob-B dial icon is kept as branding\\billet-knob.ico, not deleted.
 ; Version 1.3.6 (2026-12-10): VIRTUAL DISPLAY (Fast: "when my monitor is off it still has a virtual screen... make it part of the install"). New optional component SecVirtualDisplay, OFF by default (a driver install needs admin + is a real system change, so the user chooses it knowingly): downloads the official Virtual Display Driver (VirtualDrivers, free, MIT, SignPath-signed) at install time, verifies its signature, installs it and creates the virtual display, so Remote Control screenshots work with the monitor off. A failed virtual display install is a warning (Retry / Continue / Abort) and never fails the whole install; uninstall removes the driver + display cleanly. Gateway v0.6.4 has virtual_display_status / virtual_display_fix (202 tools); tray v1.0.15 has Install virtual display driver + a Virtual display status line. Fast's tower driver is NOT confirmed yet - candidates + how to confirm are in mcp\bridges\virtual-display\README-Virtual-Display.md.
 ; Version 1.3.9 (2026-12-10, Fast: "is the real fix ready can we deploy that")
+; Version 1.3.14 (2026-12-14, Fast): RENAMED to Billet MCP Suite everywhere Fast sees it (Setup-Billet-MCP-Suite-Setup.exe, pages, Start Menu, tray, Apps & Features); install folders, registry keys and script file names are unchanged so it upgrades cleanly and the token stays. FFmpeg ships INSIDE the installer (bundled\ffmpeg-release-essentials.zip, gyan.dev, sha256-checked at build). The Resolve bridge is PINNED: davinci-resolve-mcp 5.14.48 ships inside (bundled\davinci-resolve-mcp-5.14.48.tgz, npm sha512-checked at build) instead of npx fetching whatever npm has that day. Old 'Billet MCP Pro' shortcuts are removed on install and uninstall.
 ; Version 1.3.13 (2026-12-13): bridge venv repair runs "<venv python> -m pip" instead of pip.exe (broke after the venv was moved: "Fatal error in launcher"), quotes pip args with spaces (PS 5.1), restores a missing pip with ensurepip. Tray v1.0.22. From the T-001 review on the Muse-Claude bridge.
-; Version 1.3.12 (2026-12-13, Fast: "8 steps, 3"): CLEAN UP built into the installer - third Start-page button "Clean Up..." (and a Start Menu shortcut) runs Billet-Cleanup.ps1: scans for leftovers from earlier or failed installs (temp pip logs, dead .sync-staging/.sync-retired folders, stale tray.pid, old rotated server logs, cancelled-install markers, old install logs, old tray backups, the pre-rename Resolve MCP folder without running its uninstaller, pre-rename and broken shortcuts, orphaned uninstall entries), shows the list, then "Remove leftovers" or "Remove everything" (token backup to the user folder, stop Billet MCP Pro processes, run uninstall.exe, sweep what is left). Only Billet MCP Pro files - Billet Suite / Quick Editor / AI Stems untouched. Tray v1.0.21: venv probe -c code double-quoted (PS 5.1 Start-Process does not quote list args, so the probe ran python -c import ... as split words and ALWAYS failed - the real cause of "bridge venv is missing its Python packages and the last repair failed"), process handle cached so ExitCode is real (pip succeeded but the tray read $null and logged "timed out or could not start"), menu skin Add-Type references System.Windows.Forms + System.Drawing, Start-Server sets DAVINCI_MCP_ALLOWED_HOSTS (tower names, MagicDNS name, Tailscale + LAN IPv4) so DNS-rebinding protection stays on for the 0.0.0.0 bind and Tailscale Serve (https://<tower>.<tailnet>.ts.net:10000) is accepted. Install-Billet-MCP-Pro.ps1 Test-BridgeVenv / Invoke-VenvPip and Repair-Billet-Bridge-Venv.ps1 get the same two fixes. SILENT INSTALL FIX: the silent-mode block was pasted twice, so /S passed -NonInteractive -Silent twice and PowerShell refused to start the script (every silent install hung with an empty log); pre-launch log lines now append (FileSeek END) instead of overwriting the top of the log. Gateway 0.8.0 needs billet_platform.py - it is now shipped (the fixed file list left it out, so 0.8.0 crashed at start). Start-After-Install: Start-HiddenPs never worked (a $args parameter and "@(...) + $args" inside the Start-Process call: "A positional parameter cannot be found that accepts argument +") so the installer never started the gateway or Remote Control itself; fixed, and an install over a running gateway / Remote Control now restarts them when the running version differs from the installed files. Silent installs: the start of Remote Control + server moved from the first section to .onInstSuccess, so it runs after the Gateway / Remote Control files are copied (it raced the copy and could restart the OLD Remote Control). NSIS poll loop: the "still installing" counter no longer overwrites $R0 (the PowerShell arguments) - with it the 15 s PowerShell retry relaunched with no arguments and Setup looped forever (seen live on the tower 2026-12-13); PID wait raised to 90 s. Uninstaller questions get /SD IDNO (silent uninstall keeps the bridge folder and token). Ships gateway + Remote Control v0.8.0 staged from billet-suite gateway/ (tools/stage_gateway.py) - the one official gateway source; replaces 0.6.12 / 0.6.4 on the tower. Verified on Ryzen9Tower 2026-12-13: Resolve MCP 5.14.48, mcp 1.30.0, MCP initialize PASS local and via Tailscale Serve.
+; Version 1.3.12 (2026-12-13, Fast: "8 steps, 3"): CLEAN UP built into the installer - third Start-page button "Clean Up..." (and a Start Menu shortcut) runs Billet-Cleanup.ps1: scans for leftovers from earlier or failed installs (temp pip logs, dead .sync-staging/.sync-retired folders, stale tray.pid, old rotated server logs, cancelled-install markers, old install logs, old tray backups, the pre-rename Resolve MCP folder without running its uninstaller, pre-rename and broken shortcuts, orphaned uninstall entries), shows the list, then "Remove leftovers" or "Remove everything" (token backup to the user folder, stop Billet MCP Suite processes, run uninstall.exe, sweep what is left). Only Billet MCP Suite files - Billet Suite / Quick Editor / AI Stems untouched. Tray v1.0.21: venv probe -c code double-quoted (PS 5.1 Start-Process does not quote list args, so the probe ran python -c import ... as split words and ALWAYS failed - the real cause of "bridge venv is missing its Python packages and the last repair failed"), process handle cached so ExitCode is real (pip succeeded but the tray read $null and logged "timed out or could not start"), menu skin Add-Type references System.Windows.Forms + System.Drawing, Start-Server sets DAVINCI_MCP_ALLOWED_HOSTS (tower names, MagicDNS name, Tailscale + LAN IPv4) so DNS-rebinding protection stays on for the 0.0.0.0 bind and Tailscale Serve (https://<tower>.<tailnet>.ts.net:10000) is accepted. Install-Billet-MCP-Pro.ps1 Test-BridgeVenv / Invoke-VenvPip and Repair-Billet-Bridge-Venv.ps1 get the same two fixes. SILENT INSTALL FIX: the silent-mode block was pasted twice, so /S passed -NonInteractive -Silent twice and PowerShell refused to start the script (every silent install hung with an empty log); pre-launch log lines now append (FileSeek END) instead of overwriting the top of the log. Gateway 0.8.0 needs billet_platform.py - it is now shipped (the fixed file list left it out, so 0.8.0 crashed at start). Start-After-Install: Start-HiddenPs never worked (a $args parameter and "@(...) + $args" inside the Start-Process call: "A positional parameter cannot be found that accepts argument +") so the installer never started the gateway or Remote Control itself; fixed, and an install over a running gateway / Remote Control now restarts them when the running version differs from the installed files. Silent installs: the start of Remote Control + server moved from the first section to .onInstSuccess, so it runs after the Gateway / Remote Control files are copied (it raced the copy and could restart the OLD Remote Control). NSIS poll loop: the "still installing" counter no longer overwrites $R0 (the PowerShell arguments) - with it the 15 s PowerShell retry relaunched with no arguments and Setup looped forever (seen live on the tower 2026-12-13); PID wait raised to 90 s. Uninstaller questions get /SD IDNO (silent uninstall keeps the bridge folder and token). Ships gateway + Remote Control v0.8.0 staged from billet-suite gateway/ (tools/stage_gateway.py) - the one official gateway source; replaces 0.6.12 / 0.6.4 on the tower. Verified on Ryzen9Tower 2026-12-13: Resolve MCP 5.14.48, mcp 1.30.0, MCP initialize PASS local and via Tailscale Serve.
 ; Version 1.3.11 (2026-12-11, Fast: "why is this port 8000 having so many issues" + tray screenshot "Server process exited straight away (exit code 1)"): ROOT CAUSE read from the real server-error.log on the tower (via the Photoshop bridge, Blender was dead): the bridge venv existed (server.py + venv Python both present) but its site-packages held ONLY pip - no mcp, no anyio, nothing - so server.py died at import (src/utils/mcp_stdio.py line 8: import anyio) with ModuleNotFoundError: No module named 'anyio', exit code 1. The "already installed" gate was file-existence only, so every re-install skipped setup and the bare venv was never repaired. FIX: Test-BridgeVenv (real import probe) + Repair-BridgeVenv (upstream install.py's own pip install: mcp[cli]>=1.30,<2 then -r requirements.txt); the skip gate now repairs a broken venv instead of skipping, post-setup verification requires the probe to pass before claiming success, tray v1.0.19 does the same check on Start-Server (repair once per session, 10-minute retry gate) and shows the last error line from server-error.log in the status window, the Desktop starter self-heals, and a standalone Repair-Billet-Bridge-Venv.ps1 ships for a one-click fix. The <2 pin is load-bearing: SDK 2.x dropped mcp.server.fastmcp. InstallerVersion bumped to 1.3.11 (was stale at 1.3.7 while the NSI shipped 1.3.10). v0.6.7 additions (Fast: "anything else you foresee" 2026-12-11): gateway v0.6.7 - app_launch ollama (launch spec was missing entirely, so app_launch said "exe not found" while ollama_status found the same exe via PATH; ollama serve now runs with OLLAMA_MODELS pointed at the downloaded models); Blender add-on timer fix v0.6.7 synced into ALL copies incl. the installer tree (it was only in one workspace copy, so v1.3.11 would have shipped the old add-on); Install-Billet-Blender-Addon.ps1 quoting fix (Start-Process array --python-expr split the expression and Blender tried to open a file called "bpy;" - now temp .py file + --python, success judged by a stdout marker because Blender Start-Process ExitCode comes back null on this tower, verified live: installed=True enabled=True verified=True); Repair-Billet-Bridge-Venv.ps1 actually ships now (it was referenced but never copied by the NSI).
-; Version 1.3.10 (2026-12-10, Fast: "but i need installer to work" - the tray said the Overlay was not installed when it WAS): ROOT CAUSE was NOT the installer section - SecOverlay is a plain default-selected section, .onInit never deselects it, and all 6 overlay files WERE in $INSTDIR\overlay on the tower (verified live via billet_write_file probe: every file already exists). The bug was the TRAY v1.0.17 lookup in Start-BilletOverlay: it checked $PSScriptRoot\overlay (tray lives in %LOCALAPPDATA%\davinci-resolve-mcp, not $INSTDIR, so never there) and Program Files\Billet Audio Works\Billet MCP Pro\overlay ($INSTDIR is %LOCALAPPDATA%\Billet Audio Works\Billet Pro, so never there either) - the same bug v1.0.8 already fixed for Remote Control. FIX: tray v1.0.18 checks registry InstallDir, then the default $LOCALAPPDATA path, then next to the tray, then Program Files; the not-found message now says where it looked. NSI hardening in the same batch: SecOverlay now CreateDirectorys the Start Menu folder before CreateShortcut (it failed silently if the Start Menu section was unticked), a MUI description for SecOverlay (it had none), VerifyInstall now checks the overlay files when SecOverlay is ticked (same Abort/Retry/Ignore pattern as the tray files, so a genuinely missing overlay can never pass silently again), and RecordComponents now records Overlay. Fast approved the build 2026-12-10; EXE v1.3.10 built after that approval (tray v1.0.18 inside).: (1) GATEWAY v0.6.6 (209 tools) - new billet_write_file (copy files onto the tower silently through the gateway, Billet folders only, logged, no shell, no visible PowerShell) + billet_activity (what background work is running) + Ollama bridge (5 tools, local Qwen). (2) TRAY v1.0.17 - background-activity indicator: icon lights up orange / pulses with a glowing dot while a gateway job runs, tooltip + status line + menu item say what is running, back to normal when idle. (3) BILLET OVERLAY v1.0.0 - new tickable component: a small draggable floating 3D tachometer (GPU / CPU / RAM + background activity), gauge face is the real Billet Dial part render from the 3D Library, launched from the tray menu or Start Menu. Deploy = Fast double-clicks this installer; it copies the new gateway and restarts it.
+; Version 1.3.10 (2026-12-10, Fast: "but i need installer to work" - the tray said the Overlay was not installed when it WAS): ROOT CAUSE was NOT the installer section - SecOverlay is a plain default-selected section, .onInit never deselects it, and all 6 overlay files WERE in $INSTDIR\overlay on the tower (verified live via billet_write_file probe: every file already exists). The bug was the TRAY v1.0.17 lookup in Start-BilletOverlay: it checked $PSScriptRoot\overlay (tray lives in %LOCALAPPDATA%\davinci-resolve-mcp, not $INSTDIR, so never there) and Program Files\Billet Audio Works\Billet MCP Suite\overlay ($INSTDIR is %LOCALAPPDATA%\Billet Audio Works\Billet Pro, so never there either) - the same bug v1.0.8 already fixed for Remote Control. FIX: tray v1.0.18 checks registry InstallDir, then the default $LOCALAPPDATA path, then next to the tray, then Program Files; the not-found message now says where it looked. NSI hardening in the same batch: SecOverlay now CreateDirectorys the Start Menu folder before CreateShortcut (it failed silently if the Start Menu section was unticked), a MUI description for SecOverlay (it had none), VerifyInstall now checks the overlay files when SecOverlay is ticked (same Abort/Retry/Ignore pattern as the tray files, so a genuinely missing overlay can never pass silently again), and RecordComponents now records Overlay. Fast approved the build 2026-12-10; EXE v1.3.10 built after that approval (tray v1.0.18 inside).: (1) GATEWAY v0.6.6 (209 tools) - new billet_write_file (copy files onto the tower silently through the gateway, Billet folders only, logged, no shell, no visible PowerShell) + billet_activity (what background work is running) + Ollama bridge (5 tools, local Qwen). (2) TRAY v1.0.17 - background-activity indicator: icon lights up orange / pulses with a glowing dot while a gateway job runs, tooltip + status line + menu item say what is running, back to normal when idle. (3) BILLET OVERLAY v1.0.0 - new tickable component: a small draggable floating 3D tachometer (GPU / CPU / RAM + background activity), gauge face is the real Billet Dial part render from the 3D Library, launched from the tray menu or Start Menu. Deploy = Fast double-clicks this installer; it copies the new gateway and restarts it.
 ; Version 1.3.8 (2026-12-10, Fast: black text background BACK + no PowerShell window + hang fix): (1) COLOURS BACK - MUI_BGCOLOR / MUI_TEXTCOLOR / INSTFILESPAGE_COLORS removed, every dark SetCtlColors removed - installer pages back to NSIS default light with black text, as before v1.3.5. Orange headings kept (transparent background). Skin radios + finish checkboxes keep UnthemeControl, now black-on-transparent. (2) NO POWERSHELL WINDOW - main install Exec now -WindowStyle Hidden (was plain Exec - the console window Fast saw); taskkill via nsExec (hidden); AV shortcut Hidden. (3) HANG FIX - step-failure Popup times out after 120 s and continues (was 0 = wait forever); PID-alive gate gives up after 60 s and believes the done marker; poll loop logs "still installing" every 60 s. Source only - no EXE built.
 ; Version 1.3.7 (2026-12-10, pitfall audit): WRITE-* ORDERING FIX - Write-Step / Write-Ok / Write-Warn / Write-Bad were defined at line ~925 of Install-Billet-MCP-Pro.ps1 but called from line ~471 (Get-BridgePort, the Bridge Port block, the deps fallback) - the same top-down ordering bug as the v1.3.6 AV failure. An invalid stored/requested port, or a missing Billet-Dependencies.ps1, died 'The term Write-Warn is not recognized' and the trap killed the whole install with exit 1. The four helpers (and $script:failures) moved up before the Bridge Port block; full call/definition audit in this batch found no other ordering landmine. Also: gateway DetailPrint / component description corrected to v0.6.4 (202 tools, was stale v0.6.3 / 200 tools); File /r now excludes __pycache__ so no stale .pyc ships.
 ; Version 1.3.6 live-test fixes (2026-12-10, Fast's v1.3.6 tower run): (1) LOOK PAGE BLACK TEXT - the four skin radio buttons were solid black bars, text invisible. Root cause: SetCtlColors does NOT recolour themed BUTTON-class controls - Windows visual styles draw radio text black and ignore WM_CTLCOLORBTN, while SetCtlColors had painted the background near-black. Fix: new UnthemeControl (UxTheme::SetWindowTheme with empty strings) called on every radio before SetCtlColors, same for the two Start-page push buttons, and ColorMUIPage now also handles the finish-page start checkboxes (1200/1201) and is hooked for MUI_PAGE_FINISH (it was not hooked there before). (2) AV EXCLUSIONS EXIT 1 - install-001.log died at "The term 'Add-BilletAntivirusExclusions' is not recognized" at Install-Billet-MCP-Pro.ps1:476. Root cause: the function was defined at line 1599 but called at line 476 - PowerShell runs top-down. Fix in Install-Billet-MCP-Pro.ps1: the AV functions were moved before their call (def line 507, call line 530), the duplicate call removed, and the call wrapped in try/catch so AV can never kill the install again. Same ordering bug fixed in Install-Billet-Editor.ps1 (call was inside the transcript catch, so it only ran when the transcript failed - AV never ran at all) and Start-After-Install.ps1 (call line 72, def line 117+).
 ; Version 1.3.4 (2026-12-10): TRAILING-CR ABORT (Fast's install-006, v1.3.3) - PowerShell finished exit 0 and wrote install-done.txt, DetailPrint showed "exit code 0", yet NSIS showed the "installer stopped" box and Aborted. ROOT CAUSE: the .ps1 writes the marker WITH a trailing CRLF ("0\r\n") and NSIS FileRead strips the \n but LEAVES the \r, so $BilletExitCode was "0\r" - it PRINTS as "0" but "0\r" != "0", so the non-zero branch fired. Same \r also poisoned the PID ("27132\r" to taskkill/OpenProcess) and the log path ("install-006.log\r" to Notepad). FIX: every FileRead of a marker file now goes through TrimCRLF (strips trailing \r and \n); pollAfter logs the code in brackets plus its length so a hidden character is visible next time. Post-PS file checks (tray files, VerifyInstall) now ASK Abort / Retry / Ignore instead of silently Aborting a successful install.
-; Version 1.3.3 (2026-12-10): POLL-LOOP FALL-THROUGH (v1.3.2 aborted on the FIRST 500 ms poll - the loop never looped, so gateway / Remote Control / app-bridge sections never ran) + REMOTE NOT-INSTALLED PATH + TRAY UPGRADE TAKEOVER + TRAY TITLE "Billet MCP Pro".
+; Version 1.3.3 (2026-12-10): POLL-LOOP FALL-THROUGH (v1.3.2 aborted on the FIRST 500 ms poll - the loop never looped, so gateway / Remote Control / app-bridge sections never ran) + REMOTE NOT-INSTALLED PATH + TRAY UPGRADE TAKEOVER + TRAY TITLE "Billet MCP Suite".
 ; Version 1.3.2 (2026-12-10): SLOW SPACE-FOLDER MOVE + NSIS PREMATURE STOP + TRAY TEST CONNECTION.
 ;   Fast's real v1.3.1 install-004.log ends at the Repair-BridgeSpaceFolder WARN and Setup
 ;   popped "The Billet installer stopped (exit code )" while PowerShell was STILL RUNNING
@@ -42,12 +43,12 @@
 ;   ANTIVIRUS: cannot be fixed in code - the tray now DETECTS it plainly (pythonw.exe / venv Python
 ;   quarantined, Defender detection, virus note in the error log) and shows the reason + tray-server.log
 ;   + whitelist steps in the tray status, never a silent death.
-;   STANDALONE REMOTE: Billet MCP Pro Remote Control is now its own top-level component group - install
+;   STANDALONE REMOTE: Billet MCP Suite Remote Control is now its own top-level component group - install
 ;   ONLY Remote Control, no Billet MCP Gateway needed. It generates its own fixed token once and
 ;   works direct on port 8002 (Tailscale + token). With the gateway installed it shares the MCP token
 ;   and the gateway remote_* tools work as before (together mode).
-; Version 1.3.0 (2026-12-10): RENAMED INSTALLER + FINISH START BOXES (Fast: rename to Billet MCP Pro Setup, add a tick box to start Remote Control, and a tick box to start the server, both ON by default) - installer is now Billet MCP Pro Setup v1.3.0 (OutFile Billet-MCP-Pro-Setup.exe). Billet MCP Pro stays the Studio bridge on port 8000 inside; this installer ships Billet MCP Gateway (gateway 8001) + Remote Control (8002). Finish page has two tick boxes, both CHECKED by default: Start Billet MCP Pro Remote Control after install, and Start the server after install (gateway 8001 + Billet MCP Pro bridge 8000 if installed). Unticking either leaves it off. Helper Start-After-Install.ps1 does the starts, generates the gateway token first if missing, never fails the install, never hangs.
-; Version 1.2.9 (2026-12-10): BILLET MCP PRO REMOTE CONTROL (Fast: "that's supposed to be called Billet MCP Pro, not Billet MCP Pro" + live screen) - new tickable component Billet MCP Pro Remote Control (port 8002, Tailscale only, same fixed token as the gateway). Click agent + live screen (near-live stills, 1-5 fps, not true video). Off by default - installing it does NOT start it. Naming: Billet MCP Pro stays the Studio bridge on port 8000; Billet MCP Pro is the gateway (8001) + Remote Control (8002).
+; Version 1.3.0 (2026-12-10): RENAMED INSTALLER + FINISH START BOXES (Fast: rename to Billet MCP Suite Setup, add a tick box to start Remote Control, and a tick box to start the server, both ON by default) - installer is now Billet MCP Suite Setup v1.3.0 (OutFile Billet-MCP-Suite-Setup.exe). Billet MCP Suite stays the Studio bridge on port 8000 inside; this installer ships Billet MCP Gateway (gateway 8001) + Remote Control (8002). Finish page has two tick boxes, both CHECKED by default: Start Billet MCP Suite Remote Control after install, and Start the server after install (gateway 8001 + Billet MCP Suite bridge 8000 if installed). Unticking either leaves it off. Helper Start-After-Install.ps1 does the starts, generates the gateway token first if missing, never fails the install, never hangs.
+; Version 1.2.9 (2026-12-10): BILLET MCP PRO REMOTE CONTROL (Fast: "that's supposed to be called Billet MCP Suite, not Billet MCP Suite" + live screen) - new tickable component Billet MCP Suite Remote Control (port 8002, Tailscale only, same fixed token as the gateway). Click agent + live screen (near-live stills, 1-5 fps, not true video). Off by default - installing it does NOT start it. Naming: Billet MCP Suite stays the Studio bridge on port 8000; Billet MCP Suite is the gateway (8001) + Remote Control (8002).
 ; Version 1.2.8 (2026-12-10): BLANK-EXIT-CODE + TRAILING-SPACE ROOT - see Install-Billet-MCP-Pro.ps1 v1.2.8 header. NSIS pollDone now retries an empty install-done.txt read (was "exit code ." when read mid-write).
 ; Version 1.2.7 (2026-12-10): CANCEL-STAYS-ENABLED + BRIDGE TIMEOUT (Fast: "fix that too" - Cancel was greyed out while Setup was stuck on bridge setup). PowerShell now runs ASYNC (Exec) with NSIS polling install-done.txt every 500 ms, Cancel re-enabled (IDCANCEL) on every poll, WriteCancelMarker kills the PowerShell tree by install-pid.txt (taskkill /F /T), bridge npx setup has a 10-minute absolute / 5-minute no-progress timeout in the .ps1. NSIS poll timeout 30 minutes asks Retry / Cancel. Source only - makensis NOT run.
 ; Version 1.2.6 (2026-12-10): SILENT MODE (Fast: "build that and you can use it to test and control things after that?") - Setup.exe /S runs with no pages and no pop-ups; NSIS passes -NonInteractive -Silent to the .ps1, so failed steps log + auto-continue and never hang. Opt-in only. Run-Billet-Silent-Install.ps1 (shipped in the installer) runs Setup.exe /S and writes silent-result.json (exit code + log path + skipped steps) for Muse. All failure MessageBoxes + the log Notepad are suppressed in silent mode.
@@ -105,7 +106,7 @@
 ;   installed into %ProgramData%\Universal Audio\LUNA\Add Ons. Render
 ;   to completion needs a live Windows test with LUNA open.
 ; Version 1.1.1 (2026-12-09): SMART DEPENDENCY DOWNLOADS (see editor 1.0.2).
-; Version 1.1.0 (2026-12-09): RENAME - old bridge name -> Billet MCP Pro.
+; Version 1.1.0 (2026-12-09): RENAME - old bridge name -> Billet MCP Suite.
 ;   No 'Resolve' anywhere user-facing (wizard, tray, shortcuts, Add/Remove).
 ;   Install / uninstall menu from v1.0.4 unchanged. Ports 8000/8001, token
 ;   file and bridge folder unchanged (see README).
@@ -121,7 +122,7 @@
 ;   v1.0.3 (Kill Switch tray menu item, v1.0.2 tray fixes).
 ;
 ; A REAL Windows installer (NSIS / Modern UI 2). NOT a .bat file.
-; Double-click the compiled Billet-MCP-Pro-Setup.exe on the tower.
+; Double-click the compiled Billet-MCP-Suite-Setup.exe on the tower.
 ;
 ; What it does:
 ;   - Wizard: Welcome, License, Components (options), Folder, Install, Finish
@@ -138,7 +139,7 @@
 ; file yet. The welcome bitmap is a 3D-style render in the Look A palette.
 ;
 ; Build: makensis Billet-MCP-Pro-Setup.nsi   (from this folder)
-; Output: Billet-MCP-Pro-Setup.exe (same folder)
+; Output: Billet-MCP-Suite-Setup.exe (same folder)
 ; ============================================================
 
 !include "MUI2.nsh"
@@ -149,19 +150,19 @@
 !insertmacro GetOptions
 
 ; ---------------- Branding: Billet Audio Works ----------------
-Name "Billet MCP Pro"
+Name "Billet MCP Suite"
 BrandingText "Billet Audio Works"
-OutFile "Billet-MCP-Pro-Setup.exe"
+OutFile "Billet-MCP-Suite-Setup.exe"
 InstallDir "$LOCALAPPDATA\Billet Audio Works\Billet Pro"
 RequestExecutionLevel user
 ; (Shell context is set to current-user in .onInit / un.onInit.)
 
-VIProductVersion "1.3.13.0"
+VIProductVersion "1.3.14.0"
 VIAddVersionKey "CompanyName" "Billet Audio Works"
-VIAddVersionKey "ProductName" "Billet MCP Pro"
-VIAddVersionKey "ProductVersion" "1.3.13"
-VIAddVersionKey "FileVersion" "1.3.13"
-VIAddVersionKey "FileDescription" "Billet MCP Pro Setup - Billet Audio Works"
+VIAddVersionKey "ProductName" "Billet MCP Suite"
+VIAddVersionKey "ProductVersion" "1.3.14"
+VIAddVersionKey "FileVersion" "1.3.14"
+VIAddVersionKey "FileDescription" "Billet MCP Suite Setup - Billet Audio Works"
 VIAddVersionKey "LegalCopyright" "Billet Audio Works"
 
 ; Look A - Gunmetal Orange (approved 2026-12-09): near-black #0E0E12,
@@ -196,9 +197,9 @@ VIAddVersionKey "LegalCopyright" "Billet Audio Works"
 ; lives in WriteCancelMarker, called by MUI after the user confirms.
 !define MUI_CUSTOMFUNCTION_ABORT "WriteCancelMarker"
 
-!define MUI_WELCOMEPAGE_TITLE "Billet MCP Pro Setup v1.3.13"
-!define MUI_WELCOMEPAGE_TEXT "Welcome to setup by Billet Audio Works.$\r$\n$\r$\nThis is Billet MCP Pro Setup. It installs the Billet MCP Pro bridge (Studio, port 8000) on your tower, so Muse can work in Studio over your private Tailscale network, plus the Billet MCP Gateway (port 8001) and Billet MCP Pro Remote Control (port 8002) when you tick them. It pulls Python and Node.js only if they are missing, skips the bridge setup if it is already done, and puts a tray app in your system tray so the server runs in the background with no black console window.$\r$\n$\r$\nAfter the Components page, a Bridge Port page lets you pick the port the Billet MCP Pro bridge listens on - default 8000, change it only if 8000 is taken on your machine (never 8001 gateway, 8002 Remote Control, 8188 ComfyUI or 9877 Blender). You can change the port later in the tray: right-click the tray icon > Change Bridge Port. The token does not change when the port changes.$\r$\n$\r$\nOn the next page, CHOOSE WHAT TO INSTALL: tick only what you want - Bridge, Fixed token, Tray, Billet MCP Gateway (Studio + Blender + ComfyUI + all the app bridges on port 8001), Billet MCP Pro Remote Control (click + live screen on port 8002, off by default - turn it on from the tray when you want Muse testing), Blender add-on, ComfyUI, After Effects bridge, Photoshop bridge, OBS Studio, Spotify, Pro Tools bridge, Ableton Live bridge, FL Studio bridge, Premiere Pro bridge, and the shortcuts. Unticked parts are simply not installed, and the uninstaller later shows the same menu so you can remove one part without removing everything. After Effects, Photoshop, OBS Studio, Spotify, Pro Tools, Ableton Live, FL Studio and Premiere Pro are REAL components: ticking one installs its bridge files and tells you the one step to do inside the app. Only what is built is listed on the Components page - all eight still need a live Windows test with the app open before they are claimed working. If an app is not installed on your machine, that is only a warning, never a failed install: the install continues, a failed app-bridge install asks Retry / Continue / Abort (Abort only if you choose it), and the app's official download link is written to logs\manual-downloads.txt and shown in the log.$\r$\n$\r$\nYou need Studio 18.5 or newer already installed. This installer does not download Studio, and it never touches your projects. It DOES download whatever else is missing on your machine - Python, Node.js, FFmpeg, Blender, ComfyUI, OBS and the runtimes - from their official sources, only if they are missing. Already installed = skipped."
-!define MUI_FINISHPAGE_TEXT "Billet Audio Works has finished installing Billet MCP Pro Setup v1.3.13 (Billet MCP Pro bridge + Billet MCP Gateway / Remote Control, as ticked).$\r$\n$\r$\nOpen Studio with your project loaded, then look for the tray icon in the system tray (bottom-right, by the clock). Right-click it for Start / Stop / Token. Send the token to Muse ONCE - after that, Muse connects automatically.$\r$\n$\r$\nIf you installed After Effects: open it and turn ON Edit > Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network (one time). If you installed Photoshop: just open it - for Generative Fill only, load billet_photoshop_uxp.psjs in the UXP Developer Tool. If you installed OBS Studio: open OBS > Tools > WebSocket Server Settings, turn the server on (port 4455) and set a password - the gateway reads it from OBS's own config file, nothing else to set (see mcp\bridges\obs\OBS_SETUP.md). If you installed Spotify: open the Spotify desktop app, then run mcp\bridges\spotify\spotify_auth.py once and log in (Premium needed for playback). If you installed Pro Tools: do the free Avid signup once at developer.avid.com/scripting, install the certificate, and generate the stubs with mcp\\bridges\\protools\\generate_ptsl_stubs.py (full steps in mcp\\bridges\\protools\\PTSL_SETUP.md), then open Pro Tools as administrator (Start Menu: Launch Pro Tools as admin - Pro Tools needs admin for PTSL, WinError 740 otherwise). If you installed Ableton Live: open Live > Preferences > Link, Tempo & MIDI > Control Surface > pick BilletMCPGateway, then restart Live.$\r$\n$\r$\nIf no tray icon appears, run this Setup.exe again - it is safe to re-run - and check the install log in $LOCALAPPDATA\Billet Audio Works\Billet Pro\logs\ (open install-latest.txt there - it names the newest numbered install-NNN.log). Do NOT run any .bat file as the installer.$\r$\n$\r$\nOn the finish page below, both start boxes are CHECKED by default: Start Billet MCP Pro Remote Control after install, and Start the server after install (gateway on port 8001, plus the Billet MCP Pro bridge (default port 8000, or the port you chose on the Bridge Port page) if installed). Untick the Remote Control box if you do not want it started yet. For the server, untick BOTH the Components-page 'Start the server now' box AND the finish-page 'Start the server' box if you do not want it started yet - either one starts it, and the Components box is ticked by default. You can start both later from the tray / Start Menu. Silent install (Setup.exe /S): both start by default too - pass /NoStart to skip both, or /StartRemote / /StartServer to start only one. See finish-start.log for what was started.\r\n\r\nTo change what is installed later, run this Setup.exe again, or use Settings > Apps > Billet MCP Pro Setup > Uninstall and pick the parts on the menu."
+!define MUI_WELCOMEPAGE_TITLE "Billet MCP Suite Setup v1.3.14"
+!define MUI_WELCOMEPAGE_TEXT "Welcome to setup by Billet Audio Works.$\r$\n$\r$\nThis is Billet MCP Suite Setup. It installs the Billet MCP Suite bridge (Studio, port 8000) on your tower, so Muse can work in Studio over your private Tailscale network, plus the Billet MCP Gateway (port 8001) and Billet MCP Suite Remote Control (port 8002) when you tick them. It pulls Python and Node.js only if they are missing, skips the bridge setup if it is already done, and puts a tray app in your system tray so the server runs in the background with no black console window.$\r$\n$\r$\nAfter the Components page, a Bridge Port page lets you pick the port the Billet MCP Suite bridge listens on - default 8000, change it only if 8000 is taken on your machine (never 8001 gateway, 8002 Remote Control, 8188 ComfyUI or 9877 Blender). You can change the port later in the tray: right-click the tray icon > Change Bridge Port. The token does not change when the port changes.$\r$\n$\r$\nOn the next page, CHOOSE WHAT TO INSTALL: tick only what you want - Bridge, Fixed token, Tray, Billet MCP Gateway (Studio + Blender + ComfyUI + all the app bridges on port 8001), Billet MCP Suite Remote Control (click + live screen on port 8002, off by default - turn it on from the tray when you want Muse testing), Blender add-on, ComfyUI, After Effects bridge, Photoshop bridge, OBS Studio, Spotify, Pro Tools bridge, Ableton Live bridge, FL Studio bridge, Premiere Pro bridge, and the shortcuts. Unticked parts are simply not installed, and the uninstaller later shows the same menu so you can remove one part without removing everything. After Effects, Photoshop, OBS Studio, Spotify, Pro Tools, Ableton Live, FL Studio and Premiere Pro are REAL components: ticking one installs its bridge files and tells you the one step to do inside the app. Only what is built is listed on the Components page - all eight still need a live Windows test with the app open before they are claimed working. If an app is not installed on your machine, that is only a warning, never a failed install: the install continues, a failed app-bridge install asks Retry / Continue / Abort (Abort only if you choose it), and the app's official download link is written to logs\manual-downloads.txt and shown in the log.$\r$\n$\r$\nYou need Studio 18.5 or newer already installed. This installer does not download Studio, and it never touches your projects. FFmpeg and the Studio bridge (davinci-resolve-mcp 5.14.48) come INSIDE this installer. It downloads whatever else is missing on your machine - Python, Node.js, Blender, ComfyUI, OBS and the runtimes - from their official sources, only if they are missing. Already installed = skipped."
+!define MUI_FINISHPAGE_TEXT "Billet Audio Works has finished installing Billet MCP Suite Setup v1.3.14 (Billet MCP Suite bridge + Billet MCP Gateway / Remote Control, as ticked).$\r$\n$\r$\nOpen Studio with your project loaded, then look for the tray icon in the system tray (bottom-right, by the clock). Right-click it for Start / Stop / Token. Send the token to Muse ONCE - after that, Muse connects automatically.$\r$\n$\r$\nIf you installed After Effects: open it and turn ON Edit > Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network (one time). If you installed Photoshop: just open it - for Generative Fill only, load billet_photoshop_uxp.psjs in the UXP Developer Tool. If you installed OBS Studio: open OBS > Tools > WebSocket Server Settings, turn the server on (port 4455) and set a password - the gateway reads it from OBS's own config file, nothing else to set (see mcp\bridges\obs\OBS_SETUP.md). If you installed Spotify: open the Spotify desktop app, then run mcp\bridges\spotify\spotify_auth.py once and log in (Premium needed for playback). If you installed Pro Tools: do the free Avid signup once at developer.avid.com/scripting, install the certificate, and generate the stubs with mcp\\bridges\\protools\\generate_ptsl_stubs.py (full steps in mcp\\bridges\\protools\\PTSL_SETUP.md), then open Pro Tools as administrator (Start Menu: Launch Pro Tools as admin - Pro Tools needs admin for PTSL, WinError 740 otherwise). If you installed Ableton Live: open Live > Preferences > Link, Tempo & MIDI > Control Surface > pick BilletMCPGateway, then restart Live.$\r$\n$\r$\nIf no tray icon appears, run this Setup.exe again - it is safe to re-run - and check the install log in $LOCALAPPDATA\Billet Audio Works\Billet Pro\logs\ (open install-latest.txt there - it names the newest numbered install-NNN.log). Do NOT run any .bat file as the installer.$\r$\n$\r$\nOn the finish page below, both start boxes are CHECKED by default: Start Billet MCP Suite Remote Control after install, and Start the server after install (gateway on port 8001, plus the Billet MCP Suite bridge (default port 8000, or the port you chose on the Bridge Port page) if installed). Untick the Remote Control box if you do not want it started yet. For the server, untick BOTH the Components-page 'Start the server now' box AND the finish-page 'Start the server' box if you do not want it started yet - either one starts it, and the Components box is ticked by default. You can start both later from the tray / Start Menu. Silent install (Setup.exe /S): both start by default too - pass /NoStart to skip both, or /StartRemote / /StartServer to start only one. See finish-start.log for what was started.\r\n\r\nTo change what is installed later, run this Setup.exe again, or use Settings > Apps > Billet MCP Suite Setup > Uninstall and pick the parts on the menu."
 
 ; FINISH PAGE START BOXES (v1.3.0, Fast: tick box to start Remote Control + tick box to start the server, both ON by default).
 ; MUI finish page has exactly two checkboxes: RUN and SHOWREADME. RUN = Remote Control, SHOWREADME = server.
@@ -207,10 +208,10 @@ VIAddVersionKey "LegalCopyright" "Billet Audio Works"
 ; Each function calls Start-After-Install.ps1, which never throws / never hangs and logs to finish-start.log.
 ; In silent mode (/S) the finish page never shows, so the finish functions never run - StartAfterInstallSilent runs instead (same defaults: start both, unless /NoStart).
 !define MUI_FINISHPAGE_RUN
-!define MUI_FINISHPAGE_RUN_TEXT "Start Billet MCP Pro Remote Control after install"
+!define MUI_FINISHPAGE_RUN_TEXT "Start Billet MCP Suite Remote Control after install"
 !define MUI_FINISHPAGE_RUN_FUNCTION "StartRemoteControlAfterInstall"
 !define MUI_FINISHPAGE_SHOWREADME
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Start the server after install (Billet MCP Gateway on port 8001, and Billet MCP Pro bridge (default port 8000, or the port you chose) if installed)"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Start the server after install (Billet MCP Gateway on port 8001, and Billet MCP Suite bridge (default port 8000, or the port you chose) if installed)"
 !define MUI_FINISHPAGE_SHOWREADME_FUNCTION "StartServerAfterInstall"
 
 ; Numbered install logs (2026-12-09): each run writes
@@ -287,7 +288,7 @@ Function WritePreLaunchLog
   StrCpy $PreLaunchLogPath "$PreLaunchLogPath\$PreLaunchLogName"
   FileOpen $0 "$PreLaunchLogPath" w
   ${IfNot} ${Errors}
-    FileWrite $0 "Billet MCP Pro Setup v1.3.13 - NSIS pre-launch log (built ${__DATE__} ${__TIME__})$\r$\n"
+    FileWrite $0 "Billet MCP Suite Setup v1.3.14 - NSIS pre-launch log (built ${__DATE__} ${__TIME__})$\r$\n"
     FileWrite $0 "Install folder: $INSTDIR$\r$\n"
     FileWrite $0 "Log file: $PreLaunchLogPath$\r$\n"
     FileWrite $0 "If PowerShell never starts, or dies before its own log setup, THIS file is the record. It is written by Setup.exe itself, before PowerShell is launched.$\r$\n"
@@ -654,22 +655,22 @@ Function StartPage
     Abort
   ${EndIf}
   ; v1.3.8: dialog background back to NSIS default (light) - no dark SetCtlColors.
-  ${NSD_CreateLabel} 0 0 100% 24u "Billet MCP Pro Setup v1.3.13 - Billet Audio Works$\r$\nInstall Billet MCP Pro, or uninstall it if it is already on this machine."
+  ${NSD_CreateLabel} 0 0 100% 24u "Billet MCP Suite Setup v1.3.14 - Billet Audio Works$\r$\nInstall Billet MCP Suite, or uninstall it if it is already on this machine."
   Pop $0
   SetCtlColors $0 "FF6B1A" ""
-  ${NSD_CreateButton} 0 40u 31% 14u "Install Billet MCP Pro"
+  ${NSD_CreateButton} 0 40u 31% 14u "Install Billet MCP Suite"
   Pop $StartBtnInstall
   ; v1.3.8: buttons back to themed Windows buttons (no UnthemeControl /
   ; SetCtlColors) - on the default light dialog they render normally.
   ${NSD_OnClick} $StartBtnInstall OnClickStartInstall
-  ${NSD_CreateButton} 34% 40u 31% 14u "Uninstall Billet MCP Pro"
+  ${NSD_CreateButton} 34% 40u 31% 14u "Uninstall Billet MCP Suite"
   Pop $StartBtnUninstall
   ; v1.3.8: buttons back to themed Windows buttons (see above).
   ${NSD_OnClick} $StartBtnUninstall OnClickStartUninstall
   ${NSD_CreateButton} 68% 40u 31% 14u "Clean Up..."
   Pop $StartBtnCleanup
   ${NSD_OnClick} $StartBtnCleanup OnClickStartCleanup
-  ${NSD_CreateLabel} 0 90u 100% 24u "Clean Up finds and removes leftovers from earlier or failed Billet MCP Pro installs (it shows the list first), or removes Billet MCP Pro completely. Your other Billet apps are not touched."
+  ${NSD_CreateLabel} 0 90u 100% 24u "Clean Up finds and removes leftovers from earlier or failed Billet MCP Suite installs (it shows the list first), or removes Billet MCP Suite completely. Your other Billet apps are not touched."
   Pop $0
   ${NSD_CreateLabel} 0 62u 100% 24u "Install continues with Welcome, License, Components and Folder. Uninstall uses the same component menu - only installed parts are pre-ticked."
   Pop $0
@@ -690,7 +691,7 @@ FunctionEnd
 Function OnClickStartUninstall
   IfFileExists "$INSTDIR\uninstall.exe" uninstallFound 0
   IfFileExists "$LOCALAPPDATA\Billet Audio Works\Billet Pro\uninstall.exe" uninstallFoundLocal 0
-  MessageBox MB_ICONINFORMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "Billet MCP Pro is not installed yet (no uninstall.exe found in $INSTDIR). Nothing to uninstall - use Install to install it."
+  MessageBox MB_ICONINFORMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "Billet MCP Suite is not installed yet (no uninstall.exe found in $INSTDIR). Nothing to uninstall - use Install to install it."
   Return
   uninstallFoundLocal:
     ExecWait '"$LOCALAPPDATA\Billet Audio Works\Billet Pro\uninstall.exe"'
@@ -767,7 +768,7 @@ Page custom SkinPage SkinPageLeave
 
 ; ---------------- Installer sections ----------------
 
-Section "Billet MCP Pro (required)" SecBridge
+Section "Billet MCP Suite (required)" SecBridge
   SectionIn RO
   AddSize 256
   SetOutPath "$INSTDIR"
@@ -790,6 +791,19 @@ Section "Billet MCP Pro (required)" SecBridge
   File "BilletAudioWorks-License.txt"
   File "README-Billet-MCP-Pro-Installer.md"
   File "DEPENDENCIES.md"
+  ; v1.3.14: FFmpeg and the pinned Resolve bridge ship inside the installer (see header).
+  SetOutPath "$INSTDIR\bundled"
+  File "bundled\ffmpeg-release-essentials.zip"
+  File "bundled\FFMPEG-LICENSE.txt"
+  File "bundled\davinci-resolve-mcp-5.14.48.tgz"
+  File "bundled\DAVINCI-RESOLVE-MCP-LICENSE.txt"
+  SetOutPath "$INSTDIR"
+  ; v1.3.14 rename: remove the old "Billet MCP Pro" shortcuts so only the Billet MCP Suite ones remain.
+  Delete "$DESKTOP\Billet MCP Pro Tray.lnk"
+  Delete "$SMSTARTUP\Billet MCP Pro Tray.lnk"
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro Remote Control.lnk"
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\*.lnk"
+  RMDir "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro"
   SetOutPath "$INSTDIR\branding"
   File "branding\welcome.bmp"
   File "branding\header.bmp"
@@ -816,7 +830,7 @@ Section "Billet MCP Pro (required)" SecBridge
   trayPs1Missing:
     Call GetLatestLogPath
     ${IfNot} ${Silent}
-      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the tray app file is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway (the tray shortcuts will be skipped).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Pro-Setup.exe again." IDABORT trayPs1Abort IDRETRY trayPs1Missing
+      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the tray app file is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway (the tray shortcuts will be skipped).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." IDABORT trayPs1Abort IDRETRY trayPs1Missing
       ; Fall-through = Ignore (this makensis build only takes TWO return
       ; checks on MessageBox, so Ignore is the fall-through path):
       ; continue with a logged warning.
@@ -835,7 +849,7 @@ Section "Billet MCP Pro (required)" SecBridge
   trayVbsMissing:
     Call GetLatestLogPath
     ${IfNot} ${Silent}
-      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the tray launcher (.vbs) is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway (the tray shortcuts will be skipped).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Pro-Setup.exe again." IDABORT trayVbsAbort IDRETRY trayVbsMissing
+      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the tray launcher (.vbs) is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway (the tray shortcuts will be skipped).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." IDABORT trayVbsAbort IDRETRY trayVbsMissing
       ; Fall-through = Ignore (see trayPs1Missing note): continue logged.
       DetailPrint "WARNING: continuing without Start-Billet-MCP-Pro-Tray.vbs in $INSTDIR (you chose Ignore) - tray shortcuts will be skipped."
       Push "WARNING: tray launcher (.vbs) missing from $INSTDIR, continuing because you chose Ignore."
@@ -866,9 +880,9 @@ Section "Billet MCP Pro (required)" SecBridge
   ; the copy and could check / start the OLD Remote Control (seen live on the tower).
 
   ; Add/Remove Programs entry (Settings > Apps).
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge" "DisplayName" "Billet MCP Pro Setup"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge" "DisplayName" "Billet MCP Suite Setup"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge" "Publisher" "Billet Audio Works"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge" "DisplayVersion" "1.3.13"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge" "DisplayVersion" "1.3.14"
   ; DisplayIcon: the approved orange 3D B icon (v1.3.5).
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge" "DisplayIcon" "$INSTDIR\branding\billet.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge" "InstallLocation" "$INSTDIR"
@@ -877,7 +891,7 @@ Section "Billet MCP Pro (required)" SecBridge
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge" "NoModify" "1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge" "NoRepair" "1"
   WriteRegStr HKCU "Software\Billet Audio Works\Billet Pro" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Billet Audio Works\Billet Pro" "Version" "1.3.13"
+  WriteRegStr HKCU "Software\Billet Audio Works\Billet Pro" "Version" "1.3.14"
   ; v1.3.5 BRIDGE PORT: save the chosen port (registry + bridge-port.txt)
   ; so the tray, the gateway and the starter all read the same port.
   ; A rejected /BridgePort= value is logged here, never an abort.
@@ -894,7 +908,7 @@ Section "Billet MCP Pro (required)" SecBridge
   ${EndIf}
   Call SaveTraySkin
   DetailPrint "Tray skin: $BilletTraySkin (change it in the tray: right-click the tray icon > Look (skin))."
-  WriteRegStr HKCU "Software\Billet Audio Works\Billet MCP Gateway" "Version" "1.3.13"
+  WriteRegStr HKCU "Software\Billet Audio Works\Billet MCP Gateway" "Version" "1.3.14"
   WriteRegStr HKCU "Software\Billet Audio Works\Billet MCP Gateway" "InstallDir" "$INSTDIR"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -942,18 +956,18 @@ Section "System Tray App (no black console window)" SecTray
   DetailPrint "System tray app: installed."
 SectionEnd
 
-Section "Desktop Shortcut - Billet MCP Pro Tray" SecDesktop
+Section "Desktop Shortcut - Billet MCP Suite Tray" SecDesktop
   AddSize 1
   ${If} ${SectionIsSelected} ${SecTray}
     ; Only create the shortcut if its target actually exists.
     IfFileExists "$INSTDIR\Billet-MCP-Pro-Tray.ps1" 0 +3
-      CreateShortcut "$DESKTOP\Billet MCP Pro Tray.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-MCP-Pro-Tray.ps1$\"' "$INSTDIR\branding\billet.ico" 0
+      CreateShortcut "$DESKTOP\Billet MCP Suite Tray.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-MCP-Pro-Tray.ps1$\"' "$INSTDIR\branding\billet.ico" 0
       Goto desktopDone
     DetailPrint "WARNING: tray app file missing from $INSTDIR - Desktop shortcut NOT created (a broken shortcut is worse than none)."
     desktopDone:
     ; Clean up the broken v1.0.0 "Billet Pro Installer" shortcut if it is
     ; there. There is no Installer shortcut any more: the ONLY installer
-    ; entry point is Billet-MCP-Pro-Setup.exe.
+    ; entry point is Billet-MCP-Suite-Setup.exe.
     ; Legacy cleanup (pre-rename, v1.1.0): also delete the old "Resolve MCP"
     ; shortcuts from installs before the rename, so no stale shortcut is left.
     Delete "$DESKTOP\Billet Pro Installer.lnk"
@@ -962,29 +976,29 @@ Section "Desktop Shortcut - Billet MCP Pro Tray" SecDesktop
   ${EndIf}
 SectionEnd
 
-Section "Start Menu Shortcut - Billet MCP Pro Tray" SecStartMenu
+Section "Start Menu Shortcut - Billet MCP Suite Tray" SecStartMenu
   AddSize 1
   ${If} ${SectionIsSelected} ${SecTray}
-    CreateDirectory "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro"
+    CreateDirectory "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite"
     IfFileExists "$INSTDIR\Billet-MCP-Pro-Tray.ps1" 0 +3
-      CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Billet MCP Pro Tray.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-MCP-Pro-Tray.ps1$\"' "$INSTDIR\branding\billet.ico" 0
+      CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Billet MCP Suite Tray.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-MCP-Pro-Tray.ps1$\"' "$INSTDIR\branding\billet.ico" 0
       Goto startMenuDone
     DetailPrint "WARNING: tray app file missing from $INSTDIR - Start Menu tray shortcut NOT created."
     startMenuDone:
     Delete "$SMPROGRAMS\Billet Audio Works\Billet Pro\Billet Pro Installer.lnk"
     Delete "$SMPROGRAMS\Billet Pro Tray.lnk"
-    CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Uninstall Billet MCP Pro.lnk" "$INSTDIR\uninstall.exe"
+    CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Uninstall Billet MCP Suite.lnk" "$INSTDIR\uninstall.exe"
     IfFileExists "$INSTDIR\Billet-Cleanup.ps1" 0 +2
-      CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Clean Up Billet MCP Pro.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-Cleanup.ps1$\"' "$INSTDIR\branding\billet.ico" 0
+      CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Clean Up Billet MCP Suite.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-Cleanup.ps1$\"' "$INSTDIR\branding\billet.ico" 0
     ; ANTIVIRUS EXCLUSIONS (v1.3.5, Fast: tell users + do it automatically + open folders so they can copy-paste):
     ; a Start Menu window with both folder paths, Open folder / Copy path buttons, and an automatic-add button.
     IfFileExists "$INSTDIR\Billet-Antivirus-Exclusions.ps1" 0 +3
-      CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Antivirus Exclusions - Open Folders.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-Antivirus-Exclusions.ps1$\"' "$INSTDIR\branding\billet.ico" 0
+      CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Antivirus Exclusions - Open Folders.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-Antivirus-Exclusions.ps1$\"' "$INSTDIR\branding\billet.ico" 0
       Goto avShortcutsDone
     DetailPrint "WARNING: Billet-Antivirus-Exclusions.ps1 missing from $INSTDIR - Antivirus Exclusions shortcut NOT created (the tray menu item still works)."
     avShortcutsDone:
-    CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Open Billet Audio Works Folder.lnk" "$WINDIR\explorer.exe" "$LOCALAPPDATA\Billet Audio Works"
-    CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Open Bridge Folder.lnk" "$WINDIR\explorer.exe" "$LOCALAPPDATA\davinci-resolve-mcp"
+    CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Open Billet Audio Works Folder.lnk" "$WINDIR\explorer.exe" "$LOCALAPPDATA\Billet Audio Works"
+    CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Open Bridge Folder.lnk" "$WINDIR\explorer.exe" "$LOCALAPPDATA\davinci-resolve-mcp"
   ${EndIf}
 SectionEnd
 
@@ -992,7 +1006,7 @@ Section "Start Tray App with Windows" SecStartup
   AddSize 1
   ${If} ${SectionIsSelected} ${SecTray}
     IfFileExists "$INSTDIR\Billet-MCP-Pro-Tray.ps1" 0 +3
-      CreateShortcut "$SMSTARTUP\Billet MCP Pro Tray.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-MCP-Pro-Tray.ps1$\"' "$INSTDIR\branding\billet.ico" 0
+      CreateShortcut "$SMSTARTUP\Billet MCP Suite Tray.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-MCP-Pro-Tray.ps1$\"' "$INSTDIR\branding\billet.ico" 0
       Goto startupDone
     DetailPrint "WARNING: tray app file missing from $INSTDIR - Startup shortcut NOT created."
     startupDone:
@@ -1030,8 +1044,8 @@ Section "Billet Overlay - floating 3D tachometer" SecOverlay
   ; SecStartMenu - CreateShortcut fails silently if the folder does
   ; not exist, so an unticked Start Menu section used to lose this
   ; shortcut with no warning.
-  CreateDirectory "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro"
-  CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Billet Overlay (floating tachometer).lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\overlay\Start-Billet-Overlay.ps1$\"' "$INSTDIR\branding\billet.ico" 0
+  CreateDirectory "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite"
+  CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Billet Overlay (floating tachometer).lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\overlay\Start-Billet-Overlay.ps1$\"' "$INSTDIR\branding\billet.ico" 0
   DetailPrint "Billet Overlay v1.0.0 installed: a small draggable floating tachometer (GPU / CPU / RAM + background activity). Start it from the tray menu (Floating tachometer) or the Start Menu. The gauge face is the real Billet Dial part from the 3D Library - on this machine it is found at run time; otherwise the shipped Billet Knob face is used."
 SectionEnd
 
@@ -1111,7 +1125,7 @@ SectionEnd
 Section "ComfyUI (connect the gateway to it)" SecComfyUI
   AddSize 1
   ; COMFYUI PORT FIX (v1.2.7, Fast: ComfyUI pops up "port 8000 in use"):
-  ; Comfy Desktop defaults to port 8000, which is Billet MCP Pro
+  ; Comfy Desktop defaults to port 8000, which is Billet MCP Suite
   ; (pythonw.exe - CORRECT, never kill it, never move it). This section
   ; copies the fix script and RUNS it (-NonInteractive, so no hidden
   ; prompt): it changes an existing --port 8000 / "port": 8000 in
@@ -1140,7 +1154,7 @@ Section "ComfyUI (connect the gateway to it)" SecComfyUI
   nsExec::ExecToLog '"$R2" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\mcp\bridges\comfyui\Fix-ComfyUI-Port-8188.ps1" -NonInteractive'
   Pop $R1
   ${If} $R1 == "0"
-    DetailPrint "ComfyUI port fix applied - ComfyUI now uses port 8188, port 8000 stays Billet MCP Pro."
+    DetailPrint "ComfyUI port fix applied - ComfyUI now uses port 8188, port 8000 stays Billet MCP Suite."
   ${ElseIf} $R1 == "2"
     DetailPrint "ComfyUI port fix skipped - Comfy Desktop is still running. Close Comfy Desktop completely, then double-click Fix-ComfyUI-Port-8188.bat in $INSTDIR\mcp\bridges\comfyui."
   ${Else}
@@ -1264,7 +1278,7 @@ Section "After Effects bridge - comps, layers, keyframes, render (COM)" SecAfter
   ${Else}
     StrCpy $AppLinkName "After Effects"
     StrCpy $AppLinkUrl "https://www.adobe.com/products/aftereffects.html"
-    StrCpy $AppFailureDetail "After Effects bridge files copied, but the install script did not finish (exit code $R1) - After Effects may not be installed. See the ae install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-ae-*.log). Adobe apps are NEVER auto-downloaded - install After Effects from Creative Cloud, then run Billet-MCP-Pro-Setup.exe again with After Effects ticked."
+    StrCpy $AppFailureDetail "After Effects bridge files copied, but the install script did not finish (exit code $R1) - After Effects may not be installed. See the ae install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-ae-*.log). Adobe apps are NEVER auto-downloaded - install After Effects from Creative Cloud, then run Billet-MCP-Suite-Setup.exe again with After Effects ticked."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
       Abort
@@ -1299,7 +1313,7 @@ Section "Photoshop bridge - documents, layers, filters, export, Generative Fill 
   ${Else}
     StrCpy $AppLinkName "Photoshop"
     StrCpy $AppLinkUrl "https://www.adobe.com/products/photoshop.html"
-    StrCpy $AppFailureDetail "Photoshop bridge files copied, but the install script did not finish (exit code $R1) - Photoshop may not be installed. See the Photoshop install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-photoshop-*.log). Adobe apps are NEVER auto-downloaded - install Photoshop from Creative Cloud, then run Billet-MCP-Pro-Setup.exe again with Photoshop ticked."
+    StrCpy $AppFailureDetail "Photoshop bridge files copied, but the install script did not finish (exit code $R1) - Photoshop may not be installed. See the Photoshop install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-photoshop-*.log). Adobe apps are NEVER auto-downloaded - install Photoshop from Creative Cloud, then run Billet-MCP-Suite-Setup.exe again with Photoshop ticked."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
       Abort
@@ -1375,7 +1389,7 @@ Section "Ableton Live bridge - session, transport, clips, tempo, devices (Remote
   ${Else}
     StrCpy $AppLinkName "Ableton Live"
     StrCpy $AppLinkUrl "https://www.ableton.com/en/live/"
-    StrCpy $AppFailureDetail "Ableton Live bridge files copied, but the install script did not finish (exit code $R1) - Live may not be installed, or the User Library is elsewhere. See the Ableton install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-ableton-*.log). Live is NEVER downloaded by this installer - install it first, then run Billet-MCP-Pro-Setup.exe again with Ableton Live ticked (Live > Preferences > Library shows where the User Library lives)."
+    StrCpy $AppFailureDetail "Ableton Live bridge files copied, but the install script did not finish (exit code $R1) - Live may not be installed, or the User Library is elsewhere. See the Ableton install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-ableton-*.log). Live is NEVER downloaded by this installer - install it first, then run Billet-MCP-Suite-Setup.exe again with Ableton Live ticked (Live > Preferences > Library shows where the User Library lives)."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
       Abort
@@ -1412,7 +1426,7 @@ Section "FL Studio bridge - transport, patterns, mixer, Piano Roll, render (devi
   ${Else}
     StrCpy $AppLinkName "FL Studio"
     StrCpy $AppLinkUrl "https://www.image-line.com/fl-studio-download/"
-    StrCpy $AppFailureDetail "FL Studio bridge files copied, but the install script did not finish (exit code $R1) - FL Studio may not be installed, or the user-data folder could not be written. See the FL install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-fl-*.log). FL Studio is NEVER downloaded by this installer - install it first (FL Studio > Options > File settings shows where the user-data folder lives), then run Billet-MCP-Pro-Setup.exe again with FL Studio ticked."
+    StrCpy $AppFailureDetail "FL Studio bridge files copied, but the install script did not finish (exit code $R1) - FL Studio may not be installed, or the user-data folder could not be written. See the FL install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-fl-*.log). FL Studio is NEVER downloaded by this installer - install it first (FL Studio > Options > File settings shows where the user-data folder lives), then run Billet-MCP-Suite-Setup.exe again with FL Studio ticked."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
       Abort
@@ -1450,7 +1464,7 @@ Section "Premiere Pro bridge - project, timeline, clips, export (CEP panel)" Sec
   ${Else}
     StrCpy $AppLinkName "Premiere Pro"
     StrCpy $AppLinkUrl "https://www.adobe.com/products/premierepro.html"
-    StrCpy $AppFailureDetail "Premiere Pro bridge files copied, but the install script did not finish (exit code $R1) - Premiere Pro may not be installed, or the extensions folder could not be written. See the Premiere install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-premiere-*.log). Adobe apps are NEVER auto-downloaded - install Premiere Pro from Creative Cloud, then run Billet-MCP-Pro-Setup.exe again with Premiere Pro ticked."
+    StrCpy $AppFailureDetail "Premiere Pro bridge files copied, but the install script did not finish (exit code $R1) - Premiere Pro may not be installed, or the extensions folder could not be written. See the Premiere install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-premiere-*.log). Adobe apps are NEVER auto-downloaded - install Premiere Pro from Creative Cloud, then run Billet-MCP-Suite-Setup.exe again with Premiere Pro ticked."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
       Abort
@@ -1463,14 +1477,14 @@ SectionGroupEnd
 
 
 
-; ---------------- Billet MCP Pro Remote Control - STANDALONE (v1.3.1) ----------------
+; ---------------- Billet MCP Suite Remote Control - STANDALONE (v1.3.1) ----------------
 ; Its own top-level component group, NOT inside the Billet MCP Gateway group: Fast (voice call) asked
 ; whether Remote Control is a combined install or can be installed by itself. Answer: BOTH.
 ; Combined (default) = tick the gateway group + this group. Standalone = tick ONLY this group:
 ; Remote Control installs on its own, generates its own fixed token once, and works direct on
 ; port 8002 (Tailscale + token) with no gateway on 8001. Other people can use it the same way.
-SectionGroup /e "Billet MCP Pro Remote Control - standalone (port 8002)" SecGrpRemoteControl
-Section "Billet MCP Pro Remote Control - click + live screen (port 8002)" SecRemoteControl
+SectionGroup /e "Billet MCP Suite Remote Control - standalone (port 8002)" SecGrpRemoteControl
+Section "Billet MCP Suite Remote Control - click + live screen (port 8002)" SecRemoteControl
   AddSize 50
   SetOutPath "$INSTDIR\mcp\remote"
   File "mcp\remote\billet_remote_server.py"
@@ -1484,8 +1498,8 @@ Section "Billet MCP Pro Remote Control - click + live screen (port 8002)" SecRem
   ; Menu folder is created here, not only in SecStartMenu, so an
   ; unticked Start Menu section cannot lose this shortcut silently.
   CreateDirectory "$SMPROGRAMS\Billet Audio Works"
-  CreateShortCut "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro Remote Control.lnk" "$INSTDIR\mcp\remote\Start-Billet-MCP-Remote.ps1" "" "$INSTDIR\branding\billet.ico"
-  DetailPrint "Billet MCP Pro Remote Control v0.8.0 (port 8002, Tailscale only, STANDALONE - works on its own, no Billet MCP Gateway needed; when the gateway IS installed it shares the same fixed token): Muse can click on this tower and see its screen - near-live stills at 1-5 fps, NOT true video. OFF BY DEFAULT: installing it does NOT start it. Turn it on only when Fast wants Muse testing: Start Menu > Billet Audio Works > Billet MCP Pro Remote Control, or the Billet MCP Pro tray right-click menu, or mcp\remote\Start-Billet-MCP-Remote.ps1. Turn it off with the tray, Stop-Billet-MCP-Remote.ps1, or the Billet Kill Switch (kills it instantly). Every command is logged to remote-audit.log. This is Billet MCP Pro Remote Control, NOT the Billet MCP Pro bridge - Billet MCP Pro stays the Studio bridge on port 8000."
+  CreateShortCut "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite Remote Control.lnk" "$INSTDIR\mcp\remote\Start-Billet-MCP-Remote.ps1" "" "$INSTDIR\branding\billet.ico"
+  DetailPrint "Billet MCP Suite Remote Control v0.8.0 (port 8002, Tailscale only, STANDALONE - works on its own, no Billet MCP Gateway needed; when the gateway IS installed it shares the same fixed token): Muse can click on this tower and see its screen - near-live stills at 1-5 fps, NOT true video. OFF BY DEFAULT: installing it does NOT start it. Turn it on only when Fast wants Muse testing: Start Menu > Billet Audio Works > Billet MCP Suite Remote Control, or the Billet MCP Suite tray right-click menu, or mcp\remote\Start-Billet-MCP-Remote.ps1. Turn it off with the tray, Stop-Billet-MCP-Remote.ps1, or the Billet Kill Switch (kills it instantly). Every command is logged to remote-audit.log. This is Billet MCP Suite Remote Control, NOT the Billet MCP Suite bridge - Billet MCP Suite stays the Studio bridge on port 8000."
 SectionEnd
 SectionGroupEnd
 
@@ -1584,7 +1598,7 @@ Function CheckBridgePort
     StrCpy $R1 "Port 8001 is already used by the Billet MCP Gateway - pick another port, or keep the default 8000."
     Goto checkBridgePortDone
   checkBridgePortReserved8002:
-    StrCpy $R1 "Port 8002 is already used by Billet MCP Pro Remote Control - pick another port, or keep the default 8000."
+    StrCpy $R1 "Port 8002 is already used by Billet MCP Suite Remote Control - pick another port, or keep the default 8000."
     Goto checkBridgePortDone
   checkBridgePortReserved8188:
     StrCpy $R1 "Port 8188 is already used by ComfyUI - pick another port, or keep the default 8000."
@@ -1647,7 +1661,7 @@ Function BridgePortPage
   ${NSD_CreateLabel} 0 0 100% 24u "Bridge port (default 8000)"
   Pop $0
   SetCtlColors $0 "FF6B1A" ""
-  ${NSD_CreateLabel} 0 28u 100% 48u "The Billet MCP Pro bridge listens on this port, and Muse connects to it over your private Tailscale network. Leave it on 8000 unless 8000 is already taken on your machine. Do NOT use 8001 (Billet MCP Gateway), 8002 (Remote Control), 8188 (ComfyUI) or 9877 (Blender)."
+  ${NSD_CreateLabel} 0 28u 100% 48u "The Billet MCP Suite bridge listens on this port, and Muse connects to it over your private Tailscale network. Leave it on 8000 unless 8000 is already taken on your machine. Do NOT use 8001 (Billet MCP Gateway), 8002 (Remote Control), 8188 (ComfyUI) or 9877 (Blender)."
   Pop $0
   ${NSD_CreateText} 0 80u 120u 12u $BilletBridgePort
   Pop $BridgePortTextBox
@@ -1719,7 +1733,7 @@ Function ColorMUIPage
   ${If} $R7 != 0
   ${EndIf}
   ; Finish-page start boxes (v1.3.6 live-test fix, 2026-12-10): the two
-  ; checkboxes on MUI_PAGE_FINISH - 1200 "Start Billet MCP Pro Remote
+  ; checkboxes on MUI_PAGE_FINISH - 1200 "Start Billet MCP Suite Remote
   ; Control after install", 1201 "Start the server after install" - are
   ; BUTTON-class, so the same themed-black-text bug as the Look radios
   ; applies to them, and ColorMUIPage was never hooked for the finish
@@ -2129,10 +2143,10 @@ Function RunBridgeSetup
     ${If} ${Silent}
       DetailPrint "Silent mode: installer finished with exit code [$BilletExitCode] length $R0 - no pop-up shown, no Notepad opened. See the log at $LatestLogPath."
     ${ElseIf} $BilletExitCode == "timeout"
-      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The Billet installer stopped responding (no finish after 30 minutes).$\r$\n$\r$\nPowerShell was still running, so it was stopped. Read the log at:$\r$\n$LatestLogPath$\r$\n$\r$\nThat log file ALWAYS exists now - Setup.exe writes it before PowerShell starts, so even a PowerShell launch failure leaves a record. The log will now open in Notepad by itself so you do not have to go find it. Fix what it says, then run Billet-MCP-Pro-Setup.exe again. It is safe to re-run. If you clicked Cancel instead, a file called install-cancelled.txt is in the same logs folder."
+      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The Billet installer stopped responding (no finish after 30 minutes).$\r$\n$\r$\nPowerShell was still running, so it was stopped. Read the log at:$\r$\n$LatestLogPath$\r$\n$\r$\nThat log file ALWAYS exists now - Setup.exe writes it before PowerShell starts, so even a PowerShell launch failure leaves a record. The log will now open in Notepad by itself so you do not have to go find it. Fix what it says, then run Billet-MCP-Suite-Setup.exe again. It is safe to re-run. If you clicked Cancel instead, a file called install-cancelled.txt is in the same logs folder."
       Call OpenInstallLog
     ${Else}
-      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The Billet installer stopped (exit code [$BilletExitCode], length $R0).$\r$\n$\r$\nThis now only happens if you chose Abort at a failed step, or a failure you chose not to continue past. Setup will stop now instead of pretending it worked. Read the log at:$\r$\n$LatestLogPath$\r$\n$\r$\nThat log file ALWAYS exists now - Setup.exe writes it before PowerShell starts, so even a PowerShell launch failure leaves a record. The log will now open in Notepad by itself so you do not have to go find it. Fix what it says, then run Billet-MCP-Pro-Setup.exe again. It is safe to re-run. If you clicked Cancel instead, a file called install-cancelled.txt is in the same logs folder."
+      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The Billet installer stopped (exit code [$BilletExitCode], length $R0).$\r$\n$\r$\nThis now only happens if you chose Abort at a failed step, or a failure you chose not to continue past. Setup will stop now instead of pretending it worked. Read the log at:$\r$\n$LatestLogPath$\r$\n$\r$\nThat log file ALWAYS exists now - Setup.exe writes it before PowerShell starts, so even a PowerShell launch failure leaves a record. The log will now open in Notepad by itself so you do not have to go find it. Fix what it says, then run Billet-MCP-Suite-Setup.exe again. It is safe to re-run. If you clicked Cancel instead, a file called install-cancelled.txt is in the same logs folder."
       Call OpenInstallLog
     ${EndIf}
     Abort
@@ -2153,7 +2167,7 @@ Function RunBridgeSetup
   ; (The old "0 +3" form here was INVERTED - it showed the failure box
   ; when the file EXISTS. Label jump, unambiguous.)
   IfFileExists "$INSTDIR\Billet-MCP-Pro-Tray.ps1" trayPs1Ok2 0
-    MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The installer finished but the tray app file is missing from $INSTDIR.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Pro-Setup.exe again."
+    MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The installer finished but the tray app file is missing from $INSTDIR.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again."
     Abort
   trayPs1Ok2:
 
@@ -2171,12 +2185,12 @@ Function RunBridgeSetup
   ; the tray is installed. Honour the options page: remove them again if
   ; the user unticked Desktop / Start Menu.
   ${IfNot} ${SectionIsSelected} ${SecDesktop}
-    Delete "$DESKTOP\Billet MCP Pro Tray.lnk"
+    Delete "$DESKTOP\Billet MCP Suite Tray.lnk"
     Delete "$DESKTOP\Billet Pro Tray.lnk"  ; legacy name (pre-rename)
   ${EndIf}
   ${IfNot} ${SectionIsSelected} ${SecStartMenu}
     Delete "$SMPROGRAMS\Billet Pro Tray.lnk"
-    Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Billet MCP Pro Tray.lnk"
+    Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Billet MCP Suite Tray.lnk"
     Delete "$SMPROGRAMS\Billet Audio Works\Billet Pro\Billet Pro Tray.lnk"  ; legacy name (pre-rename)
   ${EndIf}
 FunctionEnd
@@ -2191,7 +2205,7 @@ Function VerifyInstall
   verifyFilesMissing:
     Call GetLatestLogPath
     ${IfNot} ${Silent}
-      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the installer file is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Pro-Setup.exe again." IDABORT verifyFilesAbort IDRETRY verifyFilesMissing
+      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the installer file is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." IDABORT verifyFilesAbort IDRETRY verifyFilesMissing
       ; Fall-through = Ignore (this makensis build only takes TWO return
       ; checks on MessageBox): continue with a logged warning.
       DetailPrint "WARNING: continuing without Install-Billet-MCP-Pro.ps1 in $INSTDIR (you chose Ignore)."
@@ -2207,7 +2221,7 @@ Function VerifyInstall
   verifyStarterMissing:
     Call GetLatestLogPath
     ${IfNot} ${Silent}
-      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the Desktop starter is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Pro-Setup.exe again." IDABORT verifyStarterAbort IDRETRY verifyStarterMissing
+      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the Desktop starter is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." IDABORT verifyStarterAbort IDRETRY verifyStarterMissing
       ; Fall-through = Ignore (see verifyFilesMissing note): continue logged.
       DetailPrint "WARNING: continuing without Start-Billet-MCP-Pro.bat in $INSTDIR (you chose Ignore)."
       Goto verifyStarterOk
@@ -2228,7 +2242,7 @@ Function VerifyInstall
     verifyOverlayMissing:
       Call GetLatestLogPath
       ${IfNot} ${Silent}
-        MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the Billet Overlay files are missing from $INSTDIR\overlay (Billet Overlay section was ticked).$\r$\n$\r$\nAbort = stop the install now. Retry = check for the files again. Ignore = continue anyway (the tray 'Floating tachometer' entry will say it is not installed).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Pro-Setup.exe again." IDABORT verifyOverlayAbort IDRETRY verifyOverlayMissing
+        MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the Billet Overlay files are missing from $INSTDIR\overlay (Billet Overlay section was ticked).$\r$\n$\r$\nAbort = stop the install now. Retry = check for the files again. Ignore = continue anyway (the tray 'Floating tachometer' entry will say it is not installed).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." IDABORT verifyOverlayAbort IDRETRY verifyOverlayMissing
         DetailPrint "WARNING: continuing without the Billet Overlay files in $INSTDIR\overlay (you chose Ignore) - the tray Floating tachometer entry will say it is not installed."
         Goto verifyOverlayOk
         verifyOverlayAbort:
@@ -2262,7 +2276,7 @@ Function VerifyInstall
       MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The server is NOT responding on port $BilletBridgePort yet.$\r$\n$\r$\nIt can take a few seconds to come up - right-click the tray icon > Show Status, then Test Connection. If it stays down, read the install log at:$\r$\n$LatestLogPath"
     ${EndIf}
   ${Else}
-    DetailPrint "Server not started yet (you unticked Start Now) - start it from the Billet MCP Pro Tray shortcut."
+    DetailPrint "Server not started yet (you unticked Start Now) - start it from the Billet MCP Suite Tray shortcut."
   ${EndIf}
 FunctionEnd
 
@@ -2327,7 +2341,7 @@ Function StartAfterInstallSilent
   ${EndIf}
   ${If} $R7 == "1"
     ${If} ${SectionIsSelected} ${SecRemoteControl}
-      DetailPrint "Silent mode: starting Billet MCP Pro Remote Control after install (default ON - /NoStart to skip)."
+      DetailPrint "Silent mode: starting Billet MCP Suite Remote Control after install (default ON - /NoStart to skip)."
       Exec '"$R2" -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Start-After-Install.ps1" -StartRemote -NonInteractive -Silent'
     ${Else}
       DetailPrint "Silent mode: Remote Control not ticked - not started."
@@ -2349,12 +2363,12 @@ FunctionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDeps} "Smart dependencies (no size - only downloads what is missing): Python 3.12, Node 26 LTS, FFmpeg, VC++ Redist, .NET 8 Desktop Runtime, Blender (if ticked), ComfyUI (if ticked), OBS (if ticked), Spotify (if ticked). Already installed and new enough = skipped. No internet? It keeps going and writes manual-downloads.txt with the official links. Studio / LUNA / Pro Tools / Adobe are never auto-downloaded."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecFixedToken} "Recommended. Generates ONE strong token on first install and reuses it every start, so Muse connects automatically. Send it to Muse once from the tray status window. If unticked, the server makes a new token every start and you must send the fresh one each time."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecTray} "The system tray app: runs the server in the background with no console window at all (shortcuts launch hidden powershell.exe directly). Right-click the tray icon for Start / Stop / Restart / Restart Server (use fixed token) / Show Token / Open Latest Log / Regenerate Token. Left-click shows the status window (Test Connection, token, version, server PID)."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Puts one Billet MCP Pro Tray shortcut on your Desktop. No Installer shortcut - the only installer is Billet-MCP-Pro-Setup.exe."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecStartMenu} "Puts Billet Audio Works > Billet MCP Pro shortcuts in the Start Menu, including Uninstall."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Puts one Billet MCP Suite Tray shortcut on your Desktop. No Installer shortcut - the only installer is Billet-MCP-Suite-Setup.exe."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecStartMenu} "Puts Billet Audio Works > Billet MCP Suite shortcuts in the Start Menu, including Uninstall."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartup} "Starts the tray app (and the server) automatically when Windows starts."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartNow} "Starts the tray app and the server during install. The finish page also has a Start the server box (checked by default) - either one starts it, so untick BOTH if you do not want the server started yet."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecOverlay} "Billet Overlay v1.0.0 (about 120 KB): a small draggable floating 3D tachometer - GPU usage on a real 3D Billet Dial gauge, CPU and RAM numbers, and the same background-activity line the tray icon lights up for. Launched from the tray menu (Floating tachometer) or the Start Menu shortcut. Needs Python 3.10+ with tkinter; if it is missing the launcher says so plainly with the official download link."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecRemoteControl} "Billet MCP Pro Remote Control v0.8.0 (about 50 KB): click agent + live screen on port 8002, Tailscale only, STANDALONE - works on its own, no gateway needed; when the gateway IS installed it shares the same fixed token. Muse can click installer windows and Studio and see the screen as near-live stills (1-5 fps, not true video). OFF BY DEFAULT - installing it does NOT start it; turn it on from the tray or Start Menu only when Fast wants Muse testing, turn it off when he does not. Every command is logged to remote-audit.log. Kill Switch kills it instantly. Built and unit-tested on Linux (14 tests); needs a live Windows test on the tower."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecRemoteControl} "Billet MCP Suite Remote Control v0.8.0 (about 50 KB): click agent + live screen on port 8002, Tailscale only, STANDALONE - works on its own, no gateway needed; when the gateway IS installed it shares the same fixed token. Muse can click installer windows and Studio and see the screen as near-live stills (1-5 fps, not true video). OFF BY DEFAULT - installing it does NOT start it; turn it on from the tray or Start Menu only when Fast wants Muse testing, turn it off when he does not. Every command is logged to remote-audit.log. Kill Switch kills it instantly. Built and unit-tested on Linux (14 tests); needs a live Windows test on the tower."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecVirtualDisplay} "Virtual display driver (free, VirtualDrivers Virtual Display Driver, MIT, SignPath-signed): keeps a screen alive when the monitor is off, so Remote Control screenshots do not go black. OFF BY DEFAULT - it is a driver and needs admin, so tick it knowingly. Downloads the driver-only package from the official GitHub release at install time (no driver binary bundled), verifies its signature, installs it and verifies the virtual display reports OK. If it fails, the install keeps going and the log names the real reason; retry from the tray 'Install virtual display driver'. Fallbacks (USBMMIdd, HDMI dummy plug) are in mcp\bridges\virtual-display\README-Virtual-Display.md. Needs a live Windows test on the tower."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecBilletMCPPro} "Billet MCP Gateway v0.8.0, 202 tools (about 110 KB): one endpoint on port 8001 so Muse can drive Studio + Blender + ComfyUI + OBS + Spotify + After Effects + Photoshop + Pro Tools + Ableton Live + LUNA + FL Studio + Premiere Pro from the tower. Fixed token, Tailscale only. OBS, Spotify, After Effects, Photoshop, Pro Tools, Ableton Live, LUNA, FL Studio and Premiere Pro have their own tickable sections below; all nine are built and mock-tested and need a live Windows test with the app open. Start it with mcp\Start-Billet-MCP.ps1 on the tower."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecProTools} "Pro Tools bridge (about 20 KB): installs the PTSL bridge (billet_ptsl_bridge.py), the stub generator and the setup doc, finds ProTools.exe generally, and installs grpcio + grpcio-tools into the tower Python. Still needed, once: free Avid signup at developer.avid.com/scripting, install the PTSL certificate, generate the stubs from the SDK. Pro Tools is never downloaded. Built and mock-tested; needs a live Windows test with Pro Tools open. Launch Pro Tools as admin every time (tray: Launch app as admin, or the Start Menu Launch Pro Tools as admin shortcut the installer creates) - WinError 740 otherwise."
@@ -2362,7 +2376,7 @@ FunctionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecFLStudio} "FL Studio bridge (about 16 KB): installs the BilletMCPGateway device script (device_BilletMCPGateway.py) into FL Studio's Settings\Hardware\BilletMCPGateway folder and the Piano Roll script (Billet_PianoRoll.pyscript) into Settings\Piano roll scripts\, verifies both copies, and tries winget for loopMIDI (the free virtual MIDI port). Still needed, in FL Studio: open loopMIDI, create a port named 'FL MCP' and leave loopMIDI running; Options > MIDI settings - enable the 'FL MCP' port and set its Controller type to BilletMCPGateway; restart FL Studio. FL Studio is never downloaded. Built and mock-tested; needs a live Windows test with FL Studio open."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecPremiere} "Premiere Pro bridge (about 16 KB): installs the Billet Premiere CEP panel into %APPDATA%\Adobe\CEP\extensions\com.billetaudioworks.premiere\ and sets PlayerDebugMode for CSXS.9 through CSXS.13 (CC 2018 / CC 2019 on the tower). Still needed, in Premiere Pro: restart Premiere, open a project, then Window > Extensions > Billet Premiere. Adobe apps are never downloaded. Built and mock-tested; needs a live Windows test with Premiere Pro open."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecBlenderAddon} "Blender MCP add-on (about 16 KB + install scripts): socket add-on for Blender 4.0+ (4.3 / 5.3 on the tower). The installer installs it into every Blender version, enables it and verifies it - no manual steps in Blender. Open Blender and its 127.0.0.1:9877 server starts itself."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecComfyUI} "ComfyUI: copies the port-fix script and runs it, so Comfy Desktop stops defaulting to port 8000 (Billet MCP Pro) and uses 8188 instead - no more 'Port already in use' popup, never kills pythonw.exe. Records that the gateway should connect to ComfyUI on 127.0.0.1:8188. ComfyUI itself is already on the tower. Confirm checkpoint names with comfyui_list_models - never guess them."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecComfyUI} "ComfyUI: copies the port-fix script and runs it, so Comfy Desktop stops defaulting to port 8000 (Billet MCP Suite) and uses 8188 instead - no more 'Port already in use' popup, never kills pythonw.exe. Records that the gateway should connect to ComfyUI on 127.0.0.1:8188. ComfyUI itself is already on the tower. Confirm checkpoint names with comfyui_list_models - never guess them."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecOBS} "OBS Studio (about 40 KB): installs the obs-websocket v5 bridge files and downloads OBS itself from the official source only if it is missing (winget OBSProject.OBSStudio). Still needed, in OBS: Tools > WebSocket Server Settings, enable the server, port 4455, set a password (the gateway reads it from OBS's own config file). Built and mock-tested; needs a live Windows test with OBS open."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecSpotify} "Spotify (about 50 KB): installs the Web API bridge files and downloads the Spotify desktop app from the official source only if it is missing (winget SpotifyAB.SpotifyMusic). Still needed: Spotify Premium for playback, plus a Spotify developer app and the one-time OAuth (run mcp\\bridges\\spotify\\spotify_auth.py on the tower). Built and mock-tested; needs a live Windows test with a real account."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecAfterFX} "After Effects bridge (about 16 KB): installs the ExtendScript bridge (.jsx), the COM runner and the aerender wrapper, and finds AfterFX.exe generally (CC 2019 on the tower). Still needed, in After Effects: Edit > Preferences > Scripting & Expressions > turn ON 'Allow Scripts to Write Files and Access Network'. Adobe apps are never downloaded. Built and mock-tested; needs a live Windows test with After Effects open."
@@ -2378,10 +2392,10 @@ FunctionEnd
 ; first (in unSecBridge, which is required). The bridge folder and
 ; the fixed token are asked about separately, default No. Studio
 ; projects are NEVER touched.
-Section "un.Billet MCP Pro (required)" unSecBridge
+Section "un.Billet MCP Suite (required)" unSecBridge
   SectionIn RO
   ; 1. Stop the server and the tray app first.
-  DetailPrint "Stopping the Billet MCP Pro server..."
+  DetailPrint "Stopping the Billet MCP Suite server..."
   nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Stop-Billet-MCP-Pro.ps1"'
   ; Take the Defender exclusions back out if this install added them and no other Billet product still needs them.
   IfFileExists "$INSTDIR\Billet-Remove-Exclusions.ps1" 0 +3
@@ -2390,7 +2404,7 @@ Section "un.Billet MCP Pro (required)" unSecBridge
   Delete "$INSTDIR\Billet-Remove-Exclusions.ps1"
 
   ; 2. Remove the downloaded bridge folder? Default: NO.
-  MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION|MB_TOPMOST|MB_SETFOREGROUND "Also remove the downloaded Billet MCP Pro bridge folder?$\n$\n($LOCALAPPDATA\davinci-resolve-mcp)$\n$\nChoose No to keep it, so reinstalling is fast. Your Studio projects are never touched either way." /SD IDNO IDYES removeBridge IDNO keepBridge
+  MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION|MB_TOPMOST|MB_SETFOREGROUND "Also remove the downloaded Billet MCP Suite bridge folder?$\n$\n($LOCALAPPDATA\davinci-resolve-mcp)$\n$\nChoose No to keep it, so reinstalling is fast. Your Studio projects are never touched either way." /SD IDNO IDYES removeBridge IDNO keepBridge
   removeBridge:
     RMDir /r "$LOCALAPPDATA\davinci-resolve-mcp"
     ; PITFALL (v1.2.7 audit): the bridge repair (v1.2.5) renames partial
@@ -2416,7 +2430,7 @@ Section "un.Billet MCP Pro (required)" unSecBridge
   Delete "$INSTDIR\Install-Billet-MCP-Pro.ps1"
   Delete "$INSTDIR\Billet-MCP-Pro-Tray.ps1"
   Delete "$INSTDIR\Billet-Cleanup.ps1"
-  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Clean Up Billet MCP Pro.lnk"
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Clean Up Billet MCP Suite.lnk"
   Delete "$INSTDIR\Start-Billet-MCP-Pro-Tray.bat"
   Delete "$INSTDIR\Start-Billet-MCP-Pro-Tray.vbs"
   Delete "$INSTDIR\Start-Billet-MCP-Pro.bat"
@@ -2424,9 +2438,15 @@ Section "un.Billet MCP Pro (required)" unSecBridge
   Delete "$INSTDIR\BilletAudioWorks-License.txt"
   Delete "$INSTDIR\README-Billet-MCP-Pro-Installer.md"
   Delete "$INSTDIR\install.log"
+  RMDir /r "$INSTDIR\bundled"  ; v1.3.14: bundled FFmpeg zip + pinned bridge package
+  Delete "$DESKTOP\Billet MCP Pro Tray.lnk"  ; pre-rename shortcuts (1.3.13 and older)
+  Delete "$SMSTARTUP\Billet MCP Pro Tray.lnk"
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro Remote Control.lnk"
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\*.lnk"
+  RMDir "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro"
   Delete "$INSTDIR\install-latest.txt"
   RMDir /r "$INSTDIR\overlay"
-  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Billet Overlay (floating tachometer).lnk"
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Billet Overlay (floating tachometer).lnk"
   Delete "$INSTDIR\logs\install-*.log"
   Delete "$INSTDIR\logs\install-latest.txt"
   Delete "$INSTDIR\logs\install-latest.log"
@@ -2443,7 +2463,7 @@ Section "un.Billet MCP Pro (required)" unSecBridge
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge"
   DeleteRegKey HKCU "Software\Billet Audio Works\Billet Pro"
   DeleteRegKey HKCU "Software\Billet Audio Works\Billet MCP Gateway"
-  DeleteRegKey HKCU "Software\Billet Audio Works\Billet MCP Pro"  ; legacy key written by v1.3.5 and earlier
+  DeleteRegKey HKCU "Software\Billet Audio Works\Billet MCP Suite"  ; legacy key written by v1.3.5 and earlier
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   RMDir "$LOCALAPPDATA\Billet Audio Works"
@@ -2461,7 +2481,7 @@ Section "un.Fixed token" unSecFixedToken
 SectionEnd
 
 Section "un.System Tray App" unSecTray
-  Delete "$DESKTOP\Billet MCP Pro Tray.lnk"
+  Delete "$DESKTOP\Billet MCP Suite Tray.lnk"
   Delete "$DESKTOP\Billet Pro Tray.lnk"  ; legacy name (pre-rename)
   Delete "$DESKTOP\Billet Pro Installer.lnk"
   ; Legacy cleanup (pre-rename): old "Resolve MCP" shortcuts / folder.
@@ -2473,15 +2493,15 @@ Section "un.System Tray App" unSecTray
   Delete "$DESKTOP\Start-Billet-MCP-Pro.bat"
   Delete "$DESKTOP\Start-Billet-Pro.bat"  ; legacy name (pre-rename)
   Delete "$SMPROGRAMS\Billet Pro Tray.lnk"
-  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Billet MCP Pro Tray.lnk"
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Billet MCP Suite Tray.lnk"
   Delete "$SMPROGRAMS\Billet Audio Works\Billet Pro\Billet Pro Tray.lnk"  ; legacy name (pre-rename)
   Delete "$SMPROGRAMS\Billet Audio Works\Billet Pro\Billet Pro Installer.lnk"
-  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro\Uninstall Billet MCP Pro.lnk"
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Uninstall Billet MCP Suite.lnk"
   Delete "$SMPROGRAMS\Billet Audio Works\Billet Pro\Uninstall Billet Pro.lnk"  ; legacy name (pre-rename)
-  RMDir "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro"
+  RMDir "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite"
   RMDir "$SMPROGRAMS\Billet Audio Works\Billet Pro"  ; legacy folder (pre-rename)
   RMDir "$SMPROGRAMS\Billet Audio Works"
-  Delete "$SMSTARTUP\Billet MCP Pro Tray.lnk"
+  Delete "$SMSTARTUP\Billet MCP Suite Tray.lnk"
   Delete "$SMSTARTUP\Billet Pro Tray.lnk"  ; legacy name (pre-rename)
 SectionEnd
 
@@ -2504,8 +2524,8 @@ Section "un.Billet MCP Gateway" unSecBilletMCPPro
   RMDir "$INSTDIR"
 SectionEnd
 
-Section "un.Billet MCP Pro Remote Control" unSecRemoteControl
-  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Pro Remote Control.lnk"
+Section "un.Billet MCP Suite Remote Control" unSecRemoteControl
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite Remote Control.lnk"
   Delete "$INSTDIR\mcp\remote\billet_remote_server.py"
   Delete "$INSTDIR\mcp\remote\billet_remote_screenshot.ps1"
   Delete "$INSTDIR\mcp\remote\billet_remote_click.ps1"
@@ -2711,7 +2731,7 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecBridge} "Removes the bridge itself (installer + tray files + logs + registry). Stops the server first. Asks separately (default No) whether to remove the downloaded bridge folder. Your your projects are never touched."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecFixedToken} "Deletes the fixed token file, so Muse would need a new token sent once after reinstall. Default No - keep the same token."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecTray} "Removes the tray shortcuts (Desktop, Start Menu, Start with Windows)."
-  !insertmacro MUI_DESCRIPTION_TEXT ${unSecRemoteControl} "Removes the Billet MCP Pro Remote Control files (port 8002). Stop it from the tray first if it is running."
+  !insertmacro MUI_DESCRIPTION_TEXT ${unSecRemoteControl} "Removes the Billet MCP Suite Remote Control files (port 8002). Stop it from the tray first if it is running."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecVirtualDisplay} "Removes the Virtual Display Driver device + driver package (the SignPath cert is left in TrustedPublisher on purpose). Your real monitor and GPU driver are never touched. Remote Control screenshots will go black again when the monitor is off, until a virtual display (or a real monitor) is back."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecBilletMCPPro} "Removes the Billet MCP Gateway files (port 8001). The gateway is not auto-started by the uninstaller - stop it from the tray first if it is running."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecBlenderAddon} "Removes the Blender MCP add-on file and the add-on from every Blender version's user addons folder + startup script. Blender itself is never uninstalled."

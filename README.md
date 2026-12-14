@@ -7,7 +7,7 @@ goes on the tower is built from this repo.
 | --- | --- |
 | `bridge/` | Muse-Claude message bridge with the Fast approval gate |
 | `gateway/` | Billet MCP Gateway and Remote Control. The only copy. |
-| `mcp-pro/` | Billet MCP Pro installer, tray app and overlay |
+| `mcp-pro/` | Billet MCP Suite installer, tray app and overlay |
 | `quick-editor/` | Billet Quick Editor, its presets, branding and 3D parts |
 | `web/` | The browser interface for all of it (Windows, Mac, phone), built from live 3D parts |
 | `mac/` | Mac test kit: self-test and a double-click starter |

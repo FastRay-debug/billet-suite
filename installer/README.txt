@@ -25,7 +25,7 @@ TO REMOVE OR CLEAN UP
   Start Menu > Billet Audio Works > Billet Suite > Uninstall or Clean Up.
   Your data is kept unless you tick "Also delete my data".
 
-This installer does not touch Billet MCP Pro, the gateway or Remote Control.
+This installer does not touch Billet MCP Suite, the gateway or Remote Control.
 
 INCLUDED SOFTWARE
   Python 3.12 (PSF licence), NumPy (BSD-3-Clause), OpenCV headless

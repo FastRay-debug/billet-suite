@@ -5,7 +5,7 @@
 # (billet_mcp_server.py) never imports bpy. They meet at one JSON
 # protocol over a socket on 127.0.0.1:9877.
 #
-# Install: NONE by hand. The Billet MCP Pro installer (v1.3.5)
+# Install: NONE by hand. The Billet MCP Suite installer (v1.3.5)
 # copies this file into every Blender version's user addons folder
 # and runs Install-Billet-Blender-Addon.ps1, which enables it headless
 # and saves the user preferences. No Preferences > Add-ons > Install

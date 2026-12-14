@@ -1,4 +1,4 @@
-# Uninstall-Billet-Blender-Addon.ps1 - Billet MCP Pro Setup v1.3.5
+# Uninstall-Billet-Blender-Addon.ps1 - Billet MCP Suite Setup v1.3.5
 # Removes the Billet MCP Gateway add-on from every Blender version's user
 # addons folder (%APPDATA%\Blender Foundation\Blender\<ver>\scripts\addons)
 # plus the startup safety net, when the user unticks the Blender add-on

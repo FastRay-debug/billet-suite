@@ -1,4 +1,25 @@
-# Billet MCP Pro Setup - Changelog
+# Billet MCP Suite Setup - Changelog
+
+## v1.3.14 (2026-12-14)
+
+**New name: Billet MCP Suite** (was Billet MCP Pro)
+- Setup file is now `Billet-MCP-Suite-Setup.exe`. The installer pages, Start Menu, tray, desktop shortcut and
+  Apps & Features all say Billet MCP Suite. Old "Billet MCP Pro" shortcuts are removed on install and uninstall,
+  and Clean Up finds both names.
+- Install folders, registry keys and the token are unchanged, so it installs cleanly over 1.3.13 and Muse/Lala
+  keep the same token.
+
+**Everything inside the installer**
+- **FFmpeg is included** (gyan.dev essentials build, checksum-checked when the installer is built). Used before any
+  download, so a fresh PC gets FFmpeg even with no internet.
+- **The Studio bridge is pinned**: davinci-resolve-mcp 5.14.48 (the version verified on the tower and the Mac) ships
+  inside the installer. Setup no longer fetches whatever npm has that day.
+- Gateway and Remote Control 0.8.0 (from billet-suite gateway/, the one official source), including the Studio
+  session and token fixes.
+
+**Tested** on a clean GitHub Windows machine: silent install, services, FFmpeg, bridge, token check, uninstall and
+leftovers check (see the release notes for the run).
+
 
 ## v1.3.13 (2026-12-13)
 

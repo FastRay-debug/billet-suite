@@ -10,7 +10,7 @@
 # then prints where the result is. It never touches the Studio project
 # or timeline, and it never shows a pop-up.
 #
-# PRODUCT: 'Pro' runs Billet-MCP-Pro-Setup.exe, 'Editor' runs
+# PRODUCT: 'Pro' runs Billet-MCP-Suite-Setup.exe, 'Editor' runs
 # Billet-Editor-Setup.exe. Edit the line below to switch products.
 # The result is written to silent-result.json in the product logs
 # folder, next to the numbered install-NNN.log for that run.
@@ -44,7 +44,7 @@ def main():
     logs = info['logs']
     if not os.path.isfile(runner):
         print('Billet silent test: runner not found: ' + runner)
-        print('Install Billet MCP Pro / Billet Quick Editor first (the runner ships '
+        print('Install Billet MCP Suite / Billet Quick Editor first (the runner ships '
               'in the installer), then click this script again.')
         return
     ps = os.path.join(os.environ.get('SystemRoot', r'C:\Windows'),

@@ -1,8 +1,8 @@
-# Virtual display driver - Billet MCP Pro
+# Virtual display driver - Billet MCP Suite
 
 ## Why this exists
 
-Billet MCP Pro Remote Control takes screenshots of the tower's screen.
+Billet MCP Suite Remote Control takes screenshots of the tower's screen.
 When the user's monitor is off (or there is no monitor at all), Windows
 has no active display, so there is nothing to capture - screenshots go
 black, and Muse cannot see or click anything. A virtual display driver
@@ -111,7 +111,7 @@ gateway tool `virtual_display_fix`. Status: gateway tool
 
 ## Uninstall
 
-Billet MCP Pro uninstaller > "Virtual display driver" section, or
+Billet MCP Suite uninstaller > "Virtual display driver" section, or
 run Uninstall-Billet-Virtual-Display.ps1 (admin). Removes the device
 node + driver package. Your real monitor, GPU driver and projects
 are never touched. The SignPath cert is left in TrustedPublisher on

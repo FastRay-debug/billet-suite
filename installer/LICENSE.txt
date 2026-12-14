@@ -12,7 +12,7 @@ Everything goes in your own user folder. No administrator rights are needed.
 WHAT IT DOES NOT DO
 - It does not install FFmpeg. The Quick Editor needs FFmpeg to render video
   and tells you plainly when it is missing.
-- It does not install, change or remove Billet MCP Pro, the gateway, or
+- It does not install, change or remove Billet MCP Suite, the gateway, or
   Remote Control. If they are installed it only reads their status.
 - It does not send your files anywhere. It listens on this computer only,
   unless you start it yourself with the Tailscale option.

@@ -1,7 +1,7 @@
 @echo off
-title Billet MCP Pro Server - leave this window open
-REM One-click starter for the Billet MCP Pro bridge (any Windows machine).
-REM Runs the already-installed Billet MCP Pro server directly with Python.
+title Billet MCP Suite Server - leave this window open
+REM One-click starter for the Billet MCP Suite bridge (any Windows machine).
+REM Runs the already-installed Billet MCP Suite server directly with Python.
 REM No npx, so it does NOT reinstall anything each time.
 REM Keep Studio open with the project loaded, then double-click this file.
 REM Bind to all interfaces so Muse can reach it over Tailscale - the --host flag alone was ignored and it only listened on 127.0.0.1.

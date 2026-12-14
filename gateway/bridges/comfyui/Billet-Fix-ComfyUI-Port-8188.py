@@ -4,16 +4,16 @@
 # Run from Studio: Workspace > Scripts > Utility >
 #   Billet-Fix-ComfyUI-Port-8188
 #
-# WHY: ComfyUI Desktop uses port 8000 by default. Billet MCP Pro already
+# WHY: ComfyUI Desktop uses port 8000 by default. Billet MCP Suite already
 # uses port 8000 (pythonw.exe — CORRECT, do not kill it, do not move it).
 # So ComfyUI pops up "Port already in use — Port 8000 is already in use
 # by pythonw.exe". Do NOT click "Use next available port" — that moves
 # ComfyUI to a random port Billet MCP Gateway will not look at.
 # The fix: move COMFYUI to port 8188 (the classic ComfyUI port, and the
-# port Billet MCP Gateway expects). Port 8000 stays Billet MCP Pro.
+# port Billet MCP Gateway expects). Port 8000 stays Billet MCP Suite.
 #
 # WHAT THIS SCRIPT DOES (same as Fix-ComfyUI-Port-8188.ps1, in Python):
-#   1. Checks port 8000 is held (Billet MCP Pro) and does NOT touch it.
+#   1. Checks port 8000 is held (Billet MCP Suite) and does NOT touch it.
 #   2. Refuses to edit while Comfy Desktop is running (it would overwrite
 #      the edit on exit). Close Comfy Desktop first, then run this again.
 #   3. Backs up every config file it touches (.bak-<timestamp>).
@@ -108,9 +108,9 @@ def main():
 
     # 1. Port 8000 stays. Check only, never touch.
     if port_open(8000):
-        log("CHECK: port 8000 is OPEN (Billet MCP Pro, pythonw.exe). Leaving it alone.", logfile)
+        log("CHECK: port 8000 is OPEN (Billet MCP Suite, pythonw.exe). Leaving it alone.", logfile)
     else:
-        log("CHECK: port 8000 is not answering right now. Billet MCP Pro may be stopped - this script still will not start or move it.", logfile)
+        log("CHECK: port 8000 is not answering right now. Billet MCP Suite may be stopped - this script still will not start or move it.", logfile)
     if port_open(8188):
         log("NOTE: port 8188 is already in use - ComfyUI may already be on 8188, or another copy is running.", logfile)
 
@@ -183,7 +183,7 @@ def main():
         for c in changed:
             log("  - %s" % c, logfile)
         log("NEXT: start ComfyUI Desktop again. It should open on http://127.0.0.1:8188 with no 'Port already in use' popup.", logfile)
-        log("VERIFY: open http://127.0.0.1:8188 in your browser - ComfyUI should load. Port 8000 stays Billet MCP Pro.", logfile)
+        log("VERIFY: open http://127.0.0.1:8188 in your browser - ComfyUI should load. Port 8000 stays Billet MCP Suite.", logfile)
         return 0
 
     log("No editable config file with a port of 8000 was found.", logfile)
@@ -199,7 +199,7 @@ def main():
     log("  1. Settings > Server Config > Port: change 8000 to 8188.", logfile)
     log("  2. Listen stays 127.0.0.1 (do NOT set 0.0.0.0). Restart ComfyUI Desktop.", logfile)
     log("Do NOT click 'Use next available port' - that moves ComfyUI to a random port Billet MCP Gateway will not look at.", logfile)
-    log("Do NOT kill pythonw.exe and do NOT move port 8000 - that is Billet MCP Pro.", logfile)
+    log("Do NOT kill pythonw.exe and do NOT move port 8000 - that is Billet MCP Suite.", logfile)
     return 3
 
 

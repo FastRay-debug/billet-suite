@@ -35,7 +35,7 @@
 # whatever piano roll is OPEN. The dialog shows them so Fast can check
 # he is on the right channel before pressing OK.
 #
-# INSTALL (tower, once — the Billet MCP Pro installer copies this file):
+# INSTALL (tower, once — the Billet MCP Suite installer copies this file):
 #   Copy this file to:
 #     %USERPROFILE%\Documents\Image-Line\FL Studio\Settings\Piano roll scripts\
 #   (create the folder if it does not exist). Restart FL Studio.

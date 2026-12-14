@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Billet MCP Pro Remote Control - click agent + live screen server (tower).
+Billet MCP Suite Remote Control - click agent + live screen server (tower).
 
-NOT Billet MCP Pro. Billet MCP Pro is the Studio bridge on port 8000.
-Billet MCP Pro Remote Control is the remote-control part of Billet MCP
+NOT Billet MCP Suite. Billet MCP Suite is the Studio bridge on port 8000.
+Billet MCP Suite Remote Control is the remote-control part of Billet MCP
 Pro: it lets Muse click on the tower and see the tower screen, over
 Tailscale only, with the same fixed token as the Billet MCP Gateway
 gateway (port 8001). It is a separate service on port 8002.
@@ -100,7 +100,7 @@ RATE_LIMIT_MAX = 10
 
 # Windows in scope for click-by-button. Anything else is refused.
 WINDOW_SCOPE = (
-    "Billet MCP Pro Setup",
+    "Billet MCP Suite Setup",
     "Billet Quick Editor Setup",
     "Billet MCP Gateway",
     "Billet Audio Works",
@@ -278,7 +278,7 @@ def write_remote_state(status, by, via):
     """Record the last on/off change: status, who, when. Never a token."""
     try:
         state_path().write_text(json.dumps({
-            "product": "Billet MCP Pro Remote Control",
+            "product": "Billet MCP Suite Remote Control",
             "status": status, "by": by, "via": via,
             "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }), encoding="utf-8")
@@ -511,7 +511,7 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             self.remote.audit(ip, "REJECTED-NON-TAILSCALE", self.path)
             self._send_json(403, {"ok": False,
-                                  "error": "Billet MCP Pro Remote Control "
+                                  "error": "Billet MCP Suite Remote Control "
                                   "is Tailscale only - this client IP is "
                                   "not on the tailnet"})
             return False
@@ -567,8 +567,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True,
                                   "server": "BilletMCPProRemote",
                                   "version": VERSION,
-                                  "product": "Billet MCP Pro Remote Control",
-                                  "note": "Billet MCP Pro (Studio bridge) is a "
+                                  "product": "Billet MCP Suite Remote Control",
+                                  "note": "Billet MCP Suite (Studio bridge) is a "
                                   "different product on port 8000"})
             return
         if not self._check_client():
@@ -655,7 +655,7 @@ class Handler(BaseHTTPRequestHandler):
         ip = self._client_ip()
         if self.path == "/api/status":
             self._send_json(200, {"ok": True, "version": VERSION,
-                                  "product": "Billet MCP Pro Remote Control",
+                                  "product": "Billet MCP Suite Remote Control",
                                   "port": DEFAULT_PORT,
                                   "screenshot_available":
                                       self.remote.screenshot_available(),
@@ -786,7 +786,7 @@ class Handler(BaseHTTPRequestHandler):
             write_remote_state("off", by, "remote-api")
             self._send_json(200, {"ok": True, "action": "shutdown",
                                   "by": by,
-                                  "note": "Billet MCP Pro Remote Control "
+                                  "note": "Billet MCP Suite Remote Control "
                                   "is stopping. Turn it on again locally "
                                   + ("(the Billet menu) " if ON_MAC else "(tray / Start Menu) ")
                                   + "or, while the gateway is up, with gateway remote_start."})
@@ -827,7 +827,7 @@ def main():
     args = ap.parse_args()
     token, source = load_token()
     if not token:
-        print("Billet MCP Pro Remote Control will not start: %s" % source,
+        print("Billet MCP Suite Remote Control will not start: %s" % source,
               flush=True)
         print("Start the Billet MCP Gateway first "
               + ("(the Billet menu-bar app)" if ON_MAC else "(Start-Billet-MCP.ps1)")
@@ -837,7 +837,7 @@ def main():
     remote = RemoteServer(token)
     Handler.remote = remote
     write_remote_state("on", args.by, args.via)
-    print("Billet MCP Pro Remote Control %s - http://%s:%d/"
+    print("Billet MCP Suite Remote Control %s - http://%s:%d/"
           % (VERSION, args.host, args.port), flush=True)
     print("Token source: %s (never printed in full)" % source, flush=True)
     print("Token fingerprint: %s"

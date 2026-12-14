@@ -85,13 +85,13 @@ Log "Python: $python"
 # --- Blender + ComfyUI detection report (SMART DEPENDENCIES) --------------
 # The gateway needs Blender (add-on socket 9877) and ComfyUI (8188)
 # to do 3D work. Report what is there; download them with the
-# installers (Billet MCP Pro Setup.exe, tick Blender / ComfyUI), not from
+# installers (Billet MCP Suite Setup.exe, tick Blender / ComfyUI), not from
 # this launcher - a launcher must not silently pull a ~350 MB Blender
 # or a ~2 GB ComfyUI on every start.
 if (Test-Path $depsModule) {
     try {
         . $depsModule
-        $bl = Find-BilletBlender; Log "Blender: $(if ($bl.Found) { "found at $($bl.Path)" } else { 'NOT FOUND - install it with Billet MCP Pro Setup.exe (tick Blender) or from blender.org/download' })"
+        $bl = Find-BilletBlender; Log "Blender: $(if ($bl.Found) { "found at $($bl.Path)" } else { 'NOT FOUND - install it with Billet MCP Suite Setup.exe (tick Blender) or from blender.org/download' })"
         $cu = Find-BilletComfyUI; Log "ComfyUI: $(if ($cu.Found) { "found at $($cu.Path)" } else { 'NOT FOUND - install it from comfy.org/download; the gateway connects on 127.0.0.1:8188' })"
     } catch { Log "Blender/ComfyUI detection skipped: $($_.Exception.Message)" }
 }
@@ -179,5 +179,5 @@ for ($i = 0; $i -lt 6 -and -not $healthOk; $i++) {
         }
     }
 }
-Log 'If the gateway dies later, the Billet MCP Pro tray watches it and restarts it (when it was running) - see tray-server.log. It never dies silently.'
+Log 'If the gateway dies later, the Billet MCP Suite tray watches it and restarts it (when it was running) - see tray-server.log. It never dies silently.'
 Log "Done. Log: $Log"

@@ -1,6 +1,6 @@
 # Install-Billet-FL-Bridge.ps1 - Billet Audio Works
 # Installs the FL Studio bridge (device script + PianoRoll script) on the tower.
-# Run by Billet-Pro-Setup.exe when "FL Studio" is ticked.
+# Run by Billet-MCP-Suite-Setup.exe when "FL Studio" is ticked.
 # Can also be run by hand from the bridge folder:
 #   powershell -ExecutionPolicy Bypass -File Install-Billet-FL-Bridge.ps1
 #

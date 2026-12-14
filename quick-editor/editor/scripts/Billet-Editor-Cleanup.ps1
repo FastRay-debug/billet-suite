@@ -1,8 +1,8 @@
-# Billet-Editor-Cleanup.ps1 - Billet Quick Editor Setup "Clean Up" (v1.0.26).
+# Billet-Editor-Cleanup.ps1 - Billet Quick Editor Setup "Clean Up" (v1.0.27).
 # Finds and removes leftovers from earlier or failed Billet Quick Editor installs, or removes the Editor completely.
-# Only touches Billet Quick Editor's own files: Billet MCP Pro, Billet Suite, AI Stems and anything else under
+# Only touches Billet Quick Editor's own files: Billet MCP Suite, Billet Suite, AI Stems and anything else under
 # %LOCALAPPDATA%\Billet Audio Works are left alone. Log: %LOCALAPPDATA%\Billet Audio Works\Logs.
-# Ported from Billet MCP Pro's Billet-Cleanup.ps1 (v1.3.12), same two buttons and the same rules.
+# Ported from Billet MCP Suite's Billet-Cleanup.ps1 (v1.3.12), same two buttons and the same rules.
 # Usage: powershell -STA -NoProfile -ExecutionPolicy Bypass -File Billet-Editor-Cleanup.ps1 [-Mode Leftovers|Everything] [-Yes] [-ScanOnly]
 # -ScanOnly: list what would be removed (log only), remove nothing, show nothing.
 param([ValidateSet('', 'Leftovers', 'Everything')][string]$Mode = '', [switch]$Yes, [switch]$ScanOnly)
@@ -26,7 +26,7 @@ $logDir   = Join-Path $baw 'Logs'
 New-Item -ItemType Directory -Force -Path $logDir -ErrorAction SilentlyContinue | Out-Null
 $log = Join-Path $logDir ("editor-cleanup-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 function Write-Log { param([string]$t) Add-Content -Path $log -Value "$(Get-Date -Format 'HH:mm:ss') $t" -Encoding UTF8 }
-Write-Log "Billet Quick Editor Clean Up v1.0.26 - mode '$Mode'"
+Write-Log "Billet Quick Editor Clean Up v1.0.27 - mode '$Mode'"
 
 function Older { param($item, [double]$days) return ($item.LastWriteTime -lt (Get-Date).AddDays(-$days)) }
 function Size-Of { param([string]$p)
@@ -152,7 +152,7 @@ if ($Mode -eq 'Leftovers') {
 
 # ---------- Everything ----------
 if (-not $Yes) {
-    $a = [System.Windows.Forms.MessageBox]::Show("Remove Billet Quick Editor completely?`n`nThis stops the Editor, runs its uninstaller, then deletes what is left:`n`n$instDir`nBillet Fusion templates, scripts and LUTs in Studio`nEditor shortcuts and settings`n`nYour own videos and projects are not touched. Billet MCP Pro, Billet Suite, AI Stems and other Billet apps are kept.", 'Billet Quick Editor - Remove everything', 'YesNo', 'Warning', 'Button2')
+    $a = [System.Windows.Forms.MessageBox]::Show("Remove Billet Quick Editor completely?`n`nThis stops the Editor, runs its uninstaller, then deletes what is left:`n`n$instDir`nBillet Fusion templates, scripts and LUTs in Studio`nEditor shortcuts and settings`n`nYour own videos and projects are not touched. Billet MCP Suite, Billet Suite, AI Stems and other Billet apps are kept.", 'Billet Quick Editor - Remove everything', 'YesNo', 'Warning', 'Button2')
     if ($a -ne 'Yes') { Write-Log 'remove everything: cancelled at confirm'; exit 0 }
 }
 Stop-EditorProcesses

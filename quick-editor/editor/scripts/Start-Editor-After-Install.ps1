@@ -3,7 +3,7 @@
 # It should ALWAYS be able to continue, and just work. Every step gets a timeout, logs the real reason,
 # and continues with the rest - never hang forever, never exit 1 on a first failure, never grey out Cancel,
 # never die silently, never pretend success.
-# v1.0.14: NEW - same pattern as Billet MCP Pro Setup v1.3.1 Start-After-Install.ps1. Before this, the
+# v1.0.14: NEW - same pattern as Billet MCP Suite Setup v1.3.1 Start-After-Install.ps1. Before this, the
 # editor was started by Install-Billet-Editor.ps1 with a bare Start-Process (no PID, no verify, no log),
 # the finish page had no start box, and Setup.exe /S /NoStart STILL opened the editor (NSIS never read
 # /NoStart from the command line - SecStartNow is selected by default in /S runs). Now the start is
@@ -48,7 +48,7 @@ function Test-EditorRunning {
     return $null
 }
 function Get-AntivirusHint {
-    # ANTIVIRUS DETECTION (v1.0.14, same as Billet MCP Pro v1.3.1): cannot be fixed
+    # ANTIVIRUS DETECTION (v1.0.14, same as Billet MCP Suite v1.3.1): cannot be fixed
     # in code - detect it plainly. Returns '' or a whitelist hint. Same
     # checks as the installer, kept small here because this helper must
     # never throw or hang (it always exits 0).

@@ -2,20 +2,20 @@
 # If anything Billet gets stuck: this kills everything Billet and restarts it cleanly.
 # One button / one key in the editor (red KILL SWITCH button, Ctrl+Shift+K),
 # a Start Menu shortcut ("Billet Kill Switch"), and a tray menu item
-# (Billet MCP Pro tray > "Kill Switch"). Works even when the UI is frozen -
+# (Billet MCP Suite tray > "Kill Switch"). Works even when the UI is frozen -
 # run it directly; it needs no GUI.
 #
 # KILLS (matched by exact script name in the process command line - NEVER by
 # bare process name, so unrelated PowerShell/Python windows are safe):
 #   - powershell.exe running BilletQuickEditor.ps1        (Billet Quick Editor GUI, all copies)
-#   - powershell.exe running Billet-MCP-Pro-Tray.ps1    (Billet MCP Pro tray, all copies)
+#   - powershell.exe running Billet-MCP-Pro-Tray.ps1    (Billet MCP Suite tray, all copies)
 #   - python.exe / pythonw.exe running server.py under davinci-resolve-mcp
 #     (the MCP server, venv python)
 #   - python.exe / pythonw.exe running BilletQuickEditor-Engine.py (engine runs)
 #   - python.exe / pythonw.exe running billet_remote_server.py
-#     (Billet MCP Pro Remote Control, port 8002 - NOT Billet MCP Pro)
+#     (Billet MCP Suite Remote Control, port 8002 - NOT Billet MCP Suite)
 #   - python.exe / pythonw.exe running billet_mcp_server.py
-#     (Billet MCP Gateway, port 8001 - NOT Billet MCP Pro)
+#     (Billet MCP Gateway, port 8001 - NOT Billet MCP Suite)
 # NEVER KILLS: Resolve.exe (Studio itself) - never. NEVER deletes
 # projects, timelines, or media. It only stops Billet processes.
 #
@@ -48,9 +48,9 @@ Log "Kill log: $logFile (numbered, same folder as the install logs)"
 $myPid = $PID
 $targets = @(
     @{ Name = 'Billet Quick Editor (BilletQuickEditor.ps1)'; Pattern = 'BilletQuickEditor\.ps1' },
-    @{ Name = 'Billet MCP Pro tray (Billet-MCP-Pro-Tray.ps1)'; Pattern = 'Billet-MCP-Pro-Tray\.ps1' },
+    @{ Name = 'Billet MCP Suite tray (Billet-MCP-Pro-Tray.ps1)'; Pattern = 'Billet-MCP-Pro-Tray\.ps1' },
     @{ Name = 'MCP server (server.py under davinci-resolve-mcp)'; Pattern = 'davinci-resolve-mcp.*server\.py|server\.py.*davinci-resolve-mcp' },
-    @{ Name = 'Billet MCP Pro Remote Control (billet_remote_server.py, port 8002)'; Pattern = 'billet_remote_server\.py' },
+    @{ Name = 'Billet MCP Suite Remote Control (billet_remote_server.py, port 8002)'; Pattern = 'billet_remote_server\.py' },
     @{ Name = 'Billet MCP Gateway (billet_mcp_server.py, port 8001)'; Pattern = 'billet_mcp_server\.py' },
     @{ Name = 'Editor engine (BilletQuickEditor-Engine.py)'; Pattern = 'BilletQuickEditor-Engine\.py' }
 )
@@ -92,11 +92,11 @@ $mcpRoot = Join-Path $env:LOCALAPPDATA 'davinci-resolve-mcp'
 $trayBat = Join-Path $mcpRoot 'Start-Billet-MCP-Pro-Tray.bat'
 $trayPs1 = Join-Path $mcpRoot 'Billet-MCP-Pro-Tray.ps1'
 if ($trayWasRunning -and (Test-Path $trayBat)) {
-    Log 'Restarting the Billet MCP Pro tray...'
+    Log 'Restarting the Billet MCP Suite tray...'
     try { Start-Process $trayBat -WindowStyle Hidden; Log '  Tray restarted. MCP server: right-click the tray > Restart Server.' }
     catch { Log "  ERROR restarting tray: $($_.Exception.Message)" }
 } elseif ($trayWasRunning -and (Test-Path $trayPs1)) {
-    Log 'Restarting the Billet MCP Pro tray (no .bat found, starting the .ps1 hidden)...'
+    Log 'Restarting the Billet MCP Suite tray (no .bat found, starting the .ps1 hidden)...'
     try { Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList "-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$trayPs1`""; Log '  Tray restarted. MCP server: right-click the tray > Restart Server.' }
     catch { Log "  ERROR restarting tray: $($_.Exception.Message)" }
 } elseif ($trayWasRunning) { Log '  Tray was running but no tray starter was found - start it from the Start Menu.' }

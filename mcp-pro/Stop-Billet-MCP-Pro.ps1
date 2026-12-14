@@ -1,5 +1,5 @@
 # Stop-Billet-MCP-Pro.ps1
-# Helper used by the Billet MCP Pro uninstaller (Billet Audio Works).
+# Helper used by the Billet MCP Suite uninstaller (Billet Audio Works).
 # Stops the MCP server on the configured bridge port (default 8000)
 # and the tray app. Safe to run any time.
 # It never touches your projects or timelines.

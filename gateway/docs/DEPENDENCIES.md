@@ -5,9 +5,9 @@ enough to be able to go download whatever you need to make it work, for
 whoever system is dealing with."
 
 Shared module: `Billet-Dependencies.ps1` (canonical copy in
-`editor/scripts/`; identical copies in the Billet MCP Pro installer folder
+`editor/scripts/`; identical copies in the Billet MCP Suite installer folder
 and in `mcp/` — verify with `Get-FileHash`). Used by the Billet Quick Editor
-installer, the Billet MCP Pro installer, and the Billet MCP Gateway launcher.
+installer, the Billet MCP Suite installer, and the Billet MCP Gateway launcher.
 
 ## How it works, on any Windows machine
 
@@ -39,8 +39,8 @@ installer, the Billet MCP Pro installer, and the Billet MCP Gateway launcher.
 
 | Dependency | Needed for | Min. | How it is obtained (official source only) | If it cannot be obtained |
 |---|---|---|---|---|
-| Python 3.12 | Editor engine, Billet MCP Pro bridge, Billet MCP Gateway | 3.10 | winget `Python.Python.3.12`, else python.org `python-3.12.10-amd64.exe` | **Required — install fails visibly** with the manual link |
-| Node.js 26 LTS | Billet MCP Pro bridge setup (`npx`) | 20.9 | winget `OpenJS.NodeJS.LTS`, else nodejs.org `node-v26.13.1-x64.msi` | **Required — install fails visibly** with the manual link |
+| Python 3.12 | Editor engine, Billet MCP Suite bridge, Billet MCP Gateway | 3.10 | winget `Python.Python.3.12`, else python.org `python-3.12.10-amd64.exe` | **Required — install fails visibly** with the manual link |
+| Node.js 26 LTS | Billet MCP Suite bridge setup (`npx`) | 20.9 | winget `OpenJS.NodeJS.LTS`, else nodejs.org `node-v26.13.1-x64.msi` | **Required — install fails visibly** with the manual link |
 | FFmpeg (gyan.dev build) | Beat detection, thumbnails, media features | — | winget `Gyan.FFmpeg`, else gyan.dev `ffmpeg-release-essentials.zip` (extracted to `%LOCALAPPDATA%\Programs\FFmpeg`, bin added to user PATH) | Optional — warning + manual link; beat detection degrades |
 | Visual C++ 2015–2022 Redist (x64) | Native bridges / runtimes | — | winget `Microsoft.VCRedist.2015+.x64`, else `aka.ms/vc14/vc_redist.x64.exe` (Microsoft) | Optional — warning + manual link |
 | .NET 8 Desktop Runtime (x64) | .NET-based bridges | 8.0 | `aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe` (Microsoft) | Optional — warning + manual link |
@@ -58,7 +58,7 @@ installer, the Billet MCP Pro installer, and the Billet MCP Gateway launcher.
 | Installer | Always checks (downloads if missing) | Only when the component was ticked | Never downloads |
 |---|---|---|---|
 | Billet Quick Editor (`Install-Billet-Editor.ps1`) | Python, FFmpeg, VC++ Redist, .NET 8 Desktop Runtime | Blender (3D Parts), ComfyUI (Billet MCP Gateway) | Studio, LUNA, Pro Tools, Adobe |
-| Billet MCP Pro (`Install-Billet-MCP-Pro.ps1`) | Python, Node.js, FFmpeg, VC++ Redist, .NET 8 Desktop Runtime | Blender (Blender add-on), ComfyUI (ComfyUI), OBS (OBS), Spotify (Spotify) | Studio, LUNA, Pro Tools, Adobe |
+| Billet MCP Suite (`Install-Billet-MCP-Pro.ps1`) | Python, Node.js, FFmpeg, VC++ Redist, .NET 8 Desktop Runtime | Blender (Blender add-on), ComfyUI (ComfyUI), OBS (OBS), Spotify (Spotify) | Studio, LUNA, Pro Tools, Adobe |
 | Billet MCP Gateway launcher (`Start-Billet-MCP.ps1`) | Python (downloads it instead of failing) | — (reports Blender / ComfyUI status only) | Everything else — a launcher must not silently pull a ~350 MB Blender or ~2 GB ComfyUI on every start |
 
 ## Switches (PowerShell installers)

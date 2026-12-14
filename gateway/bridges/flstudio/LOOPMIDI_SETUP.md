@@ -22,7 +22,7 @@ loopMIDI (free, by Tobias Erichsen). One-time setup, about 5 minutes.
    (download the zip there, unzip, run `loopMIDISetup.exe`).
    Or, if winget is on the machine, one command in PowerShell:
    `winget install -e --id TobiasErichsen.loopMIDI`
-   The Billet MCP Pro installer tries winget first and falls back to
+   The Billet MCP Suite installer tries winget first and falls back to
    telling you to run the downloaded setup by hand — it never
    installs loopMIDI from anywhere else.
 2. **Create the port:** open loopMIDI (Start menu), type `FL MCP`
@@ -60,7 +60,7 @@ loopMIDI (free, by Tobias Erichsen). One-time setup, about 5 minutes.
   FL scans MIDI devices at start.
 - Script not in Controller type? The device script file must be at
   `%USERPROFILE%\Documents\Image-Line\FL Studio\Settings\Hardware\BilletMCPGateway\device_BilletMCPGateway.py`
-  (the Billet MCP Pro installer copies it there). If FL's user data
+  (the Billet MCP Suite installer copies it there). If FL's user data
   folder is elsewhere, use that path — FL Studio > Options > File
   settings shows the user data folder.
 - Port shows red / muted in loopMIDI? Something is feeding MIDI back

@@ -14,7 +14,7 @@ icon, no-plain-look fix, gateway v0.6.2 (198 tools).** v1.0.2 added smart
 dependency downloads (see below). v1.0.1 added the install / uninstall menu; School Mode, Low
 Graphics Mode, the 3D Exploded View, the Kill Switch, the 3D Parts
 Library default, Switchable Skins, and the 3D Parts scripts are
-unchanged from v1.0.0. The Billet MCP Pro tray that carries the Kill
+unchanged from v1.0.0. The Billet MCP Suite tray that carries the Kill
 Switch menu item is v1.0.13 (its own installer, also with smart
 dependencies now).
 
@@ -78,7 +78,7 @@ Fast: "Instruction manual will have screenshots and actual pictures of the thing
 - **Screenshots / real pictures included (7):** Skin 1 Gunmetal Orange (Chapter 1), look-v3 smart UI 3-panel view (Chapter 2), look-v3 fullscreen (Chapters 3 + 11), Skin 2 Carbon Gold (Chapter 13), Skin 3 Blueprint Cyan 3D (Chapter 13), Skin 4 Bunker Dark (Chapter 13), look-v4 exploded view (Chapter 13), look-v4 School Mode (Chapter 14). All are real renders already shipped with the editor (skins-v3, look-v3, look-v4) — no fake screenshots, no new images generated for the manual. The `@studiobeats` profile / studio footage in the mockups are PLACEHOLDERS, as elsewhere.
 - **Keyboard shortcuts are RIGHT IN the manual:** every action shows its key next to it (e.g. Make My Edit — **M**, Find Good Bits — **G**), plus a full Shortcuts chapter (Chapter 10) listing all 58 actions + the 7 presets (Billet, Premiere, Studio, Final Cut, After Effects, Vegas, CapCut, Custom). Open it in the editor: **Help > Instruction Manual (F1 / Ctrl+H)** — searchable topic list + full text + Print / Export (opens the same .md file).
 - **Tooltips — optional, yes: ON by default, toggleable, saved.** Every button / panel / control has a short plain-word tooltip (see `docs/TOOLTIPS.md` for the full catalog — 40+ controls). Toggle: **Help > Tooltips ON/OFF** or the "Show tooltips" checkbox in the GUI. Saved to `%LOCALAPPDATA%\Billet Audio Works\Editor\editor-settings.json` (`TooltipsEnabled`). Off stays off until you turn it back on. Code: `scripts/BilletHelp.ps1` (`Get-Tooltip`, `Set-TooltipsEnabled`, `Get-HelpTopic`, `Search-Help`) + `Apply-Tooltips` in `BilletQuickEditor.ps1` (uses `ToolTipService.IsEnabled` as the global switch — text is kept, so turning it back on restores every tooltip at once).
-- **Applies to ALL Billet software (standing rule):** Billet Quick Editor (this manual), **Billet MCP Gateway** (`mcp/INSTRUCTIONS.md` — gateway, Studio, Blender, ComfyUI, token, Kill Switch), **Billet MCP Pro / Tray** (`INSTRUCTIONS-Billet-MCP-Pro-Tray.md` in the home-machine files — tray menu, token, logs), and any future Billet software. Each product gets its own detailed manual, with its own shortcuts right in the menu, and tooltips optional (on/off toggle, default on).
+- **Applies to ALL Billet software (standing rule):** Billet Quick Editor (this manual), **Billet MCP Gateway** (`mcp/INSTRUCTIONS.md` — gateway, Studio, Blender, ComfyUI, token, Kill Switch), **Billet MCP Suite / Tray** (`INSTRUCTIONS-Billet-MCP-Pro-Tray.md` in the home-machine files — tray menu, token, logs), and any future Billet software. Each product gets its own detailed manual, with its own shortcuts right in the menu, and tooltips optional (on/off toggle, default on).
 
 ## What it is
 

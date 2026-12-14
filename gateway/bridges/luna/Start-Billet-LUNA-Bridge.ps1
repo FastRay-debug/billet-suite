@@ -20,7 +20,7 @@ Log "Billet LUNA Bridge - starting on 127.0.0.1:$Port"
 
 # 1. Node 22+ (the SDK needs it; the bridge server is Node).
 $node = Get-Command node -ErrorAction SilentlyContinue
-if (-not $node) { Log "FAIL: node is not on PATH. Install Node.js 22+ (the Billet MCP Pro installer downloads it if missing), then run this again."; exit 1 }
+if (-not $node) { Log "FAIL: node is not on PATH. Install Node.js 22+ (the Billet MCP Suite installer downloads it if missing), then run this again."; exit 1 }
 $nodeVer = (& node --version) -replace '^v',''
 if ([version]$nodeVer -lt [version]'22.0.0') { Log "FAIL: node $nodeVer is too old - the LUNA Builder SDK needs Node 22+. Update Node, then run this again."; exit 1 }
 Log "Node $nodeVer OK."
@@ -44,7 +44,7 @@ if (-not $luna -and -not $Mock) {
 
 $server = Join-Path $PSScriptRoot 'bridges\luna\server\luna-bridge-server.mjs'
 if (-not (Test-Path $server)) { $server = Join-Path $PSScriptRoot 'luna-bridge-server.mjs' }
-if (-not (Test-Path $server)) { Log "FAIL: bridge server not found. Checked $server. Re-run the Billet MCP Pro installer with the LUNA Bridge component ticked."; exit 1 }
+if (-not (Test-Path $server)) { Log "FAIL: bridge server not found. Checked $server. Re-run the Billet MCP Suite installer with the LUNA Bridge component ticked."; exit 1 }
 
 $args = @($server, "--port=$Port")
 if ($Mock) { $args += '--mock'; Log "MOCK MODE: MockEngine, no LUNA needed." }

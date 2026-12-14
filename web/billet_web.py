@@ -197,7 +197,7 @@ def probe_services(timeout=0.6):
 
 
 def find_gateway(gateway_dir):
-    """The gateway next to the web app, else the one Billet MCP Pro installed."""
+    """The gateway next to the web app, else the one Billet MCP Suite installed."""
     local = os.environ.get("LOCALAPPDATA") or ""
     cands = [Path(gateway_dir)]
     if local:

@@ -2,7 +2,7 @@
 # REMOTE-TEST ENTRY POINT (v1.2.6 Pro / v1.0.11 Editor, 2026-12-10, Fast:
 # "build that and you can use it to test and control things after that?").
 #
-# Runs Billet-MCP-Pro-Setup.exe or Billet-Editor-Setup.exe SILENTLY (/S) and
+# Runs Billet-MCP-Suite-Setup.exe or Billet-Editor-Setup.exe SILENTLY (/S) and
 # returns the result as JSON: exit code, install log path, log tail,
 # skipped steps and failed steps. No GUI, no pop-ups, no clicks.
 #
@@ -12,7 +12,7 @@
 #      reachable: app_launch / app_open the runner, or run it through
 #      the gateway. That is the route that lets Muse drive it directly.
 #   2. Studio script: Billet-Test-Silent-Install.py (shipped in the
-#      Billet MCP Pro installer) - Muse installs it via the bridge
+#      Billet MCP Suite installer) - Muse installs it via the bridge
 #      script_plugin, Fast clicks Workspace > Scripts > Utility >
 #      Billet-Test-Silent-Install once in Studio, and it launches this
 #      runner detached. Muse then reads silent-result.json.
@@ -36,7 +36,7 @@ param(
     [switch]$NoStart,
     [switch]$StartRemote,
     [switch]$StartServer,
-    # v1.3.5 BRIDGE PORT: -BridgePort NNN sets the Billet MCP Pro bridge
+    # v1.3.5 BRIDGE PORT: -BridgePort NNN sets the Billet MCP Suite bridge
     # port for a silent install (default 8000; invalid / reserved is
     # warned about in the install log and 8000 is kept, never an abort).
     [int]$BridgePort = 0
@@ -46,8 +46,8 @@ $ErrorActionPreference = 'Stop'
 $products = @{
     # v1.3.12: LogsFolder is the real install folder name (was Get-BilletLogsDir -ProductName 'Pro',
     # which looked in 'Billet Audio Works\Pro\logs' - a folder that never exists - so no log was ever found).
-    Pro    = @{ SetupName = 'Billet-MCP-Pro-Setup.exe'; Version = '1.3.12'; LogsFolder = 'Billet Pro' }
-    Editor = @{ SetupName = 'Billet-Editor-Setup.exe'; Version = '1.0.13'; LogsFolder = 'Editor' }
+    Pro    = @{ SetupName = 'Billet-MCP-Suite-Setup.exe'; Version = '1.3.14'; LogsFolder = 'Billet Pro' }
+    Editor = @{ SetupName = 'Billet-Quick-Editor-Setup.exe'; Version = '1.0.27'; LogsFolder = 'Editor' }
 }
 $info = $products[$Product]
 function Get-BilletLogsDir {

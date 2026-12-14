@@ -80,7 +80,7 @@ if ($Mode -eq "script") {
 }
 if (-not (Test-Path -LiteralPath $toRun)) {
     Fail "Bridge script not found: $toRun" `
-        "Re-run the Billet MCP Pro installer with the After Effects component ticked - it copies the bridge files. Or copy billet_ae_bridge.jsx to %LOCALAPPDATA%\Billet Audio Works\MCP\scripts\aftereffects\ by hand." `
+        "Re-run the Billet MCP Suite installer with the After Effects component ticked - it copies the bridge files. Or copy billet_ae_bridge.jsx to %LOCALAPPDATA%\Billet Audio Works\MCP\scripts\aftereffects\ by hand." `
         @{ checked = $toRun }
 }
 if ($Mode -eq "bridge" -and -not (Test-Path -LiteralPath $JobFile)) {

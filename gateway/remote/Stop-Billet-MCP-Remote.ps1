@@ -1,6 +1,6 @@
-# Stop-Billet-MCP-Remote.ps1 - Billet MCP Pro Remote Control stopper (tower)
-# Stops the Billet MCP Pro Remote Control server (port 8002) only.
-# It never touches Billet MCP Pro (port 8000), the Billet MCP Gateway
+# Stop-Billet-MCP-Remote.ps1 - Billet MCP Suite Remote Control stopper (tower)
+# Stops the Billet MCP Suite Remote Control server (port 8002) only.
+# It never touches Billet MCP Suite (port 8000), the Billet MCP Gateway
 # (port 8001), Studio, or any project. For a full stop of everything,
 # use the Billet Kill Switch instead.
 
@@ -23,9 +23,9 @@ foreach ($p in (Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Wh
 }
 if ($stopped) {
     try {
-        $state = @{ product = 'Billet MCP Pro Remote Control'; status = 'off'; by = 'Fast'; via = 'stop-script'; at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json -Compress
+        $state = @{ product = 'Billet MCP Suite Remote Control'; status = 'off'; by = 'Fast'; via = 'stop-script'; at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json -Compress
         Set-Content -Path (Join-Path $LogDir 'remote-state.json') -Value $state -Encoding ascii
     } catch { }
-    Write-Host "Billet MCP Pro Remote Control stopped (PID $($stopped -join ', ')). Billet MCP Pro and the gateway were NOT touched."
+    Write-Host "Billet MCP Suite Remote Control stopped (PID $($stopped -join ', ')). Billet MCP Suite and the gateway were NOT touched."
 }
-else { Write-Host 'Billet MCP Pro Remote Control was not running.' }
+else { Write-Host 'Billet MCP Suite Remote Control was not running.' }

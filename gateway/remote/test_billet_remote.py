@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for Billet MCP Pro Remote Control (billet_remote_server.py).
+"""Tests for Billet MCP Suite Remote Control (billet_remote_server.py).
 
 Runs on Linux (no Windows, no tower). The real screenshot / click
 work is Windows-only and is expected to return an honest 503 here -
@@ -74,7 +74,7 @@ class TestHttp(unittest.TestCase):
         self.assertEqual(code, 200)
         data = json.loads(body)
         self.assertEqual(data["server"], "BilletMCPProRemote")
-        self.assertIn("Billet MCP Pro Remote Control", data["product"])
+        self.assertIn("Billet MCP Suite Remote Control", data["product"])
         # Health must not leak the token.
         self.assertNotIn("test-token", body.decode())
 
@@ -86,7 +86,7 @@ class TestHttp(unittest.TestCase):
         self.assertEqual(code, 200)
         data = json.loads(body)
         self.assertFalse(data["screenshot_available"])  # Linux: honest
-        self.assertIn("Billet MCP Pro Setup", data["scope"])
+        self.assertIn("Billet MCP Suite Setup", data["scope"])
 
     def test_bad_token_401(self):
         code, _ = req(self.httpd, "/api/status", method="POST",

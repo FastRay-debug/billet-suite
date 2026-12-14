@@ -1,4 +1,4 @@
-# Billet MCP Pro Remote Control
+# Billet MCP Suite Remote Control
 
 Click on the tower + see the tower screen live, so Muse can test
 installers and software on Fast's Windows machine instead of only
@@ -8,18 +8,18 @@ parse-checking them on Linux.
 
 | Product | What it is | Port |
 |---|---|---|
-| **Billet MCP Pro** | Studio bridge + tray. Muse works in Studio through it. | 8000 |
+| **Billet MCP Suite** | Studio bridge + tray. Muse works in Studio through it. | 8000 |
 | **Billet MCP Gateway** | Gateway (port 8001) + all 13 app bridges. | 8001 |
-| **Billet MCP Pro Remote Control** | THIS. Click agent + live screen, on the tower. | 8002 |
+| **Billet MCP Suite Remote Control** | THIS. Click agent + live screen, on the tower. | 8002 |
 
-Remote Control is part of **Billet MCP Pro**, not the Billet MCP Gateway. It reuses
-the Billet MCP Gateway fixed token. It never touches the Billet MCP Pro (Studio bridge) token.
+Remote Control is part of **Billet MCP Suite**, not the Billet MCP Gateway. It reuses
+the Billet MCP Gateway fixed token. It never touches the Billet MCP Suite (Studio bridge) token.
 
 ## Combined or standalone (v1.3.1)
 
 **Combined (default):** install Billet MCP Gateway + Remote Control together. Remote Control shares
 the Billet MCP Gateway fixed token, and the gateway `remote_*` tools work.
-**Standalone:** install ONLY Remote Control (its own component group in Billet-MCP-Pro-Setup.exe).
+**Standalone:** install ONLY Remote Control (its own component group in Billet-MCP-Suite-Setup.exe).
 No Billet MCP Gateway needed. It generates its own fixed token once (same file, same secure
 method, user-only, never logged), works direct on port 8002 via Tailscale + that token, and
 other people can use it the same way: install just Remote Control, turn it on, share the token
@@ -32,7 +32,7 @@ to click or stream the screen.
   `GET /screen.mjpeg?fps=2` (multipart MJPEG stream, 1-5 fps).
   **Near-live stills, not true video.** Say so plainly.
 - Click at x,y: `POST /api/click {"x": 123, "y": 456}`
-- Click a button by name: `POST /api/click_button {"window": "Billet MCP Pro Setup", "name": "Retry"}`
+- Click a button by name: `POST /api/click_button {"window": "Billet MCP Suite Setup", "name": "Retry"}`
 - Press a key: `POST /api/key {"key": "ENTER", "modifiers": ["CTRL"]}`
 - Type text: `POST /api/type {"text": "..."}`
 - Check it: `POST /api/status`
@@ -40,7 +40,7 @@ to click or stream the screen.
 After every action Muse fetches `/screen.jpg` again to see the result.
 Muse never clicks without a command, and never clicks on its own.
 
-Scope to start with: installer windows (Billet MCP Pro Setup, Billet
+Scope to start with: installer windows (Billet MCP Suite Setup, Billet
 Editor Setup, Billet MCP Gateway) and Studio. Click-by-button only
 searches those windows. Click-by-x,y only clicks where Muse just saw
 a screenshot of one of those windows.
@@ -62,10 +62,10 @@ a screenshot of one of those windows.
 ## Turn it ON / OFF — both Fast and Muse, default OFF
 
 **Fast (local):**
-- ON: tray > right-click > **Billet MCP Pro Remote Control - Start**,
-  or Start Menu > Billet Audio Works > Billet MCP Pro Remote Control,
+- ON: tray > right-click > **Billet MCP Suite Remote Control - Start**,
+  or Start Menu > Billet Audio Works > Billet MCP Suite Remote Control,
   or run `mcp\remote\Start-Billet-MCP-Remote.ps1`
-- OFF: tray > **Billet MCP Pro Remote Control - Stop**, or
+- OFF: tray > **Billet MCP Suite Remote Control - Stop**, or
   `mcp\remote\Stop-Billet-MCP-Remote.ps1`, or Billet Kill Switch
   (`Ctrl+Shift+K`) — kills Remote Control too, instantly
 
@@ -89,7 +89,7 @@ start it.
 
 ## First run
 
-1. Install Billet MCP Pro v1.2.9+ and tick Billet MCP Pro Remote Control.
+1. Install Billet MCP Suite v1.2.9+ and tick Billet MCP Suite Remote Control.
 2. Start the Billet MCP Gateway once (`mcp\Start-Billet-MCP.ps1`).
    It generates the fixed token once. Remote Control reuses that
    token — it never generates its own.
@@ -136,7 +136,7 @@ effort, logged, never fails the install). If it could not run, do it
 by hand — and you do not have to type the paths:
 
 - Right-click the Billet tray icon > **Antivirus exclusions...** (or
-  Start Menu > Billet Audio Works > Billet MCP Pro > **Antivirus
+  Start Menu > Billet Audio Works > Billet MCP Suite > **Antivirus
   Exclusions - Open Folders**, or run `Billet-Antivirus-Exclusions.ps1`).
   The window shows both folder paths with **Open folder** and
   **Copy path** buttons per folder, and an **Add exclusions
@@ -187,7 +187,7 @@ on the tower and returns that path.
 - [ ] `/screen.jpg` with the token returns a real JPEG of the screen;
       without the token returns 401; from a non-Tailscale IP returns 403
 - [ ] `/screen.mjpeg?fps=2` streams frames at about 2 fps
-- [ ] `remote_click_button` clicks Retry in Billet MCP Pro Setup (button
+- [ ] `remote_click_button` clicks Retry in Billet MCP Suite Setup (button
       found by name, not by guessed coordinates)
 - [ ] `remote_click` at x,y from a screenshot clicks where expected
 - [ ] `remote_key` ENTER works in the installer; WIN is refused (400)
@@ -200,7 +200,7 @@ on the tower and returns that path.
 - [ ] If Defender blocks the screenshot helper, `/screen.jpg` says
       "SCREENSHOT BLOCKED BY ANTIVIRUS" with whitelist steps, and
       `/api/status` reports it in `screenshot_last_error`
-- [ ] Billet MCP Pro (8000) and the gateway (8001) keep working while
+- [ ] Billet MCP Suite (8000) and the gateway (8001) keep working while
       Remote Control starts and stops
 
 Status: built in source, 14/14 tests pass on Linux. **Not live-tested

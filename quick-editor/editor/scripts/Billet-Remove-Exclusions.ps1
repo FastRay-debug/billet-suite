@@ -11,7 +11,7 @@ function Log([string]$t) { try { Add-Content -LiteralPath $log -Value ((Get-Date
 try {
     $flag = (Get-ItemProperty -Path $key -Name 'DefenderExclusions' -ErrorAction SilentlyContinue).DefenderExclusions
     if ($flag -ne 1) { Log 'No Billet Defender exclusions were recorded - nothing to do.'; exit 0 }
-    $products = @{ 'ResolveMCPBridge' = 'Billet MCP Pro'; 'BilletEditor' = 'Billet Quick Editor' }
+    $products = @{ 'ResolveMCPBridge' = 'Billet MCP Suite'; 'BilletEditor' = 'Billet Quick Editor' }
     $still = @()
     foreach ($k in $products.Keys) {
         if ($k -eq $Uninstalling) { continue }

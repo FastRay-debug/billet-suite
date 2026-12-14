@@ -1,4 +1,4 @@
-# billet_remote_screenshot.ps1 - Billet MCP Pro Remote Control
+# billet_remote_screenshot.ps1 - Billet MCP Suite Remote Control
 # Captures the tower screen to a JPEG file. Windows only.
 # Called by billet_remote_server.py (port 8002), never by hand normally.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File billet_remote_screenshot.ps1 -Out C:\Temp\screen.jpg [-Quality 70]
@@ -6,7 +6,7 @@
 # No token, no paths with a username, no screenshot content in the log.
 # ANTIVIRUS NOTE (v0.6.1, 2026-12-10): this script takes a screenshot of
 # the user's OWN screen so Muse can see it over Tailscale while the user
-# is testing Billet software. It is Billet MCP Pro Remote Control's own
+# is testing Billet software. It is Billet MCP Suite Remote Control's own
 # helper, run only by billet_remote_server.py (port 8002, Tailscale-only,
 # fixed-token auth, every action audit-logged). It is plain .NET screen
 # capture - Graphics.CopyFromScreen to a JPEG file. No downloads, no

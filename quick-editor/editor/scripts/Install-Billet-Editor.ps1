@@ -4,8 +4,8 @@
 # (only Warn) - it would have died with "not recognized" OUTSIDE the big try,
 # so no install-done.txt was ever written and Setup.exe would poll 30 minutes
 # then ask Retry / Cancel. Now Warn. (2) Get-BilletAntivirusExclusionSteps
-# named the wrong product ("restart Billet MCP Pro Remote Control ... re-run
-# Billet-MCP-Pro-Setup.exe") - now Billet Quick Editor / Billet-Quick-Editor-Setup.exe.
+# named the wrong product ("restart Billet MCP Suite Remote Control ... re-run
+# Billet-MCP-Suite-Setup.exe") - now Billet Quick Editor / Billet-Quick-Editor-Setup.exe.
 # (3) mode-flags.json version + bootstrap log lines bumped to 1.0.21. The v1.0.21
 # antivirus-exclusions call fix (moved after the Add-BilletAntivirusExclusions
 # definition, out of the transcript catch) was already in this source - it is
@@ -14,7 +14,7 @@
 # v1.0.19 SWITCHABLE SKINS FIX (2026-12-10): BilletQuickEditor.ps1 only - see its header. No installer behaviour change.
 # v1.0.18 CLOBBERED-REGISTER ABORT (2026-12-10): v1.0.17 STILL aborted after exit 0 with '[0] length 1' - the NSI kept the exit code in scratch $R1 and GetLatestLogPath's TrimCRLF call clobbered it to 'g' (last char of 'install-001.log') before the != '0' test. Fixed in the NSI (named Var $EditorExitCode + GetLatestLogPath preserves $R0/$R1). No change to how this script writes its markers. Version bump only, plus the BOOTSTRAP lines below.
 # v1.0.18 GUI LOOK REBUILD (same version, BilletQuickEditor.ps1 only): GUI rebuilt to the approved Look A / look-v3 3-panel hardware UI - see BilletQuickEditor.ps1 header. No installer behaviour change.
-# v1.0.17 TRAILING-CR ABORT (2026-12-10): same bug as Billet MCP Pro v1.3.4 (Fast's install-006) - the NSI side now trims every FileRead of a marker file (TrimCRLF in Billet-Quick-Editor-Setup.nsi), because FileRead strips \n but leaves \r ("0\r" != "0"). No change to how this script writes its markers: install-done.txt is still written atomically with WriteAllText, install-pid.txt with -NoNewline, install-latest.txt with Out-File (which adds CRLF - that is the one the NSI trim actually saves). Version bump only, plus the BOOTSTRAP lines below.
+# v1.0.17 TRAILING-CR ABORT (2026-12-10): same bug as Billet MCP Suite v1.3.4 (Fast's install-006) - the NSI side now trims every FileRead of a marker file (TrimCRLF in Billet-Quick-Editor-Setup.nsi), because FileRead strips \n but leaves \r ("0\r" != "0"). No change to how this script writes its markers: install-done.txt is still written atomically with WriteAllText, install-pid.txt with -NoNewline, install-latest.txt with Out-File (which adds CRLF - that is the one the NSI trim actually saves). Version bump only, plus the BOOTSTRAP lines below.
 # v1.0.16 SHARE-PACK REBUILD (Fast: "fix the share pack" - v1.0.14 install-001.log):
 # the v1.0.14 job-based Compress-Archive failed instantly with an EMPTY
 # error ("zipping failed ()"), and v1.0.15 only fixed the logging + the
@@ -24,13 +24,13 @@
 # verified (opens, file count) before success is claimed, and Retry in
 # post-install verify now REBUILDS the pack instead of just re-checking
 # a missing file. Summary already prints [SKIPPED] not [PASS] (v1.0.15).
-# v1.0.15 POLL-LOOP FALL-THROUGH was in the NSI, not here (same bug as Billet MCP Pro v1.3.2).
+# v1.0.15 POLL-LOOP FALL-THROUGH was in the NSI, not here (same bug as Billet MCP Suite v1.3.2).
 # v1.0.15 SHARE-PACK (Fast install-001.log, v1.0.14): zip failure logged an
 # empty "()" because Receive-Job returns output, not the error stream - now
 # reads ChildJobs[0].Error + JobStateInfo.Reason, plus one direct retry so
 # the real exception is logged. Summary no longer prints PASS for a missing
 # pack - it prints [SKIPPED] instead.
-# v1.0.14 SILENT START + ANTIVIRUS DETECTION + NEVER-STUCK RULE (2026-12-10): same level as Billet MCP Pro Setup v1.3.1.
+# v1.0.14 SILENT START + ANTIVIRUS DETECTION + NEVER-STUCK RULE (2026-12-10): same level as Billet MCP Suite Setup v1.3.1.
 # SILENT START: the editor start is now owned by Start-Editor-After-Install.ps1 (finish-page box + silent path, /NoStart to skip).
 # This script still starts the editor at the end when -NoStart was NOT passed, but now with -PassThru + a 2-second
 # process check + an antivirus hint if it died at once, instead of a bare Start-Process that never knew.
@@ -39,10 +39,10 @@
 # below still DETECTS it plainly when that could not run (editor GUI gone while engine is still there, a Windows
 # Defender detection for a Billet / Python path, or a virus / quarantine note in the install-log tail) and says WHY +
 # whitelist steps, never a silent death. Called when the editor files are missing at verify and when the editor
-# dies right after launch. Cannot be fixed in code - detected plainly instead, same as Billet MCP Pro v1.3.1.
+# dies right after launch. Cannot be fixed in code - detected plainly instead, same as Billet MCP Suite v1.3.1.
 # NEVER-STUCK: the share-pack Compress-Archive now runs in a job with a 300-second timeout (was the one local step
 # with no timeout at all - dep downloads already had timeouts in the shared module). Trailing space on the install
-# folder is trimmed + logged with [markers] (Billet MCP Pro v1.2.8 parity - a user-typed $INSTDIR with a trailing space).
+# folder is trimmed + logged with [markers] (Billet MCP Suite v1.2.8 parity - a user-typed $INSTDIR with a trailing space).
 # PITFALL AUDIT v1.0.14 (standing rule, before EVERY build): see Billet-Quick-Editor-Setup.nsi header - every foreseeable
 # Editor failure, fixed or listed plainly. Fixed before: PS 5.1 parse, no-log, registry key, transcript lock,
 # section order, ask-on-failure, social-browser loop, pop-ups behind Setup, deferred host-app check, Cancel
@@ -50,10 +50,10 @@
 # trailing-space folder, uninstall leftovers. Listed, not fixed: future renamed files left by the uninstaller
 # (no renames 1.0.13 -> 1.0.14), editor crash at launch for a non-AV reason (helper logs it + the log path),
 # winget/MSI elevation prompts on locked-down machines (bounded by the module timeouts).
-# v1.0.13 BLANK-EXIT-CODE FIX (2026-12-10): same as Billet MCP Pro v1.2.8 - install-done.txt
+# v1.0.13 BLANK-EXIT-CODE FIX (2026-12-10): same as Billet MCP Suite v1.2.8 - install-done.txt
 # is written atomically (WriteAllText) so NSIS never reads it half-written.
 # v1.0.13 CANCEL-STAYS-ENABLED (2026-12-10, Fast: "fix that too").
-# Same fix as Billet MCP Pro v1.2.7: Setup.exe launches this script ASYNC
+# Same fix as Billet MCP Suite v1.2.7: Setup.exe launches this script ASYNC
 # and polls for install-done.txt, so Cancel stays clickable; this script
 # writes install-pid.txt at start (Setup taskkills the tree on Cancel)
 # and install-done.txt (exit code, no newline) on every exit path.
@@ -121,13 +121,13 @@ param([switch]$NoDesktop, [switch]$NoStartMenu, [switch]$NoStartup, [switch]$NoS
 # Fix: a Set-EditorReg helper that ALWAYS creates the key with New-Item
 # -Force first, then writes the value. EVERY registry write in this
 # installer goes through it - never assume the key exists.
-# v1.0.3 NO-LOG FIX (same bug as Billet MCP Pro v1.1.1): Start-Transcript was
+# v1.0.3 NO-LOG FIX (same bug as Billet MCP Suite v1.1.1): Start-Transcript was
 # UNGUARDED at line 33 - if it threw, the script died exit 1 with no log.
 # Now: bootstrap marker with plain Add-Content FIRST, transcript guarded,
 # -LogPath from Setup.exe honoured, fallback %TEMP%. Log path never nulled.
 $ErrorActionPreference = 'SilentlyContinue'
 $installDir = $env:LOCALAPPDATA + '\Billet Audio Works\Editor'
-# TRAILING-SPACE ROOT (v1.0.14, Billet MCP Pro v1.2.8 parity): a user-typed install
+# TRAILING-SPACE ROOT (v1.0.14, Billet MCP Suite v1.2.8 parity): a user-typed install
 # folder with a trailing space (or a LOCALAPPDATA with one) makes a
 # folder Windows cannot see plainly (Win32 strips trailing spaces, so
 # Test-Path lies about it). Trim it now and log with [markers] so a
@@ -140,7 +140,7 @@ if ($LogPath) {
         $logsDir = Split-Path -Parent $LogPath
         New-Item -ItemType Directory -Force -Path $logsDir -ErrorAction Stop | Out-Null
         $logFile = $LogPath
-        "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] BOOTSTRAP: Billet Quick Editor installer v1.0.26 started (log from Setup.exe: $LogPath)" | Add-Content -Path $logFile -Encoding Ascii -ErrorAction SilentlyContinue
+        "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] BOOTSTRAP: Billet Quick Editor installer v1.0.27 started (log from Setup.exe: $LogPath)" | Add-Content -Path $logFile -Encoding Ascii -ErrorAction SilentlyContinue
         if (-not (Test-Path -LiteralPath $logFile)) { throw "LogPath $LogPath is not writable (bootstrap marker did not land)." }
     } catch {
         Write-Host "WARNING: -LogPath $LogPath is not usable ($($_.Exception.Message)) - falling back to install-folder / %TEMP% log." -ForegroundColor Yellow
@@ -155,7 +155,7 @@ if (-not $logFile) {
             $logFile = Join-Path $cand ("install-{0:D3}.log" -f $n)
             $logsDir = $cand
             ("install-{0:D3}.log" -f $n) | Out-File (Join-Path $cand 'install-latest.txt') -Encoding utf8
-            "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] BOOTSTRAP: Billet Quick Editor installer v1.0.26 started (log: $logFile)" | Add-Content -Path $logFile -Encoding Ascii -ErrorAction SilentlyContinue
+            "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] BOOTSTRAP: Billet Quick Editor installer v1.0.27 started (log: $logFile)" | Add-Content -Path $logFile -Encoding Ascii -ErrorAction SilentlyContinue
             break
         } catch { $logFile = $null }
     }
@@ -177,7 +177,7 @@ try { Start-Transcript -Path $logFile -Append -Force | Out-Null; $transcriptOk =
     Write-Host "Install log (transcript unavailable, plain-text log still written): $logFile" -ForegroundColor Yellow
 }
 
-# CANCEL / DONE MARKERS (v1.0.13, Cancel fix): same as Billet MCP Pro v1.2.7.
+# CANCEL / DONE MARKERS (v1.0.13, Cancel fix): same as Billet MCP Suite v1.2.7.
 # Setup.exe launches this script ASYNC and polls install-done.txt.
 $script:InstallPidFile = Join-Path $logsDir 'install-pid.txt'
 $script:InstallDoneFile = Join-Path $logsDir 'install-done.txt'
@@ -576,7 +576,7 @@ function New-SharePack {
 
 function Get-AntivirusBlockReason {
     # ANTIVIRUS DETECTION (v1.0.14, Fast: fix the antivirus item, same as
-    # Billet MCP Pro v1.3.1). Add-BilletAntivirusExclusions below TRIES to add the
+    # Billet MCP Suite v1.3.1). Add-BilletAntivirusExclusions below TRIES to add the
     # exclusions automatically; this function still DETECTS it plainly
     # when that could not run, instead of: editor GUI gone while the engine is still there
     # (or the reverse), a Windows Defender detection for a Billet /

@@ -16,15 +16,15 @@ endpoint and gets Studio + Blender + ComfyUI + LUNA.
 > scripts + config only, look approval first for any new UI.
 > **Installable now:** the gateway + Blender add-on + ComfyUI client
 > are a tickable component ("Billet MCP Gateway", port 8001) in both installers
-> — Billet Quick Editor Setup v1.0.3 and Billet MCP Pro Setup v1.2.9 — with the
-> same menu on uninstall. The `mcp/` folder inside the Billet MCP Pro
+> — Billet Quick Editor Setup v1.0.3 and Billet MCP Suite Setup v1.2.9 — with the
+> same menu on uninstall. The `mcp/` folder inside the Billet MCP Suite
 > installer folder is a packaging copy of this folder (source of truth
 > is here, `files/mcp/`).
 >
-> **New 2026-12-10: Billet MCP Pro Remote Control (port 8002).** Click
+> **New 2026-12-10: Billet MCP Suite Remote Control (port 8002).** Click
 > agent + live screen (near-live stills, 1-5 fps, NOT true video),
 > Tailscale only, same fixed token as the gateway. It is part of
-> **Billet MCP Gateway**, not Billet MCP Pro — Billet MCP Pro stays the Studio
+> **Billet MCP Gateway**, not Billet MCP Suite — Billet MCP Suite stays the Studio
 > bridge on port 8000. Off by default; Fast turns it on from the tray
 > or Start Menu when he wants Muse testing. Full instructions:
 > `remote/README-Billet-MCP-Pro-Remote-Control.md`.
@@ -145,7 +145,7 @@ Muse (over Tailscale, Bearer fixed token)
 | Service | Port | Bound to | Auth |
 |---|---|---|---|
 | Billet MCP Gateway | **8001** | `0.0.0.0` (tailnet only) | Bearer fixed token |
-| Billet MCP Pro | 8000 | `0.0.0.0` (existing) | Bearer fixed token (existing) |
+| Billet MCP Suite | 8000 | `0.0.0.0` (existing) | Bearer fixed token (existing) |
 | Blender add-on socket | 9877 | `127.0.0.1` only | none — gateway only, never exposed |
 | ComfyUI | 8188 | `127.0.0.1` only | none — gateway only, never exposed |
 | LUNA Bridge Add On + Node MCP server | (local only) | `127.0.0.1` only | none — gateway only, never exposed |
@@ -401,7 +401,7 @@ cartoon. **Top 3 next:**
 | # | Software | How it connects | What it unlocks for Fast | Effort |
 |---|---|---|---|---|
 | 1 | **OBS Studio** | Built-in obs-websocket v5 (port 4455, password) — no plugin needed in OBS 28+. MCP servers exist (`obs-mcp-server`, `obs-controller`, 100+ tools). | Record / stream studio sessions, capture clips for social, scene switching, start/stop recording by voice. Direct feed into the social-clips machine. | Easy — **do this first** |
-| 2 | **After Effects** | ExtendScript / UXP scripting. Billet COM bridge (`run_ae_bridge.ps1` + `.jsx`): comps, layers, effects, renders. | Motion graphics, anime titles, glitch/RGB-split effects for the anime edits — the stuff Billet MCP Pro can't do (no Fusion proof on 21.0.x). | Medium — **BUILT 2026-12-09** (gateway v0.4.2), needs a live Windows test. Tower has After Effects CC 2019. |
+| 2 | **After Effects** | ExtendScript / UXP scripting. Billet COM bridge (`run_ae_bridge.ps1` + `.jsx`): comps, layers, effects, renders. | Motion graphics, anime titles, glitch/RGB-split effects for the anime edits — the stuff Billet MCP Suite can't do (no Fusion proof on 21.0.x). | Medium — **BUILT 2026-12-09** (gateway v0.4.2), needs a live Windows test. Tower has After Effects CC 2019. |
 | 3 | **FFmpeg** | Command line. `ffmpeg-mcp-server` exists. **Already on the tower** — the installer logs found ffmpeg OK. | Transcode, thumbnails, concat, audio extract — the boring glue for every video job. | Trivial — free, already there |
 
 **Also worth it, later:** Photoshop — **BUILT 2026-12-09** (COM + UXP — thumbnails, posters,
@@ -417,7 +417,7 @@ but niche — LUNA covers audio).
 
 ### Studio (`resolve_*`) — passthrough, unchanged
 
-`resolve_passthrough` forwards a call to the existing Billet MCP Pro server on
+`resolve_passthrough` forwards a call to the existing Billet MCP Suite server on
 port 8000 with its own fixed token. All existing Studio tools keep working
 exactly as before. The gateway never touches a Studio project or timeline
 unless a tool explicitly asks it to.
@@ -490,7 +490,7 @@ it checked**:
 
 1. Copy this `mcp/` folder to the tower, e.g.
    `%LOCALAPPDATA%\Billet Audio Works\MCP\`.
-2. Blender add-on — nothing to do by hand. Run the Billet MCP Pro
+2. Blender add-on — nothing to do by hand. Run the Billet MCP Suite
    installer (Blender add-on ticked) or `Install-Billet-Blender-Addon.ps1`:
    it installs the add-on into every Blender version, enables it and
    verifies it. Open Blender and the server auto-starts on
@@ -498,7 +498,7 @@ it checked**:
    add-on**, or gateway tool `blender_fix_addon`.
 3. Start ComfyUI (Comfy Desktop) — it MUST listen on `127.0.0.1:8188`.
    **Port rule (2026-12-09): ComfyUI Desktop defaults to port 8000, NOT
-   8188 — and port 8000 is already Billet MCP Pro (pythonw.exe, correct, do
+   8188 — and port 8000 is already Billet MCP Suite (pythonw.exe, correct, do
    not kill it, do not move it).** So ComfyUI Desktop pops up "Port
    already in use" if its port is still 8000. Fix it once with the
    one-click script already installed on the tower — Studio > Workspace >
@@ -562,7 +562,7 @@ it checked**:
 - **Blender exe path** — detection finds 4.3 / 5.3 generally, but confirm
   which one he wants as default (5.3 is the newest on the tower).
 - **ComfyUI port** — must be **8188**. ComfyUI Desktop defaults to 8000,
-  which clashes with Billet MCP Pro on 8000 (fixed 2026-12-09 with
+  which clashes with Billet MCP Suite on 8000 (fixed 2026-12-09 with
   `Billet-Fix-ComfyUI-Port-8188`, see Install step 3). Confirm ComfyUI
   opens on http://127.0.0.1:8188 after the fix.
 - Whether `blender_exec_code` should ever be enabled, or stay off and use
@@ -647,11 +647,11 @@ Fast 2026-12-09: "That goes for all of our software." Every Billet product gets 
 
 - Billet MCP Gateway: `mcp/INSTRUCTIONS.md` — start, status check, Studio / Blender / ComfyUI, token, Kill Switch (**Ctrl+Shift+K**), troubleshooting. Locked keys `~` / `Ctrl+~` / `Ctrl+Shift+K` are in the manual.
 - Billet Quick Editor: `editor/docs/INSTRUCTIONS.md` + `editor/docs/TOOLTIPS.md` + `scripts/BilletHelp.ps1`.
-- Billet MCP Pro / Tray: `INSTRUCTIONS-Billet-MCP-Pro-Tray.md` in the home-machine files.
+- Billet MCP Suite / Tray: `INSTRUCTIONS-Billet-MCP-Pro-Tray.md` in the home-machine files.
 
 ## Smart dependency downloads — standing rule, all Billet installers
 
-Fast 2026-12-09: "The installer needs to be smart enough to be able to go download whatever you need to make it work, for whoever system is dealing with." Shared module `Billet-Dependencies.ps1` (identical copies in `editor/scripts/`, the Billet MCP Pro installer folder, and `mcp/`): detects generally, skips what is present and good, downloads only what is missing from the official source only (Python 3.12, Node 26 LTS, FFmpeg, VC++ Redist, .NET 8 Desktop Runtime, Blender via winget, ComfyUI via comfy.org/download, OBS via winget, Spotify via winget), one retry, signature/size check, progress in the numbered log. Offline mode keeps going and writes `manual-downloads.txt`. Studio / LUNA / Pro Tools / Adobe are **never** auto-downloaded (account / licence). Full table: `editor/docs/DEPENDENCIES.md` (copies in the Billet MCP Pro folder and `mcp/docs/`). The Billet MCP Gateway launcher (`Start-Billet-MCP.ps1`) downloads Python instead of failing, and reports Blender / ComfyUI status — it never silently pulls a ~350 MB Blender or ~2 GB ComfyUI on launch.
+Fast 2026-12-09: "The installer needs to be smart enough to be able to go download whatever you need to make it work, for whoever system is dealing with." Shared module `Billet-Dependencies.ps1` (identical copies in `editor/scripts/`, the Billet MCP Suite installer folder, and `mcp/`): detects generally, skips what is present and good, downloads only what is missing from the official source only (Python 3.12, Node 26 LTS, FFmpeg, VC++ Redist, .NET 8 Desktop Runtime, Blender via winget, ComfyUI via comfy.org/download, OBS via winget, Spotify via winget), one retry, signature/size check, progress in the numbered log. Offline mode keeps going and writes `manual-downloads.txt`. Studio / LUNA / Pro Tools / Adobe are **never** auto-downloaded (account / licence). Full table: `editor/docs/DEPENDENCIES.md` (copies in the Billet MCP Suite folder and `mcp/docs/`). The Billet MCP Gateway launcher (`Start-Billet-MCP.ps1`) downloads Python instead of failing, and reports Blender / ComfyUI status — it never silently pulls a ~350 MB Blender or ~2 GB ComfyUI on launch.
 
 ## Launch — Billet MCP Gateway can open an app if it is needed (v0.4.1, 2026-12-09)
 

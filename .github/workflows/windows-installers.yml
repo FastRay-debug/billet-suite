@@ -1,0 +1,178 @@
+name: Windows installers
+# Builds Billet MCP Suite Setup (gateway + Remote Control + Studio bridge + FFmpeg) and Billet Quick Editor
+# Setup (its own program, FFmpeg included), then installs each on a clean GitHub Windows machine, checks it
+# works, uninstalls it and checks nothing is left. Results come back as job notes and a pre-release with
+# the zips (Setup.exe + README + LICENSE + CHANGELOG), the install logs and screenshots.
+on:
+  push:
+    branches: [win-installers]
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  SUITE_VERSION: 1.3.14
+  EDITOR_VERSION: 1.0.27
+  BRIDGE_VERSION: 5.14.48
+  BRIDGE_SHA512: OTsYONd98jLsgI9vn2IFLPSClp5OqaglM+A5QpPSxeRVc2Vm+fQ4o/Z4z0651l948CgE0zrGviRAAZtlvDktzw==
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bundled parts (FFmpeg + pinned Studio bridge), each checked
+        shell: bash
+        run: |
+          set -e
+          sudo apt-get -qq update && sudo apt-get -qq install -y nsis >/dev/null
+          mkdir -p dl && cd dl
+          curl -fsSL -o ffmpeg-release-essentials.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+          curl -fsSL -o ffmpeg.sha256 https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256
+          want=$(tr -d ' \r\n' < ffmpeg.sha256 | cut -c1-64); got=$(sha256sum ffmpeg-release-essentials.zip | cut -c1-64)
+          [ "$want" = "$got" ] || { echo "FFmpeg checksum mismatch"; exit 1; }
+          ffver=$(unzip -l ffmpeg-release-essentials.zip | grep -o 'ffmpeg-[0-9.]*-essentials_build' | head -1)
+          unzip -p ffmpeg-release-essentials.zip "$ffver/LICENSE" > FFMPEG-LICENSE.txt
+          printf '\n\nThis is the FFmpeg "%s" Windows build by gyan.dev (https://www.gyan.dev/ffmpeg/builds/), shipped unmodified.\nSource code: https://ffmpeg.org/download.html\n' "$ffver" >> FFMPEG-LICENSE.txt
+          curl -fsSL -o davinci-resolve-mcp-$BRIDGE_VERSION.tgz https://registry.npmjs.org/davinci-resolve-mcp/-/davinci-resolve-mcp-$BRIDGE_VERSION.tgz
+          [ "$(openssl dgst -sha512 -binary davinci-resolve-mcp-$BRIDGE_VERSION.tgz | base64 -w0)" = "$BRIDGE_SHA512" ] || { echo "bridge checksum mismatch"; exit 1; }
+          tar -xzf davinci-resolve-mcp-$BRIDGE_VERSION.tgz package/LICENSE && mv package/LICENSE DAVINCI-RESOLVE-MCP-LICENSE.txt
+          cd ..
+          mkdir -p mcp-pro/bundled quick-editor/editor/bundled
+          cp dl/ffmpeg-release-essentials.zip dl/FFMPEG-LICENSE.txt dl/davinci-resolve-mcp-$BRIDGE_VERSION.tgz dl/DAVINCI-RESOLVE-MCP-LICENSE.txt mcp-pro/bundled/
+          cp dl/ffmpeg-release-essentials.zip dl/FFMPEG-LICENSE.txt quick-editor/editor/bundled/
+          echo "::notice title=bundled::FFmpeg $ffver (sha256 OK) + davinci-resolve-mcp $BRIDGE_VERSION (sha512 OK)"
+      - name: Build both Setup.exe files
+        shell: bash
+        run: |
+          set -e
+          python3 tools/stage_gateway.py
+          (cd mcp-pro && makensis -V2 Billet-MCP-Pro-Setup.nsi) 2>&1 | tail -20
+          (cd quick-editor/editor && makensis -V2 Billet-Quick-Editor-Setup.nsi) 2>&1 | tail -20
+          ls -la mcp-pro/Billet-MCP-Suite-Setup.exe quick-editor/editor/Billet-Quick-Editor-Setup.exe
+          echo "::notice title=built::$(ls -la mcp-pro/Billet-MCP-Suite-Setup.exe quick-editor/editor/Billet-Quick-Editor-Setup.exe | awk '{print $5, $9}' | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setups
+          path: |
+            mcp-pro/Billet-MCP-Suite-Setup.exe
+            quick-editor/editor/Billet-Quick-Editor-Setup.exe
+  test:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: setups
+          path: setups
+      - name: Billet MCP Suite - silent install on a clean Windows machine
+        shell: pwsh
+        run: |
+          $r = [System.Collections.Generic.List[string]]::new()
+          $exe = (Get-ChildItem setups -Recurse -Filter Billet-MCP-Suite-Setup.exe).FullName
+          $t0 = Get-Date
+          $p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(2700000)) { $r.Add('Setup did NOT finish within 45 minutes') }
+          $r.Add("Setup exit $($p.ExitCode) after $([int]((Get-Date)-$t0).TotalMinutes) min")
+          $inst = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\Billet Pro'
+          $r.Add("install folder: $(Test-Path $inst); bundled: $((Get-ChildItem (Join-Path $inst 'bundled') -ErrorAction SilentlyContinue).Name -join ',')")
+          Start-Sleep 20
+          foreach ($port in 8001, 8002) { try { $h = Invoke-RestMethod "http://127.0.0.1:$port/health" -TimeoutSec 10; $r.Add("port $port health: $($h | ConvertTo-Json -Compress)") } catch { $r.Add("port $port health: NO ANSWER ($($_.Exception.Message))") } }
+          $ff = Join-Path $env:LOCALAPPDATA 'Programs\FFmpeg\ffmpeg.exe'
+          if (Test-Path $ff) { $r.Add("FFmpeg: " + ((& $ff -version 2>&1 | Select-Object -First 1) -join '')) } else { $r.Add('FFmpeg: NOT installed') }
+          $br = Join-Path $env:LOCALAPPDATA 'davinci-resolve-mcp'
+          $r.Add("Studio bridge: server.py $(Test-Path (Join-Path $br 'src\server.py')), venv python $(Test-Path (Join-Path $br 'venv\Scripts\python.exe')), version file: $((Get-Content (Join-Path $br 'package.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue).version)")
+          $vp = Join-Path $br 'venv\Scripts\python.exe'
+          if (Test-Path $vp) { $r.Add("bridge venv imports: " + ((& $vp -c "import mcp, anyio, aaf2; from mcp.server.fastmcp import FastMCP; print('OK')" 2>&1) -join ' ')) }
+          $tok = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\MCP\.billet-mcp-token'
+          $r.Add("gateway token file: $(Test-Path $tok)")
+          if (Test-Path $tok) {
+            $T = (Get-Content $tok -Raw).Trim()
+            try { Invoke-WebRequest -Method Post -Uri http://127.0.0.1:8001/mcp -Body '{}' -ContentType application/json -TimeoutSec 10 | Out-Null; $r.Add('gateway WITHOUT token: answered (BAD)') } catch { $r.Add("gateway WITHOUT token: $($_.Exception.Response.StatusCode.value__)") }
+            $body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ffmpeg_probe","arguments":{"path":"C:\\Windows\\Media\\tada.wav"}}}'
+            try { $res = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8001/mcp -Body $body -ContentType application/json -Headers @{Authorization="Bearer $T"} -TimeoutSec 60; $r.Add("gateway tool with token: " + (($res | ConvertTo-Json -Depth 6 -Compress).Substring(0, [Math]::Min(300, ($res | ConvertTo-Json -Depth 6 -Compress).Length)))) } catch { $r.Add("gateway tool with token: $($_.Exception.Message)") }
+          }
+          $sc = @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Billet Audio Works" -Recurse -Filter *.lnk -ErrorAction SilentlyContinue).Name
+          $r.Add("Start Menu: $($sc -join ', ')")
+          $u = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge' -ErrorAction SilentlyContinue
+          $r.Add("Apps & Features: $($u.DisplayName) $($u.DisplayVersion)")
+          New-Item -ItemType Directory -Force out | Out-Null
+          $r | Set-Content out\suite-install.txt
+          Copy-Item (Join-Path $inst 'logs') out\suite-logs -Recurse -ErrorAction SilentlyContinue
+          Write-Output ("::notice title=Suite install::" + ($r -join ' | '))
+      - name: Billet MCP Suite - uninstall leaves nothing behind
+        if: always()
+        shell: pwsh
+        run: |
+          $r = [System.Collections.Generic.List[string]]::new()
+          $inst = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\Billet Pro'
+          $un = Join-Path $inst 'uninstall.exe'
+          if (Test-Path $un) { $p = Start-Process $un -ArgumentList '/S', "_?=$inst" -PassThru; $p.WaitForExit(600000) | Out-Null; Start-Sleep 15; $r.Add("uninstall exit $($p.ExitCode)") } else { $r.Add('no uninstall.exe') }
+          $cl = Join-Path $inst 'Billet-Cleanup.ps1'
+          $r.Add("left in install folder: $(@(Get-ChildItem $inst -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'uninstall.exe' -and $_.FullName -notmatch '\\logs\\' }).Count) files")
+          foreach ($port in 8000, 8001, 8002) { $r.Add("port $port listening: $([bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue))") }
+          $r.Add("Start Menu left: $(@(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Billet Audio Works" -Recurse -Filter '*MCP*' -ErrorAction SilentlyContinue).Name -join ', ')")
+          $r.Add("Apps & Features entry left: $(Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge')")
+          $r.Add("Billet processes left: $(@(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'billet_mcp_server|billet_remote_server|Billet-MCP-Pro-Tray' }).Count)")
+          $r | Set-Content out\suite-uninstall.txt
+          Write-Output ("::notice title=Suite uninstall::" + ($r -join ' | '))
+      - name: Billet Quick Editor - silent install (its own program)
+        if: always()
+        shell: pwsh
+        run: |
+          $r = [System.Collections.Generic.List[string]]::new()
+          $exe = (Get-ChildItem setups -Recurse -Filter Billet-Quick-Editor-Setup.exe).FullName
+          $t0 = Get-Date
+          $p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(2700000)) { $r.Add('Setup did NOT finish within 45 minutes') }
+          $r.Add("Setup exit $($p.ExitCode) after $([int]((Get-Date)-$t0).TotalMinutes) min")
+          $inst = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\Editor'
+          $r.Add("editor files: $(@(Get-ChildItem $inst -Recurse -File -ErrorAction SilentlyContinue).Count); engine $(Test-Path (Join-Path $inst 'BilletQuickEditor-Engine.py')); GUI $(Test-Path (Join-Path $inst 'BilletQuickEditor.ps1')); skins $(@(Get-ChildItem (Join-Path $inst 'branding') -Recurse -File -ErrorAction SilentlyContinue).Count) art files; effects pack $(Test-Path (Join-Path $inst 'Billet-Effects-Pack.zip'))")
+          $r.Add("gateway inside the Editor (must be False): $(Test-Path (Join-Path $inst 'mcp\billet_mcp_server.py'))")
+          $r.Add("anything on 8001/8002 (must be False): $([bool](Get-NetTCPConnection -LocalPort 8001,8002 -State Listen -ErrorAction SilentlyContinue))")
+          $ff = Join-Path $env:LOCALAPPDATA 'Programs\FFmpeg\ffmpeg.exe'
+          if (Test-Path $ff) { $r.Add("FFmpeg: " + ((& $ff -version 2>&1 | Select-Object -First 1) -join '')) } else { $r.Add('FFmpeg: NOT installed') }
+          $dep = Get-Content (Join-Path $inst 'dependencies.json') -Raw -ErrorAction SilentlyContinue
+          $r.Add("dependencies.json: $($dep -replace '\s+',' ')")
+          $sc = @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Billet Audio Works" -Recurse -Filter *.lnk -ErrorAction SilentlyContinue).Name
+          $r.Add("Start Menu: $($sc -join ', ')")
+          $u = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor' -ErrorAction SilentlyContinue
+          $r.Add("Apps & Features: $($u.DisplayName) $($u.DisplayVersion)")
+          $r | Set-Content out\editor-install.txt
+          Copy-Item (Join-Path $inst 'logs') out\editor-logs -Recurse -ErrorAction SilentlyContinue
+          Write-Output ("::notice title=Editor install::" + ($r -join ' | '))
+      - name: Billet Quick Editor - uninstall leaves nothing behind
+        if: always()
+        shell: pwsh
+        run: |
+          $r = [System.Collections.Generic.List[string]]::new()
+          $inst = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\Editor'
+          $un = Join-Path $inst 'uninstall.exe'
+          if (Test-Path $un) { $p = Start-Process $un -ArgumentList '/S', "_?=$inst" -PassThru; $p.WaitForExit(600000) | Out-Null; Start-Sleep 10; $r.Add("uninstall exit $($p.ExitCode)") } else { $r.Add('no uninstall.exe') }
+          $left = @(Get-ChildItem $inst -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'uninstall.exe' -and $_.FullName -notmatch '\\logs\\' })
+          $r.Add("left in Editor folder: $($left.Count) files $(($left | Select-Object -First 8).Name -join ',')")
+          $r.Add("Apps & Features entry left: $(Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor')")
+          $r.Add("Start Menu left: $(@(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Billet Audio Works" -Recurse -Filter '*Editor*' -ErrorAction SilentlyContinue).Name -join ', ')")
+          $r | Set-Content out\editor-uninstall.txt
+          Write-Output ("::notice title=Editor uninstall::" + ($r -join ' | '))
+      - name: Package zips and publish results
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $n = $env:GITHUB_RUN_NUMBER
+          New-Item -ItemType Directory -Force pkg\suite, pkg\editor | Out-Null
+          Copy-Item (Get-ChildItem setups -Recurse -Filter Billet-MCP-Suite-Setup.exe).FullName pkg\suite\
+          Copy-Item mcp-pro\README-Billet-MCP-Pro-Installer.md pkg\suite\README.md
+          Copy-Item mcp-pro\BilletAudioWorks-License.txt pkg\suite\LICENSE.txt
+          Copy-Item mcp-pro\CHANGELOG.md pkg\suite\CHANGELOG.md
+          Copy-Item (Get-ChildItem setups -Recurse -Filter Billet-Quick-Editor-Setup.exe).FullName pkg\editor\
+          Copy-Item quick-editor\editor\README-Billet-Quick-Editor.md pkg\editor\README.md
+          Copy-Item quick-editor\editor\BilletAudioWorks-License.txt pkg\editor\LICENSE.txt
+          if (Test-Path quick-editor\CHANGELOG.md) { Copy-Item quick-editor\CHANGELOG.md pkg\editor\CHANGELOG.md } else { Copy-Item quick-editor\README.md pkg\editor\CHANGELOG.md }
+          Compress-Archive pkg\suite\* "Billet-MCP-Suite-$env:SUITE_VERSION-Windows.zip" -Force
+          Compress-Archive pkg\editor\* "Billet-Quick-Editor-$env:EDITOR_VERSION-Windows.zip" -Force
+          Compress-Archive out\* results.zip -Force
+          gh release create "win-installers-run$n" --prerelease --title "Windows installers test build $n" --notes "Billet MCP Suite $env:SUITE_VERSION + Billet Quick Editor $env:EDITOR_VERSION, built and tested on a clean GitHub Windows machine." "Billet-MCP-Suite-$env:SUITE_VERSION-Windows.zip" "Billet-Quick-Editor-$env:EDITOR_VERSION-Windows.zip" results.zip

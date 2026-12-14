@@ -1,4 +1,4 @@
-# Install-Billet-Blender-Addon.ps1 - Billet MCP Pro Setup v1.3.5
+# Install-Billet-Blender-Addon.ps1 - Billet MCP Suite Setup v1.3.5
 # FUTURE-PROOF BLENDER (Fast, 2026-12-10: "future proof this so users
 # won't have to do all this"): a fresh user must get Blender control
 # with ZERO manual steps in Blender. Before this, the installer only
@@ -80,7 +80,7 @@ if (-not (Test-Path $AddonFile)) {
     # Fall back to the installer copy: %LOCALAPPDATA%\Billet Audio Works\Billet Pro\mcp\
     $alt = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\Billet Pro\mcp\billet_blender_addon.py'
     if (Test-Path $alt) { $AddonFile = $alt } else {
-        Write-AddWarn "billet_blender_addon.py NOT FOUND (checked $AddonFile and $alt) - cannot install the Blender add-on. Re-run Billet-MCP-Pro-Setup.exe with the Blender add-on ticked."
+        Write-AddWarn "billet_blender_addon.py NOT FOUND (checked $AddonFile and $alt) - cannot install the Blender add-on. Re-run Billet-MCP-Suite-Setup.exe with the Blender add-on ticked."
         exit 1
     }
 }
@@ -171,7 +171,7 @@ if ($blenderOpen) {
 
 $installs = Get-BlenderInstalls
 if (-not $installs -or $installs.Count -eq 0) {
-    Write-AddWarn 'Blender NOT FOUND in any checked place (registry HKLM/HKCU Blender Foundation both views, Program Files / Program Files (x86) / %LOCALAPPDATA% / %USERPROFILE% Blender 4.0-5.3, PATH, running processes). Install Blender from https://www.blender.org/download/ then re-run Billet-MCP-Pro-Setup.exe with the Blender add-on ticked, or run this script again.'
+    Write-AddWarn 'Blender NOT FOUND in any checked place (registry HKLM/HKCU Blender Foundation both views, Program Files / Program Files (x86) / %LOCALAPPDATA% / %USERPROFILE% Blender 4.0-5.3, PATH, running processes). Install Blender from https://www.blender.org/download/ then re-run Billet-MCP-Suite-Setup.exe with the Blender add-on ticked, or run this script again.'
     exit 1
 }
 Write-AddInfo "Found $($installs.Count) Blender install(s):"

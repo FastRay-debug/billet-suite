@@ -1,4 +1,4 @@
-# Billet MCP Pro / Tray — Instruction Manual
+# Billet MCP Suite / Tray — Instruction Manual
 
 **Very simple. One step at a time. No jargon.**
 
@@ -14,14 +14,14 @@
 
 ## What it is
 
-Billet MCP Pro lets Muse work in Studio on your tower, over Tailscale.
+Billet MCP Suite lets Muse work in Studio on your tower, over Tailscale.
 The **Tray** is the little icon by the clock. It runs the server in the background — no black window stays open.
 
 ```
   Muse (Tailscale, fixed token)
         |
         v
-  Billet MCP Pro  (port 8000, host 0.0.0.0)
+  Billet MCP Suite  (port 8000, host 0.0.0.0)
         |
         v
   Studio — your project, your timeline
@@ -29,11 +29,11 @@ The **Tray** is the little icon by the clock. It runs the server in the backgrou
 
 ---
 
-**Installing Billet MCP Pro? You do NOT need Studio open to install.** The installer installs the bridge files with Studio closed; the Studio connection check is deferred to the first tray start, and the tray runs it then (it tests port 8000 when it starts). Same rule for every Billet app bridge: no host app needs to be open at install time.
+**Installing Billet MCP Suite? You do NOT need Studio open to install.** The installer installs the bridge files with Studio closed; the Studio connection check is deferred to the first tray start, and the tray runs it then (it tests port 8000 when it starts). Same rule for every Billet app bridge: no host app needs to be open at install time.
 
 ## 1. Start it
 
-1. **Double-click Billet MCP Pro Tray** on the Desktop (or Start Menu).
+1. **Double-click Billet MCP Suite Tray** on the Desktop (or Start Menu).
 2. **Wait for the tray icon** by the clock.
 3. **Left-click the icon** — the status window opens. It should say **Running**.
 4. **If it says Stopped:** right-click > **Restart Server (use fixed token)**.
@@ -45,7 +45,7 @@ The **Tray** is the little icon by the clock. It runs the server in the backgrou
 | Menu item | What it does, in plain words |
 |---|---|
 | Show Status | Open the status window. It shows "Bridge port: NNN" plainly - that is the port Muse connects on - and "Gateway (8001): Running/Stopped". |
-| Billet MCP Pro Gateway - Start / Stop / Restart | Start, stop, or restart the Billet MCP Gateway on port 8001 (the front door for Blender / ComfyUI / LUNA / OBS). Stopping it never touches the bridge (8000) or Remote Control (8002). |
+| Billet MCP Suite Gateway - Start / Stop / Restart | Start, stop, or restart the Billet MCP Gateway on port 8001 (the front door for Blender / ComfyUI / LUNA / OBS). Stopping it never touches the bridge (8000) or Remote Control (8002). |
 | Change Bridge Port... | Change the bridge port (see below). |
 | Start Server | Start the MCP server. Also starts the gateway on port 8001 when it is installed and not already running. |
 | Stop Server | Stop just the MCP server. |
@@ -92,8 +92,8 @@ The gateway is the front door for Blender, ComfyUI, LUNA, OBS, and the other Bil
 It binds `0.0.0.0` so Muse can reach it over Tailscale, with the same fixed token as the bridge.
 
 - **Status window:** "Gateway (8001): Running" / "Stopped" / "not installed". If it says
-  "not installed", tick Billet MCP Gateway in Billet-MCP-Pro-Setup.exe and run it again.
-- **Start / Stop / Restart:** right-click the tray icon > **Billet MCP Pro Gateway - Start** /
+  "not installed", tick Billet MCP Gateway in Billet-MCP-Suite-Setup.exe and run it again.
+- **Start / Stop / Restart:** right-click the tray icon > **Billet MCP Suite Gateway - Start** /
   **Stop** / **Restart**. Start Server also starts the gateway when it is installed and not
   already answering. Starting it never starts a second copy - if 8001 already answers, the
   tray just uses it.
@@ -140,11 +140,11 @@ dark gunmetal tile). The old knob-B dial icon is kept, not deleted.
 |---|---|
 | Status: Stopped, server will not start | Tray right-click > Open Latest Log. Send the newest log: `%LOCALAPPDATA%\davinci-resolve-mcp\logs\tray-server.log`. |
 | Many copies in Alt-Tab | Kill Switch — **Ctrl+Shift+K**. Only one tray should ever run. |
-| Tray icon missing | Double-click **Billet MCP Pro Tray** on the Desktop. |
+| Tray icon missing | Double-click **Billet MCP Suite Tray** on the Desktop. |
 | Token stops working | Tray right-click > Restart Server (use fixed token). Send the token to Muse again. |
 | Still stuck? | Kill Switch, then start the tray again, one step at a time. |
 
-**The tray runs as `powershell.exe` running `Billet-MCP-Pro-Tray.ps1` in Task Manager — not as "Billet MCP Pro Tray". The server is `python.exe` running `server.py`. That is normal.**
+**The tray runs as `powershell.exe` running `Billet-MCP-Pro-Tray.ps1` in Task Manager — not as "Billet MCP Suite Tray". The server is `python.exe` running `server.py`. That is normal.**
 
 **Never delete a Studio project to fix the tray. Never.**
 
@@ -169,15 +169,15 @@ Windows Defender sometimes blocks Billet scripts as a false positive — Remote 
 
 - Automatic: the installer and the tray try to add both folders as Defender exclusions automatically (needs admin + Defender on). If it worked, you do nothing.
 - By hand: right-click the tray icon > **Antivirus exclusions...** — the window shows both folder paths (`%LOCALAPPDATA%\davinci-resolve-mcp` and `%LOCALAPPDATA%\Billet Audio Works`) with **Open folder** and **Copy path** buttons per folder, and an **Add exclusions automatically** button. Copy the path and paste it into Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder. Then restart Remote Control from the tray.
-- The same window is in the Start Menu (Billet Audio Works > Billet MCP Pro > Antivirus Exclusions - Open Folders) and as `Billet-Antivirus-Exclusions.ps1` in the install folder.
+- The same window is in the Start Menu (Billet Audio Works > Billet MCP Suite > Antivirus Exclusions - Open Folders) and as `Billet-Antivirus-Exclusions.ps1` in the install folder.
 - If a screenshot or click is blocked, Remote Control says "SCREENSHOT BLOCKED BY ANTIVIRUS" / "CLICK HELPER BLOCKED BY ANTIVIRUS" plainly, with these steps, instead of failing silently.
 
-*Manual v1.0 — 2026-12-09. Billet MCP Pro / Tray v1.0.4. Full installer guide: `README-Billet-MCP-Pro-Installer.md`.*
+*Manual v1.0 — 2026-12-09. Billet MCP Suite / Tray v1.0.4. Full installer guide: `README-Billet-MCP-Pro-Installer.md`.*
 
 
 ## If Setup gets stuck or you want to stop it (v1.2.7)
 
 - **Cancel is enabled during install.** Click Cancel on the Installing page at any time - Setup asks for confirmation, then stops the installer and logs "cancelled by you". It stops the PowerShell installer and its npx / node children, so nothing keeps running in the background. No exit-1 error, no log Notepad on a cancel.
 - **Bridge setup timeout:** the one-time bridge setup (`npx davinci-resolve-mcp setup`) is killed after 10 minutes without finishing, or after 5 minutes with no new output in `bridge-setup.log`. Setup then asks Retry / Continue / Abort in a pop-up in front. Check your internet connection, then Retry. The full output is in `bridge-setup.log` in the install logs folder.
-- **Fallback if Setup ever hangs anyway (old version, or Windows itself):** Ctrl+Shift+Esc (Task Manager) > find **Billet-MCP-Pro-Setup.exe** > End task, then also end the `powershell.exe` running `Install-Billet-MCP-Pro.ps1` if it is still there. Your fixed token is safe - it is backed up to the logs folder before any bridge repair. Then re-run Setup.exe; it is safe to re-run.
+- **Fallback if Setup ever hangs anyway (old version, or Windows itself):** Ctrl+Shift+Esc (Task Manager) > find **Billet-MCP-Suite-Setup.exe** > End task, then also end the `powershell.exe` running `Install-Billet-MCP-Pro.ps1` if it is still there. Your fixed token is safe - it is backed up to the logs folder before any bridge repair. Then re-run Setup.exe; it is safe to re-run.
 - **Kill Switch does NOT stop Setup.exe.** Ctrl+Shift+K / Start Menu > Billet Kill Switch kills the Editor and the tray / server only - use Task Manager above for a stuck Setup.

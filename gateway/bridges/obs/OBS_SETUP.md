@@ -20,7 +20,7 @@ no add-on needed in OBS.
 
 ### 1. Install OBS Studio (if it is not on the tower yet)
 
-Tick **OBS Studio** in the Billet MCP Pro installer — it downloads OBS
+Tick **OBS Studio** in the Billet MCP Suite installer — it downloads OBS
 from the official source (winget `OBSProject.OBSStudio`,
 https://obsproject.com/download) only if OBS is missing, and skips
 it if OBS is already there. No internet? Download it yourself from

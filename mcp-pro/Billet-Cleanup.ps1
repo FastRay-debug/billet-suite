@@ -1,6 +1,6 @@
-# Billet-Cleanup.ps1 - Billet MCP Pro Setup "Clean Up" (v1.3.12).
-# Finds and removes leftovers from earlier or failed Billet MCP Pro installs, or removes Billet MCP Pro completely.
-# Only touches Billet MCP Pro's own files: Billet Suite, Quick Editor, AI Stems and anything else under
+# Billet-Cleanup.ps1 - Billet MCP Suite Setup "Clean Up" (v1.3.12).
+# Finds and removes leftovers from earlier or failed Billet MCP Suite installs, or removes Billet MCP Suite completely.
+# Only touches Billet MCP Suite's own files: Billet Suite, Quick Editor, AI Stems and anything else under
 # %LOCALAPPDATA%\Billet Audio Works are left alone. Never prints a token. Log: %LOCALAPPDATA%\Billet Audio Works\Logs.
 # Usage: powershell -STA -NoProfile -ExecutionPolicy Bypass -File Billet-Cleanup.ps1 [-Mode Leftovers|Everything] [-Yes] [-ScanOnly]
 # -ScanOnly: list what would be removed (log only), remove nothing, show nothing.
@@ -22,7 +22,7 @@ $logDir  = Join-Path $baw 'Logs'
 New-Item -ItemType Directory -Force -Path $logDir -ErrorAction SilentlyContinue | Out-Null
 $log = Join-Path $logDir ("cleanup-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 function Write-Log { param([string]$t) Add-Content -Path $log -Value "$(Get-Date -Format 'HH:mm:ss') $t" -Encoding UTF8 }
-Write-Log "Billet MCP Pro Clean Up v1.3.12 - mode '$Mode'"
+Write-Log "Billet MCP Suite Clean Up v1.3.12 - mode '$Mode'"
 
 function Older { param($item, [double]$days) return ($item.LastWriteTime -lt (Get-Date).AddDays(-$days)) }
 function Size-Of { param([string]$p)
@@ -73,8 +73,8 @@ function Get-Leftovers {
         (Join-Path $smp 'Billet Audio Works\Resolve MCP Bridge'), (Join-Path $startup 'Billet Pro Tray.lnk'))
     foreach ($l in $legacyLinks) { Add-Item $l 'old shortcut from before the rename' }
     $sh = New-Object -ComObject WScript.Shell
-    foreach ($dir in $desk, (Join-Path $smp 'Billet Audio Works\Billet MCP Pro'), $startup) {
-        Get-ChildItem $dir -Force -Filter 'Billet MCP Pro*.lnk' -ErrorAction SilentlyContinue | ForEach-Object {
+    foreach ($dir in $desk, (Join-Path $smp 'Billet Audio Works\Billet MCP Suite'), (Join-Path $smp 'Billet Audio Works\Billet MCP Pro'), $startup) {
+        Get-ChildItem $dir -Force -Filter 'Billet MCP*.lnk' -ErrorAction SilentlyContinue | ForEach-Object {
             $lnk = $sh.CreateShortcut($_.FullName)
             if ("$($lnk.Arguments)" -match '-File\s+"([^"]+)"') { if (-not (Test-Path $Matches[1])) { Add-Item $_.FullName "shortcut points to a missing file ($($Matches[1]))" } }
             elseif ($lnk.TargetPath -and -not (Test-Path $lnk.TargetPath)) { Add-Item $_.FullName 'shortcut points to a missing file' }
@@ -84,7 +84,7 @@ function Get-Leftovers {
     $uk = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
     Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object {
         $v = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
-        if ("$($v.DisplayName)" -match '^(Billet MCP Pro|Billet Pro|Resolve MCP)') {
+        if ("$($v.DisplayName)" -match '^(Billet MCP Suite|Billet MCP Pro|Billet Pro|Resolve MCP)') {
             $exe = ("$($v.UninstallString)" -replace '^"([^"]+)".*$', '$1')
             if ($exe -and -not (Test-Path $exe)) { $found.Add([pscustomobject]@{ Path = $_.PSPath; Why = "orphaned uninstall entry '$($v.DisplayName)'"; Kind = 'reg' }) }
         }
@@ -131,12 +131,12 @@ if ($ScanOnly) { Write-Log 'scan only - nothing removed'; Write-Output $log; exi
 
 if (-not $Mode) {
     $f = New-Object System.Windows.Forms.Form
-    $f.Text = 'Billet MCP Pro - Clean Up'; $f.Size = New-Object System.Drawing.Size(760, 520); $f.StartPosition = 'CenterScreen'; $f.TopMost = $true
+    $f.Text = 'Billet MCP Suite - Clean Up'; $f.Size = New-Object System.Drawing.Size(760, 520); $f.StartPosition = 'CenterScreen'; $f.TopMost = $true
     $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false
     $icon = Join-Path $PSScriptRoot 'billet.ico'; if (Test-Path $icon) { $f.Icon = New-Object System.Drawing.Icon($icon) }
     $lbl = New-Object System.Windows.Forms.Label
     $lbl.Location = '12,10'; $lbl.Size = '720,40'
-    $lbl.Text = "Found $($items.Count) leftover item(s) from earlier or failed Billet MCP Pro installs ($([math]::Round($total / 1MB, 1)) MB). Only Billet MCP Pro files are listed - your other Billet apps are not touched."
+    $lbl.Text = "Found $($items.Count) leftover item(s) from earlier or failed Billet MCP Suite installs ($([math]::Round($total / 1MB, 1)) MB). Only Billet MCP Suite files are listed - your other Billet apps are not touched."
     $f.Controls.Add($lbl)
     $lb = New-Object System.Windows.Forms.ListBox
     $lb.Location = '12,55'; $lb.Size = '720,340'; $lb.HorizontalScrollbar = $true
@@ -158,13 +158,13 @@ if (-not $Mode) { Write-Log 'cancelled'; exit 0 }
 if ($Mode -eq 'Leftovers') {
     $r = Remove-Items $items
     Write-Log "leftovers done: removed $($r[0]), could not remove $($r[1])"
-    if (-not $Yes) { [void][System.Windows.Forms.MessageBox]::Show("Clean Up finished.`n`nRemoved: $($r[0])`nCould not remove: $($r[1])`n`nLog: $log", 'Billet MCP Pro - Clean Up', 'OK', 'Information') }
+    if (-not $Yes) { [void][System.Windows.Forms.MessageBox]::Show("Clean Up finished.`n`nRemoved: $($r[0])`nCould not remove: $($r[1])`n`nLog: $log", 'Billet MCP Suite - Clean Up', 'OK', 'Information') }
     exit 0
 }
 
 # ---------- Everything ----------
 if (-not $Yes) {
-    $a = [System.Windows.Forms.MessageBox]::Show("Remove Billet MCP Pro completely?`n`nThis stops Billet MCP Pro (tray, bridge 8000, gateway 8001, Remote Control 8002), backs up your tokens to your user folder, runs the uninstaller, then deletes what is left:`n`n$instDir`n$mcpDir`n$bridge`n`nBillet Suite, Quick Editor, AI Stems and other Billet apps are kept.", 'Billet MCP Pro - Remove everything', 'YesNo', 'Warning', 'Button2')
+    $a = [System.Windows.Forms.MessageBox]::Show("Remove Billet MCP Suite completely?`n`nThis stops Billet MCP Suite (tray, bridge 8000, gateway 8001, Remote Control 8002), backs up your tokens to your user folder, runs the uninstaller, then deletes what is left:`n`n$instDir`n$mcpDir`n$bridge`n`nBillet Suite, Quick Editor, AI Stems and other Billet apps are kept.", 'Billet MCP Suite - Remove everything', 'YesNo', 'Warning', 'Button2')
     if ($a -ne 'Yes') { Write-Log 'remove everything: cancelled at confirm'; exit 0 }
 }
 $bk = Backup-Tokens
@@ -182,20 +182,20 @@ if (Test-Path $un) {
 Stop-BilletProcesses
 $sweep = New-Object System.Collections.Generic.List[object]
 foreach ($i in (Get-Leftovers)) { $sweep.Add($i) }
-foreach ($d in $instDir, $mcpDir, $bridge, $legacy) { if (Test-Path $d) { $sweep.Add([pscustomobject]@{ Path = $d; Why = 'Billet MCP Pro folder left after uninstall'; Kind = 'path' }) } }
-foreach ($l in (Join-Path $desk 'Billet MCP Pro Tray.lnk'), (Join-Path $desk 'Start-Billet-MCP-Pro.bat'), (Join-Path $smp 'Billet Audio Works\Billet MCP Pro'), (Join-Path $startup 'Billet MCP Pro Tray.lnk')) {
-    if (Test-Path $l) { $sweep.Add([pscustomobject]@{ Path = $l; Why = 'Billet MCP Pro shortcut'; Kind = 'path' }) }
+foreach ($d in $instDir, $mcpDir, $bridge, $legacy) { if (Test-Path $d) { $sweep.Add([pscustomobject]@{ Path = $d; Why = 'Billet MCP Suite folder left after uninstall'; Kind = 'path' }) } }
+foreach ($l in (Join-Path $desk 'Billet MCP Suite Tray.lnk'), (Join-Path $desk 'Billet MCP Pro Tray.lnk'), (Join-Path $desk 'Start-Billet-MCP-Pro.bat'), (Join-Path $smp 'Billet Audio Works\Billet MCP Suite'), (Join-Path $smp 'Billet Audio Works\Billet MCP Pro'), (Join-Path $startup 'Billet MCP Suite Tray.lnk'), (Join-Path $startup 'Billet MCP Pro Tray.lnk')) {
+    if (Test-Path $l) { $sweep.Add([pscustomobject]@{ Path = $l; Why = 'Billet MCP Suite shortcut'; Kind = 'path' }) }
 }
-foreach ($k in 'HKCU:\Software\Billet Audio Works\Billet Pro', 'HKCU:\Software\Billet Audio Works\Billet MCP Gateway', 'HKCU:\Software\Billet Audio Works\Billet MCP Pro', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge') {
-    if (Test-Path $k) { $sweep.Add([pscustomobject]@{ Path = $k; Why = 'Billet MCP Pro registry key'; Kind = 'reg' }) }
+foreach ($k in 'HKCU:\Software\Billet Audio Works\Billet Pro', 'HKCU:\Software\Billet Audio Works\Billet MCP Gateway', 'HKCU:\Software\Billet Audio Works\Billet MCP Suite', 'HKCU:\Software\Billet Audio Works\Billet MCP Pro', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge') {
+    if (Test-Path $k) { $sweep.Add([pscustomobject]@{ Path = $k; Why = 'Billet MCP Suite registry key'; Kind = 'reg' }) }
 }
 $r = Remove-Items $sweep
 # remove the Start Menu parent only if it is now empty
 $smBaw = Join-Path $smp 'Billet Audio Works'
 if ((Test-Path $smBaw) -and -not (Get-ChildItem $smBaw -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $smBaw -Force -ErrorAction SilentlyContinue }
 Write-Log "remove everything done: removed $($r[0]), could not remove $($r[1])"
-$msg = "Billet MCP Pro has been removed.`n`nRemoved: $($r[0])`nCould not remove: $($r[1])"
+$msg = "Billet MCP Suite has been removed.`n`nRemoved: $($r[0])`nCould not remove: $($r[1])"
 if ($bk) { $msg += "`n`nYour tokens were backed up to:`n$bk" }
 $msg += "`n`nLog: $log"
-if (-not $Yes) { [void][System.Windows.Forms.MessageBox]::Show($msg, 'Billet MCP Pro - Clean Up', 'OK', 'Information') }
+if (-not $Yes) { [void][System.Windows.Forms.MessageBox]::Show($msg, 'Billet MCP Suite - Clean Up', 'OK', 'Information') }
 exit 0

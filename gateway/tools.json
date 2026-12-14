@@ -41,7 +41,7 @@
    "name": "billet_detect"
   },
   {
-   "description": "Forward a call to the existing Billet MCP Pro server on port 8000. Params: tool (string), arguments (object).",
+   "description": "Forward a call to the existing Billet MCP Suite server on port 8000. Params: tool (string), arguments (object).",
    "inputSchema": {
     "properties": {
      "arguments": {
@@ -3941,7 +3941,7 @@
   },
   {
    "name": "remote_status",
-   "description": "Billet MCP Pro Remote Control status (port 8002): is it running, can it screenshot, what windows are in scope. Remote Control is part of Billet MCP Pro, not the Studio bridge on port 8000 - it is the click + live-screen part of Billet MCP Pro, and it only runs when Fast turns it on. Returns ok:false when it is not running.",
+   "description": "Billet MCP Suite Remote Control status (port 8002): is it running, can it screenshot, what windows are in scope. Remote Control is part of Billet MCP Suite, not the Studio bridge on port 8000 - it is the click + live-screen part of Billet MCP Suite, and it only runs when Fast turns it on. Returns ok:false when it is not running.",
    "inputSchema": {
     "type": "object",
     "properties": {}
@@ -3949,7 +3949,7 @@
   },
   {
    "name": "remote_start",
-   "description": "Turn Billet MCP Pro Remote Control ON from Muse (port 8002, click agent + live screen). Works only while the Billet MCP Gateway is up - if the gateway is down too, Muse cannot turn it on from nothing and Fast must turn it on locally (tray / Start Menu). Default is OFF. Returns already_on:true if it is already running.",
+   "description": "Turn Billet MCP Suite Remote Control ON from Muse (port 8002, click agent + live screen). Works only while the Billet MCP Gateway is up - if the gateway is down too, Muse cannot turn it on from nothing and Fast must turn it on locally (tray / Start Menu). Default is OFF. Returns already_on:true if it is already running.",
    "inputSchema": {
     "type": "object",
     "properties": {}
@@ -3957,7 +3957,7 @@
   },
   {
    "name": "remote_stop",
-   "description": "Turn Billet MCP Pro Remote Control OFF from Muse, any time it is running (POST /api/shutdown). Fast can also turn it off locally (tray, Stop script, Kill Switch). Returns already_off:true when it is not running.",
+   "description": "Turn Billet MCP Suite Remote Control OFF from Muse, any time it is running (POST /api/shutdown). Fast can also turn it off locally (tray, Stop script, Kill Switch). Returns already_off:true when it is not running.",
    "inputSchema": {
     "type": "object",
     "properties": {}
@@ -3965,7 +3965,7 @@
   },
   {
    "name": "remote_screenshot",
-   "description": "Take one screenshot of the tower screen through Billet MCP Pro Remote Control and save it on the tower (remote-screen-<time>.jpg in the MCP logs folder). Near-live still, not video. Returns ok:false when Remote Control is not running.",
+   "description": "Take one screenshot of the tower screen through Billet MCP Suite Remote Control and save it on the tower (remote-screen-<time>.jpg in the MCP logs folder). Near-live still, not video. Returns ok:false when Remote Control is not running.",
    "inputSchema": {
     "type": "object",
     "properties": {}
@@ -3973,7 +3973,7 @@
   },
   {
    "name": "remote_click",
-   "description": "Click at screen coordinates on the tower through Billet MCP Pro Remote Control. Params: x, y (integers, screen pixels - use coordinates from a remote_screenshot you just took of an installer window or Studio). Returns ok:false when Remote Control is not running.",
+   "description": "Click at screen coordinates on the tower through Billet MCP Suite Remote Control. Params: x, y (integers, screen pixels - use coordinates from a remote_screenshot you just took of an installer window or Studio). Returns ok:false when Remote Control is not running.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -3992,7 +3992,7 @@
   },
   {
    "name": "remote_click_button",
-   "description": "Click a button by its Windows name on the tower through Billet MCP Pro Remote Control. Params: name (button text, e.g. Retry), window (optional title, e.g. Billet MCP Pro Setup), timeout (seconds, default 5). Only installer windows and Studio are in scope. Returns ok:false when Remote Control is not running or the button is not found.",
+   "description": "Click a button by its Windows name on the tower through Billet MCP Suite Remote Control. Params: name (button text, e.g. Retry), window (optional title, e.g. Billet MCP Suite Setup), timeout (seconds, default 5). Only installer windows and Studio are in scope. Returns ok:false when Remote Control is not running or the button is not found.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -4013,7 +4013,7 @@
   },
   {
    "name": "remote_key",
-   "description": "Press a key on the tower through Billet MCP Pro Remote Control. Params: key (ENTER, ESC, TAB, F1-F12, arrows, or a single letter/digit), modifiers (optional array: CTRL, ALT, SHIFT - WIN is not supported). Returns ok:false when Remote Control is not running.",
+   "description": "Press a key on the tower through Billet MCP Suite Remote Control. Params: key (ENTER, ESC, TAB, F1-F12, arrows, or a single letter/digit), modifiers (optional array: CTRL, ALT, SHIFT - WIN is not supported). Returns ok:false when Remote Control is not running.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -4031,7 +4031,7 @@
   },
   {
    "name": "remote_type",
-   "description": "Type text on the tower through Billet MCP Pro Remote Control. Params: text (1-2000 chars). Typed text is never logged. Returns ok:false when Remote Control is not running.",
+   "description": "Type text on the tower through Billet MCP Suite Remote Control. Params: text (1-2000 chars). Typed text is never logged. Returns ok:false when Remote Control is not running.",
    "inputSchema": {
     "type": "object",
     "properties": {

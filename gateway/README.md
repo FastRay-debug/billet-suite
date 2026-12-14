@@ -9,11 +9,11 @@
 
 ## What it is
 
-One gateway on the tower, port **8001**, same pattern as the Billet MCP Pro bridge
+One gateway on the tower, port **8001**, same pattern as the Billet MCP Suite bridge
 (port 8000): fixed bearer token, reachable only over Tailscale, never the public
 internet. Muse talks to one endpoint and gets Studio + Blender + ComfyUI + LUNA.
 
-It was called Billet MCP Pro; renamed **Billet MCP Gateway** on 2026-12-10 to stop the name confusion with Billet MCP Pro (the Studio bridge).
+It was called Billet MCP Suite; renamed **Billet MCP Gateway** on 2026-12-10 to stop the name confusion with Billet MCP Suite (the Studio bridge).
 
 ## NEW in v0.6.6 — silent file copy + background-activity indicator (209 tools, was 207)
 
@@ -84,7 +84,7 @@ Counts from `tools.json`:
 
 | Program | Tools | Notes |
 |---|---|---|
-| Studio | 11 | Passthrough to the Billet MCP Pro bridge (port 8000) + speed, transition, fades, CDL, transform, Fusion tools |
+| Studio | 11 | Passthrough to the Billet MCP Suite bridge (port 8000) + speed, transition, fades, CDL, transform, Fusion tools |
 | Blender | 24 | Scene, render, export, reuse-first library parts; add-on socket 127.0.0.1:9877 |
 | ComfyUI | 13 | Queue prompts, ZImage + Qwen workflows, list real model names, interrupt, stats |
 | Fusion (Studio effects) | 12 | Fusion comps, animated zoom punch, push in / out |
@@ -129,7 +129,7 @@ Claude is not an app to control — it is an AI client of MCP servers, like Muse
 
 ## Bridge files ship — app-side setup is still manual
 
-The Billet MCP Pro installer ships the bridge files for every app above inside its
+The Billet MCP Suite installer ships the bridge files for every app above inside its
 Billet MCP Gateway component (`mcp/bridges/`). The setup **inside** each app
 is still manual and not done yet: LUNA Bridge Add On is built 2026-12-09
 (gateway v0.5.0, 13/13 MockEngine tests) but still needs installing in LUNA
@@ -164,10 +164,10 @@ and optional tooltips (on / off, default on). Standing rule for all Billet softw
 Copy `mcp/` to `%LOCALAPPDATA%\Billet Audio Works\MCP\`, install the Blender
 add-on, start ComfyUI, run `Start-Billet-MCP.ps1` (generates the fixed token once),
 send that token to Muse once. Also a tickable component in Billet Quick Editor Setup
-v1.0.3 and Billet MCP Pro Setup v1.2.0.
+v1.0.3 and Billet MCP Suite Setup v1.2.0.
 
 ## Honest limits
 
 Design + prototype, verified on Linux only — **not run on Windows / the tower yet**.
 ComfyUI checkpoint names are confirmed (see above) — verify them live before queuing.
-LUNA Bridge Add On is **built 2026-12-09** (gateway v0.5.0, 13/13 MockEngine tests) and a real component in Billet MCP Pro Setup; Windows support must still be tested live.
+LUNA Bridge Add On is **built 2026-12-09** (gateway v0.5.0, 13/13 MockEngine tests) and a real component in Billet MCP Suite Setup; Windows support must still be tested live.

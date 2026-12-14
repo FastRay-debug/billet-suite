@@ -1,9 +1,9 @@
 # Install-Billet-MCP-Pro.ps1
-# One-click installer for Fast's Studio Billet MCP Pro bridge (tower).
+# One-click installer for Fast's Studio Billet MCP Suite bridge (tower).
 # v1.3.11 VENV HEALTH + REPAIR (2026-12-11, Fast's tower, tray v1.0.18 screenshot): the bridge venv existed (server.py + venv\Scripts\python.exe both present) but its site-packages held ONLY pip - no mcp, no anyio, nothing - so server.py died at import (src/utils/mcp_stdio.py line 8: import anyio) with ModuleNotFoundError: No module named 'anyio', exit code 1, and the tray could only say "exited straight away (exit code 1)". ROOT CAUSE of "why port 8000 has so many issues": the "already installed" gate was file-existence only, so every re-install skipped setup and the bare venv was never repaired. FIX: Test-BridgeVenv (real import probe) + Repair-BridgeVenv (upstream install.py's own pip install: mcp[cli]>=1.30,<2 then -r requirements.txt); the skip gate now repairs a broken venv instead of skipping, post-setup verification requires the probe to pass before claiming success, the tray does the same check on start, and the Desktop starter self-heals. The <2 pin is load-bearing: SDK 2.x dropped mcp.server.fastmcp, which src/server.py imports.
 # v1.3.7 WRITE-* ORDERING FIX + VERSION BUMP (2026-12-10, pitfall audit): Write-Step / Write-Ok / Write-Warn / Write-Bad were defined at line ~925 but called from line ~471 (Get-BridgePort, the Bridge Port block, the deps fallback) - the same top-down ordering bug as the v1.3.6 AV failure. Any invalid stored/requested port, or a missing Billet-Dependencies.ps1, died 'The term Write-Warn is not recognized' and the trap killed the whole install with exit 1. The four helpers (and $script:failures) moved up before the Bridge Port block. Full call/definition audit in this batch: every other called function is defined before its first top-level call (or dot-sourced from Billet-Dependencies.ps1 at line ~871 before use); AV functions stay moved (v1.3.6) with the call wrapped in try/catch so AV can never kill the install. NSI: gateway DetailPrint / description corrected to v0.6.4 (202 tools), File /r now excludes __pycache__.
-# v1.3.5 BRIDGE PORT SETTING (2026-12-10, Fast: "why can't Billet MCP Pro just use a different port instead" + "yes port config setting on install and in tray but leave it on 8000 default") - the Billet MCP Pro bridge port is now CONFIGURABLE, default 8000. Installer: a Bridge Port page (after Directory, before InstFiles) with the port in a text box, prefilled from the existing install or 8000; /BridgePort=NNNN on the Setup.exe command line for silent installs. Tray: status window shows "Bridge port: NNN" and a Change Port button (stops the server, saves the new port, restarts it, token unchanged). Canonical store: registry HKCU\Software\Billet Audio Works\Billet Pro\BridgePort + bridge-port.txt in the install folder (registry wins, file is the fallback). Validation: 1024-65535 and NOT a reserved Billet port (8001 gateway, 8002 Remote Control, 8188 ComfyUI, 9877 Blender, 9878 Ableton, 4455 OBS, 31416 Pro Tools, 4718 LUNA engine, 8790 LUNA bridge, 38452 Photoshop, 80/443 system). A bad port warns plainly and keeps 8000 - never hangs, never aborts. Everything that connects (this installer, the tray, Start-After-Install, the gateway passthrough, the Desktop starter) reads the configured port. Existing installs keep 8000 unless the user changes it.
-# v1.3.0 RENAMED INSTALLER + FINISH START BOXES (2026-12-10, Fast: rename to Billet MCP Pro Setup, tick box to start Remote Control, tick box to start the server, both ON by default) - installer is now Billet MCP Pro Setup v1.3.0. Billet MCP Pro stays the Studio bridge on port 8000. Finish boxes are handled by Start-After-Install.ps1, not by this script.
+# v1.3.5 BRIDGE PORT SETTING (2026-12-10, Fast: "why can't Billet MCP Suite just use a different port instead" + "yes port config setting on install and in tray but leave it on 8000 default") - the Billet MCP Suite bridge port is now CONFIGURABLE, default 8000. Installer: a Bridge Port page (after Directory, before InstFiles) with the port in a text box, prefilled from the existing install or 8000; /BridgePort=NNNN on the Setup.exe command line for silent installs. Tray: status window shows "Bridge port: NNN" and a Change Port button (stops the server, saves the new port, restarts it, token unchanged). Canonical store: registry HKCU\Software\Billet Audio Works\Billet Pro\BridgePort + bridge-port.txt in the install folder (registry wins, file is the fallback). Validation: 1024-65535 and NOT a reserved Billet port (8001 gateway, 8002 Remote Control, 8188 ComfyUI, 9877 Blender, 9878 Ableton, 4455 OBS, 31416 Pro Tools, 4718 LUNA engine, 8790 LUNA bridge, 38452 Photoshop, 80/443 system). A bad port warns plainly and keeps 8000 - never hangs, never aborts. Everything that connects (this installer, the tray, Start-After-Install, the gateway passthrough, the Desktop starter) reads the configured port. Existing installs keep 8000 unless the user changes it.
+# v1.3.0 RENAMED INSTALLER + FINISH START BOXES (2026-12-10, Fast: rename to Billet MCP Suite Setup, tick box to start Remote Control, tick box to start the server, both ON by default) - installer is now Billet MCP Suite Setup v1.3.0. Billet MCP Suite stays the Studio bridge on port 8000. Finish boxes are handled by Start-After-Install.ps1, not by this script.
 # v1.3.3 (2026-12-10): POLL-LOOP FALL-THROUGH was in the NSI, not here - but this script now writes install-done.txt BEFORE Stop-Transcript too (so the write is in the log) and verifies the marker landed.
 # v1.3.2 (2026-12-10): SLOW SPACE-FOLDER MOVE + NSIS PREMATURE STOP + TRAY TEST CONNECTION.
 # Fast's real v1.3.1 install-004.log ends at the Repair-BridgeSpaceFolder WARN and the
@@ -42,15 +42,15 @@
 # No internet / ComfyUI in-app port: plain warning + manual fix as before, never pretended to work.
 # Remote Control is standalone-optional now (own NSI group, own token if the gateway is not there).
 # v1.2.9 BILLET MCP PRO REMOTE CONTROL (2026-12-10, Fast: "that's
-# supposed to be called Billet MCP Pro" + "you can make
+# supposed to be called Billet MCP Suite" + "you can make
 # [it so you can see my screen live]"): new tickable component Billet
 # MCP Pro Remote Control (port 8002, Tailscale only, same fixed token
 # as the Billet MCP Gateway). Click agent + live screen (near-live
 # stills, 1-5 fps, not true video). Off by default - installing it does
 # NOT start it; Fast turns it on from the tray / Start Menu when he
-# wants Muse testing. Naming: Billet MCP Pro stays the Studio bridge on
+# wants Muse testing. Naming: Billet MCP Suite stays the Studio bridge on
 # port 8000; the gateway is now Billet MCP Gateway (8001), Remote Control
-# stays Billet MCP Pro Remote Control (8002). Nothing else in this script
+# stays Billet MCP Suite Remote Control (8002). Nothing else in this script
 # changed for v1.2.9 except the version string below.
 # v1.2.8 BLANK-EXIT-CODE + TRAILING-SPACE ROOT (2026-12-10, Fast's real
 # v1.2.7 install-003.log): TWO bugs fired at once. (1) Bridge setup printed
@@ -131,7 +131,7 @@
 #
 # Safe to run twice. It never contains or prints a bearer token (tokens are
 # per-session and are printed by the server window when it starts).
-# HOW TO RUN IT: double-click Billet-MCP-Pro-Setup.exe. Do NOT run this .ps1
+# HOW TO RUN IT: double-click Billet-MCP-Suite-Setup.exe. Do NOT run this .ps1
 # directly and do NOT double-click Install-Billet-MCP-Pro.bat as "the
 # installer" - that is how Fast got a black window that flashed and
 # vanished with no error. Setup.exe runs this script, checks its exit
@@ -188,7 +188,7 @@ $script:InstallerVersion = '1.3.13'
 $script:BridgePortDefault = 8000
 $script:BridgePortRegPath = 'HKCU:\Software\Billet Audio Works\Billet Pro'
 $script:BridgePortReserved = @{
-    8001 = 'Billet MCP Gateway'; 8002 = 'Billet MCP Pro Remote Control'
+    8001 = 'Billet MCP Gateway'; 8002 = 'Billet MCP Suite Remote Control'
     8188 = 'ComfyUI'; 9877 = 'Blender add-on'; 9878 = 'Ableton Remote Script'
     4455 = 'OBS websocket'; 31416 = 'Pro Tools PTSL'; 4718 = 'LUNA engine'
     8790 = 'Billet LUNA bridge'; 38452 = 'Photoshop UXP bridge'
@@ -346,7 +346,7 @@ if ($LogPath) {
         $script:installLogsDir = $parent
         $script:installLogName = Split-Path -Leaf $LogPath
         if ($script:installLogName -match '^install-(\d+)\.log$') { $script:installLogNumber = [int]$Matches[1] }
-        Write-BootstrapMarker "BOOTSTRAP: Billet MCP Pro Setup v$script:InstallerVersion started (log from Setup.exe: $LogPath)"
+        Write-BootstrapMarker "BOOTSTRAP: Billet MCP Suite Setup v$script:InstallerVersion started (log from Setup.exe: $LogPath)"
         # VERIFY the marker actually landed: Add-Content fails SILENTLY
         # (ErrorAction SilentlyContinue), so an unwritable -LogPath would
         # otherwise persist as a dead path and leave NO log anywhere -
@@ -381,7 +381,7 @@ if (-not $script:installLog) {
             Set-Content -Path (Join-Path $script:installLogsDir 'install-latest.txt') -Value $script:installLogName -Encoding Ascii -ErrorAction SilentlyContinue
             Set-Content -Path (Join-Path $PSScriptRoot 'install-latest.txt') -Value $script:installLogName -Encoding Ascii -ErrorAction SilentlyContinue
         } catch { }
-        Write-BootstrapMarker "BOOTSTRAP: Billet MCP Pro Setup v$script:InstallerVersion started (log #$($script:installLogNumber): $($script:installLog))"
+        Write-BootstrapMarker "BOOTSTRAP: Billet MCP Suite Setup v$script:InstallerVersion started (log #$($script:installLogNumber): $($script:installLog))"
         if ($script:installLogInfo -and $script:installLogInfo.Pruned -gt 0) {
             Write-BootstrapMarker "BOOTSTRAP: pruned $($script:installLogInfo.Pruned) old install log(s); keeping the last 20."
         }
@@ -391,7 +391,7 @@ if (-not $script:installLog) {
 if (-not $script:installLog) {
     try {
         $script:installLog = Join-Path $env:TEMP 'Billet-MCP-Pro-install.log'
-        Write-BootstrapMarker "BOOTSTRAP: Billet MCP Pro Setup v$script:InstallerVersion started (fallback unnumbered log: $($script:installLog))"
+        Write-BootstrapMarker "BOOTSTRAP: Billet MCP Suite Setup v$script:InstallerVersion started (fallback unnumbered log: $($script:installLog))"
     } catch { }
 }
 # Transcript is now OPTIONAL: try it, but a failure only means "no
@@ -570,7 +570,7 @@ function Get-BilletAntivirusExclusionSteps {
     # these same folders with Open folder / Copy path buttons, so the
     # user pastes the path instead of typing it.
     $folders = Get-BilletAntivirusExclusionFolders
-    return 'To whitelist the Billet folders yourself: open Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder, and add these two folders: ' + ($folders -join ' and ') + '. (Tip: right-click the Billet tray icon > Antivirus exclusions... > Copy path, then paste it straight into the exclusion dialog - no typing.) Then restart Billet MCP Pro Remote Control from the tray, or re-run Billet-MCP-Pro-Setup.exe.'
+    return 'To whitelist the Billet folders yourself: open Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder, and add these two folders: ' + ($folders -join ' and ') + '. (Tip: right-click the Billet tray icon > Antivirus exclusions... > Copy path, then paste it straight into the exclusion dialog - no typing.) Then restart Billet MCP Suite Remote Control from the tray, or re-run Billet-MCP-Suite-Setup.exe.'
 }
 function Test-BilletIsAdmin {
     try {
@@ -792,10 +792,10 @@ function New-ProToolsAdminShortcut {
     # found, a plain note goes into manual-downloads.txt instead.
     try {
         $ptExe = Find-BilletAppExeGeneral -AppName 'Pro Tools'
-        $startMenu = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\Billet Audio Works\Billet MCP Pro'
+        $startMenu = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\Billet Audio Works\Billet MCP Suite'
         $lnkPath = Join-Path $startMenu 'Launch Pro Tools as admin.lnk'
         if (-not $ptExe) {
-            $note = 'Pro Tools was not found during install, so no Launch Pro Tools as admin shortcut was created. Download Pro Tools here (official link): https://www.avid.com/pro-tools - then re-run Billet-MCP-Pro-Setup.exe, or right-click Pro Tools yourself and choose Run as administrator (Pro Tools needs admin for PTSL - WinError 740 otherwise).'
+            $note = 'Pro Tools was not found during install, so no Launch Pro Tools as admin shortcut was created. Download Pro Tools here (official link): https://www.avid.com/pro-tools - then re-run Billet-MCP-Suite-Setup.exe, or right-click Pro Tools yourself and choose Run as administrator (Pro Tools needs admin for PTSL - WinError 740 otherwise).'
             Write-Warn $note
             try {
                 $mdDir = if ($script:installLogsDir) { $script:installLogsDir } else { $env:TEMP }
@@ -969,7 +969,7 @@ function Invoke-StepWithAsk {
 
 # --- Smart dependencies module (2026-12-09) ---------------------------------
 # Billet-Dependencies.ps1 is the shared downloader for ALL Billet
-# installers (Billet Quick Editor, Billet MCP Pro, Billet MCP Gateway launcher). It detects
+# installers (Billet Quick Editor, Billet MCP Suite, Billet MCP Gateway launcher). It detects
 # what is already on THIS machine, downloads what is missing from the
 # official source only, verifies it, and writes manual-downloads.txt
 # when it cannot. If the module file is missing (old package), the
@@ -1325,12 +1325,22 @@ function Invoke-BridgeSetupAttempt {
     $setupErr = Join-Path $LogsDir 'bridge-setup.err.log'
     foreach ($f in @($setupOut, $setupErr)) { if (Test-Path $f) { Remove-Item $f -Force -ErrorAction SilentlyContinue } }
     if ($InstallRoot) { $InstallRoot = $InstallRoot.Trim() }
+    # v1.3.14 PINNED BRIDGE (Billet MCP Suite): the exact davinci-resolve-mcp 5.14.48 ships INSIDE the installer
+    # (bundled\davinci-resolve-mcp-5.14.48.tgz, checked against npm's sha512 at build time) - the version verified
+    # on the tower and on the Mac. No more "whatever npm has today". Fallback: the same pinned version from npm.
+    $bundledTgz = Join-Path $PSScriptRoot 'bundled\davinci-resolve-mcp-5.14.48.tgz'
+    if (Test-Path $bundledTgz) {
+        $npxSpec = '--package="' + $bundledTgz + '" davinci-resolve-mcp'
+        Write-Host "    [setup] Using the Resolve bridge that came inside the installer: $bundledTgz" -ForegroundColor DarkGray
+    } else {
+        $npxSpec = 'davinci-resolve-mcp@5.14.48'
+    }
     if ($InstallRoot) {
-        $cmdLine = 'set "DAVINCI_RESOLVE_MCP_INSTALL_ROOT=' + $InstallRoot + '" && npx -y davinci-resolve-mcp setup --clients manual'
+        $cmdLine = 'set "DAVINCI_RESOLVE_MCP_INSTALL_ROOT=' + $InstallRoot + '" && npx -y ' + $npxSpec + ' setup --clients manual'
         Write-Host "    [setup] Install root passed to setup: [$InstallRoot] (brackets show any leading/trailing space - there must be none inside them)" -ForegroundColor DarkGray
         Write-Host "    [setup] DAVINCI_RESOLVE_MCP_INSTALL_ROOT in this PowerShell process: [$env:DAVINCI_RESOLVE_MCP_INSTALL_ROOT] (empty is normal - it is only set inside the cmd child that runs setup)" -ForegroundColor DarkGray
     } else {
-        $cmdLine = 'npx -y davinci-resolve-mcp setup --clients manual'
+        $cmdLine = 'npx -y ' + $npxSpec + ' setup --clients manual'
     }
     # v1.2.7 BRIDGE TIMEOUT (Fast: Setup was stuck here with greyed-out
     # Cancel): the old Start-Process -Wait had NO timeout - a hung npx
@@ -1644,7 +1654,7 @@ function Select-ResolveExeManually {
     # instead of a thrown dialog error.
     if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {
         $script:pickerUnavailable = $true
-        Write-Warn 'File picker cannot show in this run: PowerShell is not running in STA mode. Re-run Billet-MCP-Pro-Setup.exe (it launches PowerShell with -STA) and the picker will appear. Continuing without a picked path - the bridge setup below is the real test.'
+        Write-Warn 'File picker cannot show in this run: PowerShell is not running in STA mode. Re-run Billet-MCP-Suite-Setup.exe (it launches PowerShell with -STA) and the picker will appear. Continuing without a picked path - the bridge setup below is the real test.'
         return $null
     }
     try {
@@ -1682,7 +1692,7 @@ function Test-VersionAtLeast {
 # custom folders). Only if ALL of those fail do we ask the user to pick
 # Resolve.exe by hand - and only if the bridge is NOT already installed
 # and no server is running do we stop. Never just error out on a first miss.
-Write-Host "Billet MCP Pro installer v$($script:InstallerVersion) - Billet Audio Works" -ForegroundColor Cyan
+Write-Host "Billet MCP Suite installer v$($script:InstallerVersion) - Billet Audio Works" -ForegroundColor Cyan
 
 # --- 0. Clean up duplicate tray processes / orphan status windows ---------
 
@@ -1714,10 +1724,10 @@ function Get-AntivirusBlockReason {
     } catch { }
     if ($why.Count -eq 0) { return '' }
     $billetDir = Join-Path $env:LOCALAPPDATA 'Billet Audio Works'
-    return 'ANTIVIRUS SUSPECTED: ' + ($why -join '; ') + '. This is a false positive - Billet MCP Pro is not a virus. Whitelist these folders in Windows Security > Virus and threat protection > Manage settings > Exclusions > Add folder: ' + $mcpRoot + ' and ' + $billetDir + '. Then run Billet-MCP-Pro-Setup.exe again to reinstall the missing files, or restore them from Windows Security > Protection history > Quarantine.'
+    return 'ANTIVIRUS SUSPECTED: ' + ($why -join '; ') + '. This is a false positive - Billet MCP Suite is not a virus. Whitelist these folders in Windows Security > Virus and threat protection > Manage settings > Exclusions > Add folder: ' + $mcpRoot + ' and ' + $billetDir + '. Then run Billet-MCP-Suite-Setup.exe again to reinstall the missing files, or restore them from Windows Security > Protection history > Quarantine.'
 }
 
-# Fast Alt-Tabbed and saw ~20 Billet MCP Pro windows. Those were status
+# Fast Alt-Tabbed and saw ~20 Billet MCP Suite windows. Those were status
 # forms opened once per tray click plus tray copies started more than
 # once. The tray itself is now a singleton, but the NEW build must
 # clean up the orphans left by the OLD build on first run: close
@@ -1741,7 +1751,7 @@ try {
         foreach ($proc in $trayProcs) {
             try { Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
         }
-        Write-Ok "Closed $($trayProcs.Count) old tray process(es) (all of them, any version). Their orphan status windows closed with them. Studio and the Billet MCP Pro server were NOT touched. Exactly one new tray will be started at the end of the install."
+        Write-Ok "Closed $($trayProcs.Count) old tray process(es) (all of them, any version). Their orphan status windows closed with them. Studio and the Billet MCP Suite server were NOT touched. Exactly one new tray will be started at the end of the install."
         try { Remove-Item -Path (Join-Path $mcpRoot 'logs\tray.pid') -Force -ErrorAction SilentlyContinue } catch { }
         # A dying tray can hold a handle for a moment; give it 2 s.
         Start-Sleep -Seconds 2
@@ -1805,7 +1815,7 @@ if ($resolveExe) {
             # install and work when Studio is open.
             Write-Warn 'Studio was not found by the search and no file was picked. Places checked:'
             foreach ($s in $script:resolveSearched) { Write-Host "      - $s" -ForegroundColor DarkGray }
-            Write-Host '    Continuing without a Studio path. If the bridge setup below fails, install Studio 18.5 or newer from Blackmagic (free or Studio), or re-run Billet-MCP-Pro-Setup.exe and pick the Studio app in the file picker (standard location: C:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe).' -ForegroundColor Yellow
+            Write-Host '    Continuing without a Studio path. If the bridge setup below fails, install Studio 18.5 or newer from Blackmagic (free or Studio), or re-run Billet-MCP-Suite-Setup.exe and pick the Studio app in the file picker (standard location: C:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe).' -ForegroundColor Yellow
             $resolveExe = $null
             $script:resolveFound = $false
         }
@@ -2058,7 +2068,7 @@ if ($script:DepsModuleLoaded) {
                 $fixProc = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$comfyFix`"", '-NonInteractive' -PassThru -NoNewWindow -ErrorAction Stop
                 if (-not $fixProc.WaitForExit(120000)) { try { Stop-Process -Id $fixProc.Id -Force -ErrorAction SilentlyContinue } catch { }; Write-Warn 'ComfyUI port fix timed out after 2 minutes (killed) - run it yourself: double-click Fix-ComfyUI-Port-8188.bat in mcp\bridges\comfyui (close Comfy Desktop first).' }
                 elseif ($fixProc.ExitCode -eq 0) {
-                    Write-Ok 'ComfyUI port fix applied - ComfyUI now uses port 8188, port 8000 stays Billet MCP Pro.'
+                    Write-Ok 'ComfyUI port fix applied - ComfyUI now uses port 8188, port 8000 stays Billet MCP Suite.'
                     # v1.3.5: exit 0 only proves the config was EDITED -
                     # check whether ComfyUI actually ANSWERS on 8188 now.
                     # It will NOT answer if Comfy Desktop is not running
@@ -2279,7 +2289,7 @@ function Repair-BridgeVenv {
     }
 }
 
-# --- 6. Studio Billet MCP Pro bridge setup (SKIP if already installed) --------------
+# --- 6. Studio Billet MCP Suite bridge setup (SKIP if already installed) --------------
 # v1.2.4 BRIDGE FIX (2026-12-10, Fast's tower, v1.2.3 install-001.log):
 # The bridge was ALREADY working (token tested 2026-12-09, initialize 200,
 # DaVinciResolveMCP 5.14.34, Bay 8 Anime v2 built live through it), yet
@@ -2307,7 +2317,7 @@ function Repair-BridgeVenv {
 # with the files present while Studio is closed is the same deferral
 # (the connection check was the only thing that could fail), and a
 # marker file (bridge-check-deferred.txt) records it for the tray.
-Write-Step 'Checking Studio Billet MCP Pro bridge'
+Write-Step 'Checking Studio Billet MCP Suite bridge'
 $script:BridgeSkipped = $false
 $script:BridgeCheckDeferred = $false
 $script:BridgeCheckDeferred = $false
@@ -2612,9 +2622,9 @@ Write-Step 'Creating Desktop starter: Start-Billet-MCP-Pro.bat'
 # server only listened on 127.0.0.1 until this was set.
 $batLines = @(
     '@echo off',
-    'title Billet MCP Pro Server - leave this window open',
-    'REM One-click starter for the Billet MCP Pro bridge (any Windows machine).',
-    'REM Runs the already-installed Billet MCP Pro server directly with Python.',
+    'title Billet MCP Suite Server - leave this window open',
+    'REM One-click starter for the Billet MCP Suite bridge (any Windows machine).',
+    'REM Runs the already-installed Billet MCP Suite server directly with Python.',
     'REM No npx, so it does NOT reinstall anything each time.',
     'REM Keep Studio open with the project loaded, then double-click this file.',
     'REM Bind to all interfaces so Muse can reach it over Tailscale - the --host flag alone was ignored and it only listened on 127.0.0.1.',
@@ -2646,7 +2656,7 @@ Set-Content -Path $desktopBat -Value $batLines -Encoding Ascii
 if (Test-Path $desktopBat) {
     Write-Ok "Created $desktopBat"
 } else {
-    $batChoice = Show-StepFailurePrompt -Step 'Desktop starter' -Detail "Could not create $desktopBat." -IfContinue 'The tray app still works; you can start the server from the Billet MCP Pro Tray shortcut instead of the Desktop starter.'
+    $batChoice = Show-StepFailurePrompt -Step 'Desktop starter' -Detail "Could not create $desktopBat." -IfContinue 'The tray app still works; you can start the server from the Billet MCP Suite Tray shortcut instead of the Desktop starter.'
     if ($batChoice -eq 'Abort') { throw "Install stopped by you at step 'Desktop starter' (you chose Abort)." }
 }
 
@@ -2704,15 +2714,15 @@ if ((Test-Path $trayPs1Src) -and (Test-Path $trayBatSrc)) {
         Write-Host '    Shortcuts are created by Setup.exe (you used -FromSetupExe) - skipping the .ps1 shortcut step so there is exactly one set of shortcuts.' -ForegroundColor DarkGray
     } else {
     try {
-        New-Shortcut -Path (Join-Path $desktop 'Billet MCP Pro Tray.lnk') -Target $trayPsExe -Arguments $trayArgs -Description 'Billet MCP Pro tray app - runs the Studio bridge in the background'
-        Write-Ok 'Desktop shortcut created: Billet MCP Pro Tray'
+        New-Shortcut -Path (Join-Path $desktop 'Billet MCP Suite Tray.lnk') -Target $trayPsExe -Arguments $trayArgs -Description 'Billet MCP Suite tray app - runs the Studio bridge in the background'
+        Write-Ok 'Desktop shortcut created: Billet MCP Suite Tray'
     } catch {
         Write-Warn "Could not create the Desktop tray shortcut: $($_.Exception.Message)"
     }
     try {
         $startMenuPrograms = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'
-        New-Shortcut -Path (Join-Path $startMenuPrograms 'Billet MCP Pro Tray.lnk') -Target $trayPsExe -Arguments $trayArgs -Description 'Billet MCP Pro tray app - runs the Studio bridge in the background'
-        Write-Ok 'Start Menu shortcut created: Billet MCP Pro Tray'
+        New-Shortcut -Path (Join-Path $startMenuPrograms 'Billet MCP Suite Tray.lnk') -Target $trayPsExe -Arguments $trayArgs -Description 'Billet MCP Suite tray app - runs the Studio bridge in the background'
+        Write-Ok 'Start Menu shortcut created: Billet MCP Suite Tray'
     } catch {
         Write-Warn "Could not create the Start Menu tray shortcut: $($_.Exception.Message)"
     }
@@ -2720,9 +2730,9 @@ if ((Test-Path $trayPs1Src) -and (Test-Path $trayBatSrc)) {
     if (-not $NoStartup -and -not $FromSetupExe) {
         try {
             $startupDir = [Environment]::GetFolderPath('Startup')
-            New-Shortcut -Path (Join-Path $startupDir 'Billet MCP Pro Tray.lnk') -Target $trayPsExe -Arguments $trayArgs -Description 'Billet MCP Pro tray app - runs the Studio bridge in the background'
+            New-Shortcut -Path (Join-Path $startupDir 'Billet MCP Suite Tray.lnk') -Target $trayPsExe -Arguments $trayArgs -Description 'Billet MCP Suite tray app - runs the Studio bridge in the background'
             Write-Ok 'Added to Startup: the tray app (and server) will start when Windows starts.'
-            Write-Host '    (To stop it starting with Windows, delete "Billet MCP Pro Tray" from the Startup folder. Run this installer with -NoStartup to skip this.)' -ForegroundColor Yellow
+            Write-Host '    (To stop it starting with Windows, delete "Billet MCP Suite Tray" from the Startup folder. Run this installer with -NoStartup to skip this.)' -ForegroundColor Yellow
         } catch {
             Write-Warn "Could not add the tray app to Startup: $($_.Exception.Message)"
         }
@@ -2850,7 +2860,7 @@ NEXT STEPS (do these every time you want Muse to edit in Studio):
      "External scripting using" = Local. Save, restart Studio if it asks.
   2. Open Studio with your project loaded (for example Bay 8 Studio Miami).
   3. The tray app starts the server in the background - look for the
-     Billet MCP Pro icon in the system tray (bottom-right, by the clock).
+     Billet MCP Suite icon in the system tray (bottom-right, by the clock).
      Right-click it for Start / Stop / Restart / Show Token / Open Studio.
      Click it (or double-click) to see the status window with the token.
      No black console window is needed any more. The old Desktop
@@ -2881,7 +2891,7 @@ if (-not $NoStart) {
         $trayPsExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $trayArgs = "-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$trayPs1`""
         Start-Process -FilePath $trayPsExe -ArgumentList $trayArgs -WindowStyle Hidden
-        Write-Ok 'Tray app launched (hidden powershell.exe, no console window). Look for the Billet MCP Pro icon in the system tray (bottom-right). Right-click it and choose Show Token to get the bearer token for Muse.'
+        Write-Ok 'Tray app launched (hidden powershell.exe, no console window). Look for the Billet MCP Suite icon in the system tray (bottom-right). Right-click it and choose Show Token to get the bearer token for Muse.'
         # POST-INSTALL VERIFY (2026-12-09): wait a few seconds, then
         # check the tray process and the server on port 8000. If either
         # fails, say so with the exact numbered log path - do NOT say
@@ -2915,9 +2925,9 @@ if (-not $NoStart) {
         Start-Process -FilePath $desktopBat
         Write-Ok 'Server window launched. Look for the bearer token it prints, and send that token to Muse.'
     }
-    Write-Host '    (If you would rather start it yourself later, use the "Billet MCP Pro Tray" shortcut on the Desktop, or double-click Start-Billet-MCP-Pro.bat.)' -ForegroundColor Yellow
+    Write-Host '    (If you would rather start it yourself later, use the "Billet MCP Suite Tray" shortcut on the Desktop, or double-click Start-Billet-MCP-Pro.bat.)' -ForegroundColor Yellow
 } else {
-    Write-Host "`nServer not started (you used -NoStart). Use the 'Billet MCP Pro Tray' shortcut on the Desktop, or double-click Start-Billet-MCP-Pro.bat, when you are ready." -ForegroundColor Yellow
+    Write-Host "`nServer not started (you used -NoStart). Use the 'Billet MCP Suite Tray' shortcut on the Desktop, or double-click Start-Billet-MCP-Pro.bat, when you are ready." -ForegroundColor Yellow
 }
 
 Write-Host "`nDone. The installer is safe to run again any time." -ForegroundColor Green

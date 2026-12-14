@@ -1,4 +1,4 @@
-# Install-Billet-Virtual-Display.ps1 - Billet MCP Pro Setup v1.3.6
+# Install-Billet-Virtual-Display.ps1 - Billet MCP Suite Setup v1.3.6
 # PINNED DRIVER (verified 2026-12-10 from the GitHub Releases API +
 # the downloaded release assets - upstream publishes NO hash file,
 # so these SHA-256s were computed from the official 26.12.3 assets):
@@ -349,5 +349,5 @@ try { $monitors = @(Get-PnpDevice -Class Monitor -ErrorAction SilentlyContinue) 
 Write-VdInfo "Monitors Windows now lists: $($monitors.Count) (was 0 or 1 physical before, depending on the machine)."
 Write-VdOk 'Virtual display installed + verified: Virtual Display Driver (VDD by MTT) is present and OK. Remote Control screenshots now have a display to read even with the monitor off.'
 Write-VdInfo 'Reminder: uninstall this driver before a major GPU / chipset driver update, then reinstall it - the project warns VDD can conflict with GPU driver updates. Set the virtual display as the main display in Settings > System > Display if you want Remote Control to capture it first.'
-Write-VdInfo "To remove it later: Billet MCP Pro uninstaller (Virtual display driver section), or mcp\bridges\virtual-display\Uninstall-Billet-Virtual-Display.ps1."
+Write-VdInfo "To remove it later: Billet MCP Suite uninstaller (Virtual display driver section), or mcp\bridges\virtual-display\Uninstall-Billet-Virtual-Display.ps1."
 exit 0

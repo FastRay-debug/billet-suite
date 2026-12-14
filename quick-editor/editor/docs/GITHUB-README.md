@@ -31,8 +31,8 @@ and the editor shows up in their Studio too.
   Orange. Both now restore through one choice function.
 - **Uninstaller removes `Billet-Antivirus-Exclusions.ps1`** (shipped since
   v1.0.20, never removed) and `editor-settings.json`.
-- **Antivirus steps name the right product** — they used to say "Billet MCP Pro
-  Remote Control / Billet-MCP-Pro-Setup.exe" in the Editor's own windows.
+- **Antivirus steps name the right product** — they used to say "Billet MCP Suite
+  Remote Control / Billet-MCP-Suite-Setup.exe" in the Editor's own windows.
 - **Finish-page start checkbox is readable** — it is a BUTTON-class control,
   so Windows visual styles drew its text black on the dark page (same bug as
   Pro v1.3.6). It is now unthemed and recoloured light-on-dark, and the finish

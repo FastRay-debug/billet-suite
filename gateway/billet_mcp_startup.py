@@ -1,5 +1,5 @@
 # Billet MCP Gateway - Blender startup safety net (v0.3.0)
-# Installed by Billet MCP Pro Setup v1.3.5 into every Blender version's
+# Installed by Billet MCP Suite Setup v1.3.5 into every Blender version's
 #   %APPDATA%\Blender Foundation\Blender\<major.minor>\scripts\startup\
 # Purpose: if the Billet MCP Gateway add-on ever ends up disabled (fresh
 # Blender version, userpref overwritten by a running Blender that was

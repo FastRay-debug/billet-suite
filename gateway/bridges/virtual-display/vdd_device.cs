@@ -1,4 +1,4 @@
-// vdd_device.cs - Billet MCP Pro virtual display installer helper.
+// vdd_device.cs - Billet MCP Suite virtual display installer helper.
 // Tiny devcon equivalent for ONE job: create / remove the Root\MttVDD
 // device node for the VirtualDrivers Virtual Display Driver.
 // WHY THIS EXISTS: pnputil /add-driver only puts a driver package in

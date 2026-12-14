@@ -55,7 +55,7 @@ def post(path, body, token="t" * 40):
     return r.status, data
 
 
-screen = {"under": "Billet MCP Pro Setup", "front": "Billet MCP Pro Setup"}
+screen = {"under": "Billet MCP Suite Setup", "front": "Billet MCP Suite Setup"}
 S.window_title_at = lambda x, y: screen["under"]
 S.foreground_title = lambda: screen["front"]
 

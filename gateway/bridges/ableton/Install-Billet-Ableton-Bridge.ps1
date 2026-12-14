@@ -1,6 +1,6 @@
 # Install-Billet-Ableton-Bridge.ps1 - Billet Audio Works
 # Installs the Ableton Live Remote Script (BilletMCPGateway) on the tower.
-# Run by Billet-Pro-Setup.exe when "Ableton Live" is ticked.
+# Run by Billet-MCP-Suite-Setup.exe when "Ableton Live" is ticked.
 # Can also be run by hand from the bridge folder:
 #   powershell -ExecutionPolicy Bypass -File Install-Billet-Ableton-Bridge.ps1
 #

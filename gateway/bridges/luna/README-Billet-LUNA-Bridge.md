@@ -75,7 +75,7 @@ Every endpoint returns `{"ok": true, ...}` or `{"ok": false, "error": "<code>", 
 
 ## How to use it on the tower (Fast)
 
-1. Install Billet MCP Pro, tick **LUNA Bridge** on the Components page (it is a real component now, not greyed-out).
+1. Install Billet MCP Suite, tick **LUNA Bridge** on the Components page (it is a real component now, not greyed-out).
 2. Open LUNA 3.1.2+ and a session.
 3. Add Ons > Windows > **Billet LUNA Bridge** — it should be listed and open. If it is not there, run `Install-Billet-LUNA-Addon.ps1` (in the installed `mcp\bridges\luna\` folder) or double-click `Billet-LUNA-Bridge.lunaaddon`.
 4. Start the bridge server: run `Start-Billet-LUNA-Bridge.ps1` (same folder). It logs to `%LOCALAPPDATA%\Billet Audio Works\MCP\logs\luna-bridge-*.log`.

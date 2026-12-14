@@ -1,4 +1,4 @@
-# Start-After-Install.ps1 - Billet MCP Pro Setup v1.3.5
+# Start-After-Install.ps1 - Billet MCP Suite Setup v1.3.5
 # v1.3.5 GATEWAY START (2026-12-10, Fast: "so fix it!" - the gateway on 8001 was never running): the gateway start now POLLS port 8001 for up to 60 s (Python startup is slow - the old single check after 2 s cried failure on a healthy start) and, on a real failure, logs the REAL reason from the gateway error log instead of "not answering yet". Same poll for Remote Control on 8002 (30 s). Get-AntivirusHint is top-level now (it used to be defined INSIDE Ensure-GatewayToken, so calling it first would fail). Start-HiddenPs prefers 64-bit PowerShell via Sysnative.
 # v1.3.5: bridge port is read from the registry / bridge-port.txt (default 8000) and used for the bridge start check + log.
 # TOP RULE (2026-12-10, Fast, voice call): this software must NEVER get stuck, die, or do anything weird.
@@ -7,13 +7,13 @@
 # never die silently, never pretend success. Every service that dies gets a watchdog / restart attempt +
 # a clear tray status + log. If something fails, say why plainly and keep going / offer a way forward.
 # v1.3.1: -Silent switch (silent installs call this from NSI StartAfterInstallSilent). The token here is
-# the SHARED Billet MCP Pro / Remote Control token: generated once if missing, so Remote Control works
+# the SHARED Billet MCP Suite / Remote Control token: generated once if missing, so Remote Control works
 # STANDALONE with no gateway installed, and shares the token when the gateway IS installed.
-# Called by the finish page of Billet-MCP-Pro-Setup.exe, ONLY when the
+# Called by the finish page of Billet-MCP-Suite-Setup.exe, ONLY when the
 # matching box was ticked (both boxes are CHECKED by default, untick to skip).
-#   -StartRemote: starts Billet MCP Pro Remote Control (port 8002).
+#   -StartRemote: starts Billet MCP Suite Remote Control (port 8002).
 #   -StartServer: starts Billet MCP Gateway (port 8001) AND the
-#   Billet MCP Pro bridge (configured port, default 8000) if installed.
+#   Billet MCP Suite bridge (configured port, default 8000) if installed.
 # Never fails the install: every step is try/catch, everything is logged
 # to logs\finish-start.log, and this script always exits 0. Never shows
 # a pop-up, never waits for input, never logs a token value. If the
@@ -90,7 +90,7 @@ function Get-BilletAntivirusExclusionSteps {
     # these same folders with Open folder / Copy path buttons, so the
     # user pastes the path instead of typing it.
     $folders = Get-BilletAntivirusExclusionFolders
-    return 'To whitelist the Billet folders yourself: open Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder, and add these two folders: ' + ($folders -join ' and ') + '. (Tip: right-click the Billet tray icon > Antivirus exclusions... > Copy path, then paste it straight into the exclusion dialog - no typing.) Then restart Billet MCP Pro Remote Control from the tray, or re-run Billet-MCP-Pro-Setup.exe.'
+    return 'To whitelist the Billet folders yourself: open Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder, and add these two folders: ' + ($folders -join ' and ') + '. (Tip: right-click the Billet tray icon > Antivirus exclusions... > Copy path, then paste it straight into the exclusion dialog - no typing.) Then restart Billet MCP Suite Remote Control from the tray, or re-run Billet-MCP-Suite-Setup.exe.'
 }
 function Test-BilletIsAdmin {
     try {
@@ -151,7 +151,7 @@ function Get-AntivirusHint {
         }
     } catch { }
     if ($why.Count -eq 0) { return '' }
-    return 'ANTIVIRUS SUSPECTED: ' + ($why -join '; ') + '. False positive - whitelist ' + $bridgeRoot + ' and ' + (Join-Path $env:LOCALAPPDATA 'Billet Audio Works') + ' in Windows Security > Virus and threat protection > Exclusions, then run Billet-MCP-Pro-Setup.exe again (or restore from Protection history > Quarantine).'
+    return 'ANTIVIRUS SUSPECTED: ' + ($why -join '; ') + '. False positive - whitelist ' + $bridgeRoot + ' and ' + (Join-Path $env:LOCALAPPDATA 'Billet Audio Works') + ' in Windows Security > Virus and threat protection > Exclusions, then run Billet-MCP-Suite-Setup.exe again (or restore from Protection history > Quarantine).'
 }
 
 
@@ -188,7 +188,7 @@ function Get-GatewayFailureReason {
 }
 
 function Ensure-GatewayToken {
-    # Billet MCP Pro fixed token, generated once, reused after that.
+    # Billet MCP Suite fixed token, generated once, reused after that.
     $root = $null
     if ($env:LOCALAPPDATA) { $root = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\MCP' }
     if (-not $root) { Log 'Token: LOCALAPPDATA missing, cannot check token file.'; return $false }
@@ -196,7 +196,7 @@ function Ensure-GatewayToken {
     try {
         if (Test-Path $tokenFile) {
             $len = (Get-Item $tokenFile).Length
-            if ($len -ge 20) { Log "Token: Billet MCP Pro fixed token already exists ($len chars) - reused, never regenerated, never logged."; return $true }
+            if ($len -ge 20) { Log "Token: Billet MCP Suite fixed token already exists ($len chars) - reused, never regenerated, never logged."; return $true }
             Log "Token: existing token file is too short ($len chars) - regenerating it."
         }
         New-Item -ItemType Directory -Force -Path $root | Out-Null
@@ -205,7 +205,7 @@ function Ensure-GatewayToken {
         $token = [Convert]::ToBase64String($bytes) -replace '[+/=]',''
         $token | Set-Content -Path $tokenFile -Encoding ascii -NoNewline
         try { icacls $tokenFile /inheritance:r /grant:r "$env:USERNAME:(R,W)" | Out-Null } catch { }
-        Log 'Token: Billet MCP Pro fixed token GENERATED once (stored only in the token file, user-only). Send it to Muse once from the tray.'
+        Log 'Token: Billet MCP Suite fixed token GENERATED once (stored only in the token file, user-only). Send it to Muse once from the tray.'
         return $true
     } catch {
         Log "Token: FAILED to check/generate token: $($_.Exception.Message) - server/remote start will still be tried, it may fail without a token."
@@ -281,7 +281,7 @@ if ($StartRemote) {
     else {
         Ensure-GatewayToken | Out-Null
         Start-HiddenPs $remoteScript @('-By','Installer','-NonInteractive') | Out-Null
-        if (Wait-ForPort -Port 8002 -TimeoutSeconds 30) { Log 'Remote Control: answering on port 8002 after start.' } else { Log 'Remote Control: started, but port 8002 is NOT answering after 30 s - check mcp\logs\remote-*.log, or start it from the tray (tray menu > Billet MCP Pro Remote Control - Start).'; $avHint = Get-AntivirusHint; if ($avHint) { Log $avHint } }
+        if (Wait-ForPort -Port 8002 -TimeoutSeconds 30) { Log 'Remote Control: answering on port 8002 after start.' } else { Log 'Remote Control: started, but port 8002 is NOT answering after 30 s - check mcp\logs\remote-*.log, or start it from the tray (tray menu > Billet MCP Suite Remote Control - Start).'; $avHint = Get-AntivirusHint; if ($avHint) { Log $avHint } }
     }
 }
 if ($StartServer) {
@@ -296,7 +296,7 @@ if ($StartServer) {
             else {
                 $reason = Get-GatewayFailureReason
                 Log "Gateway: FAILED to answer on port 8001 after 60 s. Real reason: $reason"
-                Log 'Gateway: start it by hand to see the error live: mcp\Start-Billet-MCP.ps1 (it logs the reason), or tray menu > Billet MCP Pro Gateway - Start. If the reason mentions the port being in use, close the old black gateway window (or stop python.exe on port 8001 in Task Manager) and try again.'
+                Log 'Gateway: start it by hand to see the error live: mcp\Start-Billet-MCP.ps1 (it logs the reason), or tray menu > Billet MCP Suite Gateway - Start. If the reason mentions the port being in use, close the old black gateway window (or stop python.exe on port 8001 in Task Manager) and try again.'
                 $avHint = Get-AntivirusHint; if ($avHint) { Log $avHint }
             }
         }
@@ -304,7 +304,7 @@ if ($StartServer) {
     $tray = Join-Path $installDir 'Billet-MCP-Pro-Tray.ps1'
     if (Test-Path $tray) {
         if (Test-Port $script:BridgePort) { Log "Bridge: already answering on port $($script:BridgePort) - using it, not starting a second copy." }
-        else { Start-HiddenPs $tray @() | Out-Null; Log "Bridge: tray started (it starts the Billet MCP Pro server on port $($script:BridgePort) in the background)." }
+        else { Start-HiddenPs $tray @() | Out-Null; Log "Bridge: tray started (it starts the Billet MCP Suite server on port $($script:BridgePort) in the background)." }
     } else { Log "Bridge: tray not installed (Billet-MCP-Pro-Tray.ps1 missing) - skipped, nothing started for port $($script:BridgePort)." }
 }
 Log '--- Start-After-Install done (exit 0, never fails the install) ---'

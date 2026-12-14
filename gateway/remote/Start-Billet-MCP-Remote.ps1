@@ -1,9 +1,9 @@
-# Start-Billet-MCP-Remote.ps1 - Billet MCP Pro Remote Control launcher (tower)
-# Starts the Billet MCP Pro Remote Control server on port 8002:
+# Start-Billet-MCP-Remote.ps1 - Billet MCP Suite Remote Control launcher (tower)
+# Starts the Billet MCP Suite Remote Control server on port 8002:
 # click agent + live screen (near-live stills), Tailscale only.
 #
-# NOT Billet MCP Pro. Billet MCP Pro is the Studio bridge on port 8000.
-# This is Billet MCP Pro Remote Control, port 8002, and it reuses the
+# NOT Billet MCP Suite. Billet MCP Suite is the Studio bridge on port 8000.
+# This is Billet MCP Suite Remote Control, port 8002, and it reuses the
 # Billet MCP Gateway fixed token - it never generates a token of its own.
 # STANDALONE (v1.3.1): no gateway needed. If there is no token yet,
 # this launcher generates the fixed token once (same method as the
@@ -45,7 +45,7 @@ function Get-BilletAntivirusExclusionSteps {
     # these same folders with Open folder / Copy path buttons, so the
     # user pastes the path instead of typing it.
     $folders = Get-BilletAntivirusExclusionFolders
-    return 'To whitelist the Billet folders yourself: open Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder, and add these two folders: ' + ($folders -join ' and ') + '. (Tip: right-click the Billet tray icon > Antivirus exclusions... > Copy path, then paste it straight into the exclusion dialog - no typing.) Then restart Billet MCP Pro Remote Control from the tray, or re-run Billet-MCP-Pro-Setup.exe.'
+    return 'To whitelist the Billet folders yourself: open Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder, and add these two folders: ' + ($folders -join ' and ') + '. (Tip: right-click the Billet tray icon > Antivirus exclusions... > Copy path, then paste it straight into the exclusion dialog - no typing.) Then restart Billet MCP Suite Remote Control from the tray, or re-run Billet-MCP-Suite-Setup.exe.'
 }
 function Test-BilletIsAdmin {
     try {
@@ -78,11 +78,11 @@ function Add-BilletAntivirusExclusions {
 function Write-RemoteState($Status, $ByName, $Via) {
     # Last on/off change: status, who, when. Never a token.
     try {
-        $state = @{ product = 'Billet MCP Pro Remote Control'; status = $Status; by = $ByName; via = $Via; at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json -Compress
+        $state = @{ product = 'Billet MCP Suite Remote Control'; status = $Status; by = $ByName; via = $Via; at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json -Compress
         Set-Content -Path (Join-Path $LogDir 'remote-state.json') -Value $state -Encoding ascii
     } catch { }
 }
-Log 'Billet MCP Pro Remote Control launcher - Remote Control, NOT the Billet MCP Gateway'
+Log 'Billet MCP Suite Remote Control launcher - Remote Control, NOT the Billet MCP Gateway'
 $script:avExclusionResult = Add-BilletAntivirusExclusions
 Log "Antivirus exclusions: $script:avExclusionResult"
 if ($script:avExclusionResult -ne 'added') { Log "Antivirus exclusions not added automatically: $(Get-BilletAntivirusExclusionSteps)" }
@@ -124,7 +124,7 @@ if (-not $python) {
     }
 }
 if (-not $python) {
-    Log 'FAIL: no Python found. Install Python 3.12+ from python.org, or run Billet-Pro-Setup.exe (it downloads Python if missing).'
+    Log 'FAIL: no Python found. Install Python 3.12+ from python.org, or run Billet-MCP-Suite-Setup.exe (it downloads Python if missing).'
     if (-not $NonInteractive) { Read-Host 'Press Enter to close' }; exit 1
 }
 Log "Python: $python"
@@ -133,7 +133,7 @@ $Server = Join-Path $PSScriptRoot 'billet_remote_server.py'
 if (-not (Test-Path $Server)) { $Server = Join-Path $Root 'remote\billet_remote_server.py' }
 if (-not (Test-Path $Server)) {
     Log "FAIL: billet_remote_server.py not found next to this script or in $Root\remote"
-    Log 'Fallback: tick Billet MCP Pro Remote Control in Billet-Pro-Setup.exe, then re-run.'
+    Log 'Fallback: tick Billet MCP Suite Remote Control in Billet-MCP-Suite-Setup.exe, then re-run.'
     if (-not $NonInteractive) { Read-Host 'Press Enter to close' }; exit 1
 }
 

@@ -108,14 +108,14 @@ If anything Billet gets stuck: one button / one key kills everything Billet and 
 | Editor GUI | Red **KILL SWITCH** button at the top, always visible |
 | Editor hotkey | **Ctrl+Shift+K** |
 | Start Menu | **Billet Kill Switch** shortcut (works even when the UI is frozen) |
-| Tray | Billet MCP Pro tray right-click > **Kill Switch — kill all Billet + restart clean** (tray v1.0.3) |
+| Tray | Billet MCP Suite tray right-click > **Kill Switch — kill all Billet + restart clean** (tray v1.0.3) |
 | Direct | Run `Billet-Kill-Switch.ps1` — needs no GUI at all |
 
 ### Exact processes it kills (command-line match, never bare process names)
 | Process | Match |
 |---|---|
 | Billet Quick Editor GUI, all copies | `powershell.exe` running `BilletQuickEditor.ps1` |
-| Billet MCP Pro tray, all copies | `powershell.exe` running `Billet-MCP-Pro-Tray.ps1` |
+| Billet MCP Suite tray, all copies | `powershell.exe` running `Billet-MCP-Pro-Tray.ps1` |
 | MCP server | `python.exe` / `pythonw.exe` running `server.py` under `davinci-resolve-mcp` |
 | Editor engine runs | `python.exe` / `pythonw.exe` running `BilletQuickEditor-Engine.py` |
 

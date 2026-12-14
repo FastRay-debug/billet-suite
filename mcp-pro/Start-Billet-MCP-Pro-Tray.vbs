@@ -1,4 +1,4 @@
-' Start-Billet-MCP-Pro-Tray.vbs - hidden launcher for the Billet MCP Pro tray.
+' Start-Billet-MCP-Pro-Tray.vbs - hidden launcher for the Billet MCP Suite tray.
 ' v1.0.2: launches powershell.exe with -WindowStyle Hidden via WScript,
 ' so NO console window exists at all - nothing appears in Alt-Tab and
 ' no black/minimized window piles up. wscript returns immediately.

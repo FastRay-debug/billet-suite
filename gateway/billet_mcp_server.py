@@ -36,10 +36,10 @@ next to the gateway, so the tray icon and the floating tachometer
 can light up while background work is running (billet_activity).
 
 Studio is a passthrough to the existing davinci-resolve-mcp on the
-configured Billet MCP Pro bridge port (default 8000, see get_bridge_port).
+configured Billet MCP Suite bridge port (default 8000, see get_bridge_port).
 
-Remote Control (Billet MCP Pro Remote Control, port 8002) is a
-separate service - NOT Billet MCP Pro, NOT this gateway. The remote_*
+Remote Control (Billet MCP Suite Remote Control, port 8002) is a
+separate service - NOT Billet MCP Suite, NOT this gateway. The remote_*
 tools below proxy to it on 127.0.0.1:8002 on the tower, so Muse can
 click on the tower and see its screen (near-live stills, 1-5 fps,
 not true video) through the gateway. They return honest ok:false
@@ -115,9 +115,9 @@ _APP_DOWNLOADS = {
 # plainly (setup_step / fix), never list the app as "supported" with
 # the step hidden. Config setup_step wins when present.
 _APP_SETUP_STEPS = {
-    "studio": "Open Studio — the Billet MCP Pro bridge on port 8000 (configurable) must be running; see the Billet MCP Pro tray Test Connection.",
+    "studio": "Open Studio — the Billet MCP Suite bridge on port 8000 (configurable) must be running; see the Billet MCP Suite tray Test Connection.",
     "blender": "Open Blender once — the Billet MCP add-on v0.3.0 auto-starts its 127.0.0.1:9877 server on open. If it is not installed, run blender_fix_addon (tray: Fix Blender add-on).",
-    "comfyui": "ComfyUI must listen on port 8188 (Billet MCP Pro uses 8000, the gateway 8001). If Comfy Desktop shows 'Port already in use', run the Billet-Fix-ComfyUI-Port-8188 script.",
+    "comfyui": "ComfyUI must listen on port 8188 (Billet MCP Suite uses 8000, the gateway 8001). If Comfy Desktop shows 'Port already in use', run the Billet-Fix-ComfyUI-Port-8188 script.",
     "luna": "Install the Billet LUNA Add On from the existing LUNA Builder SDK (installer LUNA component — the SDK is already on the tower, never re-download it), open LUNA 3.1.2+ with a session, open Add Ons > Windows > Billet LUNA Bridge, then start bridges/luna/Start-Billet-LUNA-Bridge.ps1 (Node 22+).",
     "protools": "ONE-TIME: free Avid developer signup + PTSL certificate at https://developer.avid.com/scripting — install the certificate on the tower, then open Pro Tools. Pro Tools launch also needs admin (elevation): if launch says elevation_required, use app_launch_admin (tray: Launch app as admin).",
     "ableton": "Install the Billet Remote Script (bridges/ableton/device_BilletMCPGateway.py) in Live's Remote Scripts, then in Live Preferences > Link / Tempo / MIDI select BilletMCPGateway as the Control Surface, then open Live.",
@@ -1119,7 +1119,7 @@ _PS_UXP_FILE = "billet_photoshop_uxp.psjs"
 # dispatches (defined here, above _ADOBE_INSTALL_STEP, because that
 # table references _PREMIERE_INSTALL_STEP).
 _FL_INSTALL_STEP = (
-    "Install the FL Studio bridge first: run Billet-Pro-Setup.exe with "
+    "Install the FL Studio bridge first: run Billet-MCP-Suite-Setup.exe with "
     "the FL Studio component ticked (it copies device_BilletMCPGateway.py "
     "into FL's Settings\\Hardware\\BilletMCPGateway\\ and "
     "Billet_PianoRoll.pyscript into the Piano roll scripts folder, and "
@@ -1129,7 +1129,7 @@ _FL_INSTALL_STEP = (
     "BilletMCPGateway; restart FL Studio. See "
     "bridges/flstudio/LOOPMIDI_SETUP.md.")
 _PREMIERE_INSTALL_STEP = (
-    "Install the Premiere bridge first: run Billet-Pro-Setup.exe with "
+    "Install the Premiere bridge first: run Billet-MCP-Suite-Setup.exe with "
     "the Premiere Pro component ticked (it copies the Billet Premiere "
     "CEP panel into %APPDATA%\\Adobe\\CEP\\extensions\\"
     "com.billetaudioworks.premiere\\ and sets PlayerDebugMode for the "
@@ -1156,8 +1156,8 @@ _PS_ACTION_MAP = {
     "export": "export", "batch_export": "batch_export",
 }
 _ADOBE_INSTALL_STEP = {
-    "aftereffects": "Install the bridge first: run Billet-Pro-Setup.exe with the After Effects component ticked (it copies the bridge files and finds AfterFX.exe). Then in After Effects: Edit > Preferences > Scripting & Expressions > turn ON 'Allow Scripts to Write Files and Access Network', open After Effects with a project, and try again.",
-    "photoshop": "Install the bridge first: run Billet-Pro-Setup.exe with the Photoshop component ticked (it copies the bridge files and finds Photoshop.exe). Then open Photoshop and try again. Generative Fill also needs the UXP bridge loaded (UXP Developer Tool > load billet_photoshop_uxp.psjs) plus Creative Cloud sign-in and Firefly credits.",
+    "aftereffects": "Install the bridge first: run Billet-MCP-Suite-Setup.exe with the After Effects component ticked (it copies the bridge files and finds AfterFX.exe). Then in After Effects: Edit > Preferences > Scripting & Expressions > turn ON 'Allow Scripts to Write Files and Access Network', open After Effects with a project, and try again.",
+    "photoshop": "Install the bridge first: run Billet-MCP-Suite-Setup.exe with the Photoshop component ticked (it copies the bridge files and finds Photoshop.exe). Then open Photoshop and try again. Generative Fill also needs the UXP bridge loaded (UXP Developer Tool > load billet_photoshop_uxp.psjs) plus Creative Cloud sign-in and Firefly credits.",
     "premiere": _PREMIERE_INSTALL_STEP,
 }
 if BP.IS_MAC:
@@ -2755,7 +2755,7 @@ def _blender_fix_addon(cfg):
     if script is None:
         return {"ok": False, "error": "Install-Billet-Blender-Addon.ps1 "
                 "not found (checked: " + "; ".join(str(c) for c in cands) +
-                "). Re-run Billet-MCP-Pro-Setup.exe with the Blender "
+                "). Re-run Billet-MCP-Suite-Setup.exe with the Blender "
                 "add-on ticked, or run the script from the tray: "
                 "Fix Blender add-on."}
     if sys.platform != "win32":
@@ -2936,7 +2936,7 @@ def _virtual_display_fix(cfg):
     if script is None:
         return {"ok": False, "error": "Install-Billet-Virtual-Display.ps1 "
                 "not found (checked: " + "; ".join(str(c) for c in cands) +
-                "). Re-run Billet-MCP-Pro-Setup.exe with the Virtual "
+                "). Re-run Billet-MCP-Suite-Setup.exe with the Virtual "
                 "display driver ticked, or use the tray: Install virtual "
                 "display driver."}
     if sys.platform != "win32":
@@ -3123,7 +3123,7 @@ def _ollama_review_file(cfg, args):
                                   timeout=args.get("timeout"))
 
 
-# v1.3.5 BRIDGE PORT: the Billet MCP Pro bridge port is configurable
+# v1.3.5 BRIDGE PORT: the Billet MCP Suite bridge port is configurable
 # (default 8000). The installer / tray save it to the registry and to
 # bridge-port.txt in %LOCALAPPDATA%\Billet Audio Works\Billet Pro.
 # The gateway reads it at runtime so resolve_passthrough always dials
@@ -3358,7 +3358,7 @@ def get_bridge_port(cfg):
         return config_port
     if 1024 <= port <= 65535 and port not in BRIDGE_PORT_RESERVED:
         return port
-    print(f"WARNING: configured Billet MCP Pro bridge port {port} is invalid "
+    print(f"WARNING: configured Billet MCP Suite bridge port {port} is invalid "
           f"or reserved - using the config port {config_port} instead.",
           flush=True)
     return config_port
@@ -3485,14 +3485,14 @@ def resolve_passthrough(cfg, tool, arguments, timeout=60):
                 raise
         raise last
     except Exception as exc:
-        return {"ok": False, "error": f"Billet MCP Pro passthrough failed "
+        return {"ok": False, "error": f"Billet MCP Suite passthrough failed "
                 f"({url}): {exc}. Is the Studio bridge running on port "
                 f"{r.get('port', 8000)}? (Default 8000 - the tray status window "
                 f"shows the current bridge port.)"}
 
 
 # ---------------------------------------------------------------- remote
-# Billet MCP Pro Remote Control (port 8002) proxy. Default OFF.
+# Billet MCP Suite Remote Control (port 8002) proxy. Default OFF.
 # On/off works for BOTH Fast and Muse: Fast turns it on/off locally
 # (tray / Start Menu / Kill Switch); Muse turns it OFF any time via
 # remote_stop (POST /api/shutdown) and ON via remote_start while this
@@ -3521,7 +3521,7 @@ def _remote_call(cfg, method, path, body=None, timeout=30, raw=False):
             return {"ok": False, "error": "Remote Control HTTP %d" % exc.code}
     except Exception as exc:
         return {"ok": False,
-                "error": "Billet MCP Pro Remote Control is not running "
+                "error": "Billet MCP Suite Remote Control is not running "
                 "(port %d): %s. Start it with %s, then try again."
                 % (port, exc, "the Billet menu (Remote Control: On) or remote_start" if BP.IS_MAC
                    else "mcp\\remote\\Start-Billet-MCP-Remote.ps1, or the tray toggle")}
@@ -3532,7 +3532,7 @@ def _remote_start(cfg):
     res = _remote_call(cfg, "POST", "/api/status", {})
     if res.get("ok"):
         return {"ok": True, "already_on": True,
-                "note": "Billet MCP Pro Remote Control is already running."}
+                "note": "Billet MCP Suite Remote Control is already running."}
     if BP.IS_MAC:
         return _remote_start_mac(cfg)
     if os.name != "nt":
@@ -3558,7 +3558,7 @@ def _remote_start(cfg):
         res = _remote_call(cfg, "POST", "/api/status", {})
         if res.get("ok"):
             return {"ok": True, "started_by": "Muse", "via": "gateway",
-                    "note": "Billet MCP Pro Remote Control is now ON. "
+                    "note": "Billet MCP Suite Remote Control is now ON. "
                     "Turn it off with remote_stop, the tray, or Kill Switch."}
     return {"ok": False, "error": "remote_start ran but Remote Control "
             "did not answer on port 8002 after 20 seconds - check "
@@ -3597,7 +3597,7 @@ def _remote_dispatch(cfg, name, args):
         if res.get("ok"):
             return res
         return {"ok": False, "already_off": True,
-                "error": "Billet MCP Pro Remote Control is not running "
+                "error": "Billet MCP Suite Remote Control is not running "
                 "(nothing to stop). Turn it on locally, or with "
                 "remote_start while the gateway is up.",
                 "detail": res.get("error", "")}
@@ -3799,7 +3799,7 @@ def _passwords_status(cfg):
         st_source, st_status = "none", "missing"
     entries.append({
         "connection": "studio",
-        "what_for": "Billet MCP Pro bridge (Studio, port 8000) — the fixed token Muse sends to drive Studio. Status only: the value is never shown.",
+        "what_for": "Billet MCP Suite bridge (Studio, port 8000) — the fixed token Muse sends to drive Studio. Status only: the value is never shown.",
         "status": st_status,
         "source": st_source,
         "how_to_set": "The installer / tray generates the fixed token once and stores it in the token file. Tray: Show Token / Regenerate Token. Send it to Muse ONCE.",
@@ -4213,9 +4213,9 @@ def call_tool(cfg, name, args):
             return {"ok": False, "app": app, "error": "app already running; opening a file into a running app needs that app's bridge (Blender: blender_open_blend). Use app_launch to start it, or open the file in the app itself.",
                     "path": path}
         return status
-    # --- Billet MCP Pro Remote Control (port 8002) ---
+    # --- Billet MCP Suite Remote Control (port 8002) ---
     # Proxies to the Remote Control service on 127.0.0.1:8002 on the
-    # tower. Remote Control is a separate service, NOT Billet MCP Pro
+    # tower. Remote Control is a separate service, NOT Billet MCP Suite
     # (port 8000) and NOT this gateway (port 8001). It only runs when
     # Fast turns it on. Every call returns honest ok:false when it is
     # not running - never a fake click or a fake screenshot.
@@ -4410,10 +4410,10 @@ def main():
         (DATA / "jobs").mkdir(parents=True, exist_ok=True)
     except Exception:
         pass
-    # v1.3.5: resolve the configured Billet MCP Pro bridge port once, so
+    # v1.3.5: resolve the configured Billet MCP Suite bridge port once, so
     # every resolve_passthrough call dials the port the bridge is on.
     cfg.setdefault("studio", {})["port"] = get_bridge_port(cfg)
-    print(f"Billet MCP Pro bridge port: {cfg['studio']['port']} (default 8000)",
+    print(f"Billet MCP Suite bridge port: {cfg['studio']['port']} (default 8000)",
           flush=True)
     for _line in apply_local_overrides(cfg):
         print(_line, flush=True)

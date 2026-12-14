@@ -1,6 +1,7 @@
 ; Billet-Quick-Editor-Setup.nsi
 ; ============================================================
 ; Billet Audio Works - Professional Video Editor for Studio
+; Version 1.0.27 (2026-12-14, Fast): the Editor is its OWN program - the Billet MCP Gateway section is gone (the gateway ships only in Billet MCP Suite Setup); FFmpeg ships INSIDE the installer (bundled\ffmpeg-release-essentials.zip, gyan.dev, sha256-checked at build) so editing / beat detection works on a fresh PC with no download; built with the real tower art (Look A Gunmetal Orange) and the 50-file Effects pack.
 ; Version 1.0.26 (2026-12-14, T-006 pitfall audit on the Muse-Claude bridge): CLEAN UP built into the installer - third Start-page button "Clean Up..." plus a Start Menu shortcut run Billet-Editor-Cleanup.ps1 (ported from MCP Pro v1.3.12): lists leftovers from earlier or failed installs (temp logs, cancelled-install markers, stale install-pid, old install logs, old backups, broken Editor shortcuts, orphaned uninstall entries, Billet Fusion templates / scripts / LUTs left in Studio after the Editor is gone), then "Remove leftovers" or "Remove everything" (stop the Editor, run uninstall.exe, sweep what is left). Only Editor files - MCP Pro / Suite / AI Stems untouched. Stale version stamps fixed (bootstrap log said v1.0.24, Run-Billet-Silent-Install expected 1.0.21). Source only - no EXE built.
 ; Version 1.0.25 (2026-12-10, Fast hard correction: build the look OUT OF the 3D parts, Skin 1 only):
 ;   GUI frames are assembled from real library parts in Blender (Billet-GUI-Frames-Build.py) and
@@ -19,8 +20,8 @@
 ;   after a restart; now restores through Set-SkinChoice (both synced).
 ;   (4) Uninstaller never deleted Billet-Antivirus-Exclusions.ps1 (shipped
 ;   since v1.0.20) or editor-settings.json - both deleted now.
-;   (5) Antivirus steps text named the wrong product (Billet MCP Pro
-;   Remote Control / Billet-MCP-Pro-Setup.exe) in both .ps1 files - now
+;   (5) Antivirus steps text named the wrong product (Billet MCP Suite
+;   Remote Control / Billet-MCP-Suite-Setup.exe) in both .ps1 files - now
 ;   Billet Quick Editor / Billet-Quick-Editor-Setup.exe. (6) Stale footer
 ;   text in the editor GUI (21.0.2.4 limits) updated to verified 21.2.1.7.
 ;   The v1.0.21 antivirus-exclusions call fix (call moved after the
@@ -29,26 +30,26 @@
 ;   was already in Install-Billet-Editor.ps1 source - this is the version
 ;   that ships it. Version bumped everywhere (VI, DisplayVersion,
 ;   registry, welcome/start pages, pre-launch log, mode-flags.json).
-; Version 1.0.18 (2026-12-10): CLOBBERED-REGISTER ABORT - v1.0.17 STILL aborted after exit 0, even though TrimCRLF made the code read "[0] length 1". ROOT CAUSE (proven by tracing the code, and by Billet MCP Pro v1.3.2 which already learned this lesson): the exit code lived in scratch register $R1, and pollAfter calls GetLatestLogPath BETWEEN the "[0] length 1" DetailPrint and the ${If} $R1 != "0" test. GetLatestLogPath calls TrimCRLF, whose own comment says it "Uses $R0/$R1 only - callers must not rely on those across the call" - TrimCRLF leaves $R1 = the last character of the log filename ("g" from "install-001.log"). So the test became "g" != "0" = TRUE, the "installer stopped" box fired, OpenInstallLog ran Notepad, then Abort showed "Installation Aborted" - after a fully successful install. FIX (same as Billet MCP Pro v1.3.2): the exit code now lives in named Var $EditorExitCode, never in scratch $R1, through pollDone / pollAfter / timeout. Belt and braces: GetLatestLogPath now Push/Pop-preserves $R0 and $R1 around its TrimCRLF call, so no caller can be clobbered by it again.
+; Version 1.0.18 (2026-12-10): CLOBBERED-REGISTER ABORT - v1.0.17 STILL aborted after exit 0, even though TrimCRLF made the code read "[0] length 1". ROOT CAUSE (proven by tracing the code, and by Billet MCP Suite v1.3.2 which already learned this lesson): the exit code lived in scratch register $R1, and pollAfter calls GetLatestLogPath BETWEEN the "[0] length 1" DetailPrint and the ${If} $R1 != "0" test. GetLatestLogPath calls TrimCRLF, whose own comment says it "Uses $R0/$R1 only - callers must not rely on those across the call" - TrimCRLF leaves $R1 = the last character of the log filename ("g" from "install-001.log"). So the test became "g" != "0" = TRUE, the "installer stopped" box fired, OpenInstallLog ran Notepad, then Abort showed "Installation Aborted" - after a fully successful install. FIX (same as Billet MCP Suite v1.3.2): the exit code now lives in named Var $EditorExitCode, never in scratch $R1, through pollDone / pollAfter / timeout. Belt and braces: GetLatestLogPath now Push/Pop-preserves $R0 and $R1 around its TrimCRLF call, so no caller can be clobbered by it again.
 ; Version 1.0.20 (2026-12-10): ANTIVIRUS EXCLUSIONS (Fast: "need to tell users to do that also or do it automatically" + "open the folders directly also so user can copy paste directory") - the installer now tries Add-MpPreference -ExclusionPath for both Billet folders automatically (admin + Defender on, best effort, logged, never fails the install) and logs the plain manual steps when it could not; Billet-Antivirus-Exclusions.ps1 ships with the install and shows both folder paths with Open folder + Copy path buttons.
 ; Version 1.0.20 (2026-12-10, continued): NEW ORANGE 3D B ICON - Fast made a new thumbnail (chrome 3D B, glowing orange ring / inner glow on dark gunmetal) and asked for it as the Editor icon. Converted to branding\billet-quick-editor-b.ico (16/32/48/256) + .png; installer icon, uninstall icon, DisplayIcon and the Editor Desktop / Start Menu / Startup shortcuts now use it. The approved knob-B dial (branding\billet.ico + knob-b webp) is KEPT and still ships; the Kill Switch shortcut keeps it. The editor window itself now shows the new B icon too (BilletQuickEditor.ps1 loads branding\billet-quick-editor-b.png, guarded).
 ; Version 1.0.20 (2026-12-10, continued): NO PLAIN LOOK (Fast: "don't give me that plain look again! make sure it's right"). Proven in the MUI2 source on this machine: MUI_TEXTCOLOR defaults to black (000000) and this script never defined it, so with MUI_BGCOLOR 0E0E12 the welcome / finish title + text and every page header were BLACK ON NEAR-BLACK (unreadable), and MUI_BGCOLOR only ever colours the Welcome / Finish pages - License / Components / Directory were default grey. FIX: MUI_TEXTCOLOR EDEDEF (light text everywhere), MUI_DIRECTORYPAGE colours, and a DarkInnerPageShow custom SHOW function on the License / Components / Directory pages (installer + uninstaller Components) that paints the inner dialog light-on-dark and recolors the components treeview dark with an orange line colour via TVM_SETBKCOLOR / TVM_SETTEXTCOLOR / TVM_SETLINECOLOR. The license text box itself stays black-on-white on purpose (NSIS gives no text-colour control for it - a dark background there would be unreadable); the dark chrome around it is Billet. The step-failure pop-up (Install-Billet-Editor.ps1) and the Antivirus Exclusions window are now dark Billet dialogs too - no default-grey WinForms / WScript pop-ups remain in the install path. What NSIS itself cannot theme: the handful of NSIS MessageBox error/confirm boxes (Abort / Retry / timeout / uninstall preset question) are Win32 system dialogs by construction - listed, not fixable in NSIS.
 ; Version 1.0.20 (2026-12-10, continued): DisplayVersion registry value was stale ("1.0.18") - now "1.0.20".
 ; Version 1.0.19 (2026-12-10): SWITCHABLE SKINS FIX - audit of v1.0.18 vs the skins-v3 renders found Bunker Dark coded orange-gold (render is purple), Blueprint panel far too dark (render is bright steel blue), Apply-Skin touching only 9 elements while waveform / Hook Score / section rules / knob indicators / pill / glows stayed orange, the dropdown buried in the left panel (renders show it top-right in the header), the choice never saved on switch, and Preview opening the old v1 renders. Fixed in BilletQuickEditor.ps1 only: full skin tables, whole-shell in-place recolor, header dropdown synced with the left one, save to registry + skin.json on switch, Preview opens skins-v3 first.
 ; v1.0.18 GUI LOOK REBUILD (same version, BilletQuickEditor.ps1 only): the v1.0.17 GUI was a single flat form - rebuilt to the approved Look A / look-v3 3-panel hardware UI (knob-B dial header, Footage / Preview+Timeline / Social panels, waveform, CUT/GRADE/SOUND dials, Hook Score gauge, transport footer). All control Names preserved; no installer behaviour change.
-; Version 1.0.17 (2026-12-10): TRAILING-CR ABORT - same bug as Billet MCP Pro v1.3.4 (Fast's install-006): PowerShell finished exit 0 and wrote install-done.txt, DetailPrint showed "exit code 0", yet NSIS showed the "installer stopped" box and Aborted. ROOT CAUSE: the .ps1 writes its marker files WITH a trailing CRLF ("0\r\n", install-latest.txt via Out-File) and NSIS FileRead strips the \n but LEAVES the \r, so $R1 was "0\r" - it PRINTS as "0" but "0\r" != "0", so the non-zero branch fired. Same \r also poisoned the PID ("27132\r" to taskkill) and the log path ("install-001.log\r" to Notepad). FIX: every FileRead of a marker file now goes through TrimCRLF (strips trailing \r and \n); pollAfter logs the code in brackets plus its length so a hidden character is visible next time. Post-PS file checks (SecRunSetup editor file) now ASK Abort / Retry / Ignore instead of silently Aborting a successful install.
+; Version 1.0.17 (2026-12-10): TRAILING-CR ABORT - same bug as Billet MCP Suite v1.3.4 (Fast's install-006): PowerShell finished exit 0 and wrote install-done.txt, DetailPrint showed "exit code 0", yet NSIS showed the "installer stopped" box and Aborted. ROOT CAUSE: the .ps1 writes its marker files WITH a trailing CRLF ("0\r\n", install-latest.txt via Out-File) and NSIS FileRead strips the \n but LEAVES the \r, so $R1 was "0\r" - it PRINTS as "0" but "0\r" != "0", so the non-zero branch fired. Same \r also poisoned the PID ("27132\r" to taskkill) and the log path ("install-001.log\r" to Notepad). FIX: every FileRead of a marker file now goes through TrimCRLF (strips trailing \r and \n); pollAfter logs the code in brackets plus its length so a hidden character is visible next time. Post-PS file checks (SecRunSetup editor file) now ASK Abort / Retry / Ignore instead of silently Aborting a successful install.
 ; Version 1.0.16 (2026-12-10): SHARE-PACK REBUILD (Fast: "fix the share pack" - v1.0.14 install-001.log: job-based Compress-Archive failed instantly with an EMPTY error, and v1.0.15 only fixed the logging + summary lie). PS1 now builds the pack with three independent attempts (.NET ZipArchive in-process, Compress-Archive in-process, shipped fallback pack), each logging its REAL error, zip verified before success is claimed, Retry in post-install verify REBUILDS instead of re-checking a missing file. This NSI ships the rebuilt fallback pack (Billet-Effects-Pack.zip, 50 files) as Billet-Effects-Pack-fallback.zip in SecPresets.
-; Version 1.0.15 (2026-12-10): POLL-LOOP FALL-THROUGH (same bug as Billet MCP Pro v1.3.2 - NSIS aborted on the FIRST 500 ms poll, sections after the bridge step never ran).
-; Version 1.0.14 (2026-12-10): SILENT START + ANTIVIRUS DETECTION + NEVER-STUCK RULE - same level as Billet MCP Pro Setup v1.3.1.
+; Version 1.0.15 (2026-12-10): POLL-LOOP FALL-THROUGH (same bug as Billet MCP Suite v1.3.2 - NSIS aborted on the FIRST 500 ms poll, sections after the bridge step never ran).
+; Version 1.0.14 (2026-12-10): SILENT START + ANTIVIRUS DETECTION + NEVER-STUCK RULE - same level as Billet MCP Suite Setup v1.3.1.
 ;   SILENT START: new Start-Editor-After-Install.ps1 owns the editor start (finish-page box checked by default + silent path same ON default, /NoStart to skip, /StartEditor to force). Before this, the PS1 started the editor with a bare Start-Process (no PID, no verify, no log), the finish page had no start box, and Setup.exe /S /NoStart STILL opened the editor (NSIS never read /NoStart from the command line - SecStartNow is selected by default in /S runs). Fixed: RunEditorSetup now parses $CMDLINE /NoStart + /StartEditor (a specific /StartEditor wins over a generic /NoStart, same rule as Pro), the PS1 start is verified (PID + 2-second process check), the helper never starts a second copy (already-running = reuse), everything logs to logs\finish-start.log, never hangs, always exit 0.
 ;   ANTIVIRUS: new Get-AntivirusBlockReason in Install-Billet-Editor.ps1 (editor GUI present but engine gone, Defender Get-MpThreatDetection for Billet / Python paths, virus / quarantine note in the install-log tail) + Get-AntivirusHint in the start helper. Quarantined files now say WHY + whitelist steps (Windows Security > Exclusions for the install folder + Billet Audio Works) instead of a bare "file missing".
-;   NEVER-STUCK: share-pack Compress-Archive now runs in a job with a 300-second timeout (was unbounded - the one local step with no timeout; dep downloads already had timeouts in the shared module). Trailing space on the install folder is trimmed + logged with [markers] (Billet MCP Pro v1.2.8 parity). Uninstaller now removes every file the installer ships (BilletHelp.ps1, Run-Billet-Silent-Install.ps1, Billet-Dependencies.ps1, Start-Editor-After-Install.ps1, docs\, dependencies.json, finish-start.log, silent-result.json, manual-downloads.txt, install-done / pid / cancel markers, branding\skins-v3).
+;   NEVER-STUCK: share-pack Compress-Archive now runs in a job with a 300-second timeout (was unbounded - the one local step with no timeout; dep downloads already had timeouts in the shared module). Trailing space on the install folder is trimmed + logged with [markers] (Billet MCP Suite v1.2.8 parity). Uninstaller now removes every file the installer ships (BilletHelp.ps1, Run-Billet-Silent-Install.ps1, Billet-Dependencies.ps1, Start-Editor-After-Install.ps1, docs\, dependencies.json, finish-start.log, silent-result.json, manual-downloads.txt, install-done / pid / cancel markers, branding\skins-v3).
 ;   PITFALL AUDIT (v1.0.14, standing rule - before EVERY build). Every foreseeable Editor failure, fixed or listed plainly:
 ;     FIXED BEFORE: PS 5.1 parse (ASCII-only, CP1252 parse 0 errors, v1.0.4) / no log when PowerShell never starts (pre-launch log, v1.0.4) / registry key missing before Set-ItemProperty (Set-EditorReg, v1.0.5) / transcript lock (deps module told the log is transcript-locked, v1.0.6) / RunEditorSetup before file sections (SecRunSetup last, v1.0.7) / ask-on-failure + download links, never exit 1 on first failure (v1.0.8) / social-browser script-error loop (about:blank + Silent + checkbox, v1.0.9) / pop-ups behind Setup (69682/69668 + topmost, v1.0.10) / host app open to install (deferred check, v1.0.11) / Cancel greyed out (async + poll + re-enable, v1.0.12) / blank exit code (atomic write + retry read, v1.0.13).
 ;     FIXED THIS BUILD: silent /NoStart ignored (see SILENT START above) / AV quarantine silent death (see ANTIVIRUS above) / Compress-Archive with no timeout (300s job timeout, warn + continue) / trailing-space install folder (trim + log) / uninstall leftovers (see above).
 ;     LISTED, NOT FIXED (plainly): old-version stale files - File lines overwrite same names on re-run, but a file RENAMED in a future version would be left behind; no stale-file sweep was added (no renames between 1.0.13 and 1.0.14 - only ADDED file is Start-Editor-After-Install.ps1). If a future version renames a file, add an explicit Delete for the old name. / Editor crash at launch for a non-AV reason - the start helper logs "not running 2 seconds later" + the install-log path; it does not diagnose the editor's own crash (the editor's own log is the next step). / winget / MSI dependency installs can show their own elevation prompts on locked-down machines; the shared module's timeouts bound them, but the prompt itself belongs to that installer, not this one. / npm warn + token handling: N/A - the Editor uses no npm/npx and has no token of its own (the gateway token belongs to Billet MCP Gateway). / Partial-folder repair: N/A - no npx setup in the Editor; a partial install folder is overwritten by the File lines on re-run.
-; Version 1.0.13 (2026-12-10): BLANK-EXIT-CODE FIX - same as Billet MCP Pro v1.2.8: install-done.txt is now written atomically and NSIS pollDone retries an empty read (was "exit code ." when read mid-write).
-; Version 1.0.12 (2026-12-10): CANCEL-STAYS-ENABLED + TIMEOUT (Fast: "fix that too" - Cancel was greyed out while Setup was stuck). Same fix as Billet MCP Pro v1.2.7: PowerShell runs ASYNC (Exec) with NSIS polling install-done.txt every 500 ms, Cancel re-enabled (IDCANCEL) on every poll, WriteCancelMarker kills the PowerShell tree by install-pid.txt (taskkill /F /T). NSIS poll timeout 30 minutes asks Retry / Cancel. Source only - makensis NOT run.
+; Version 1.0.13 (2026-12-10): BLANK-EXIT-CODE FIX - same as Billet MCP Suite v1.2.8: install-done.txt is now written atomically and NSIS pollDone retries an empty read (was "exit code ." when read mid-write).
+; Version 1.0.12 (2026-12-10): CANCEL-STAYS-ENABLED + TIMEOUT (Fast: "fix that too" - Cancel was greyed out while Setup was stuck). Same fix as Billet MCP Suite v1.2.7: PowerShell runs ASYNC (Exec) with NSIS polling install-done.txt every 500 ms, Cancel re-enabled (IDCANCEL) on every poll, WriteCancelMarker kills the PowerShell tree by install-pid.txt (taskkill /F /T). NSIS poll timeout 30 minutes asks Retry / Cancel. Source only - makensis NOT run.
 ; Version 1.0.11 (2026-12-10): SILENT MODE (Fast) - Setup.exe /S runs with no pages and no pop-ups; NSIS passes -NonInteractive -Silent to the .ps1, so failed steps log + auto-continue and never hang. Opt-in only. Run-Billet-Silent-Install.ps1 (shipped in the installer) runs Setup.exe /S and writes silent-result.json (exit code + log path + skipped steps) for Muse. All failure MessageBoxes + the log Notepad are suppressed in silent mode.
 ; Version 1.0.11 (2026-12-10): DEFERRED-CHECK RULE (Fast) - NO host app needs to be open at install time. Studio missing/closed = check deferred to first launch, never a pop-up, never a failure. Components page: all section groups expanded by default (/e) so every sub-component is visible without clicking the folder.
 ; Version 1.0.10 (2026-12-10): TOPMOST-FOREGROUND FIX - error pop-ups opened BEHIND the Setup window, so Fast never saw them. WScript Popup now uses vbSystemModal (4096) + vbMsgBoxSetForeground (65536), WinForms fallback uses a TopMost owner form, every NSIS MessageBox is MB_TOPMOST|MB_SETFOREGROUND, and the log Notepad is brought to front on failure.
@@ -60,13 +61,13 @@
 ;   Set-ItemProperty to HKCU:\Software\Billet Audio Works\Editor BEFORE
 ;   the key was created (fresh install = key does not exist = "Cannot
 ;   find path", exit 1). All registry writes now go through Set-EditorReg,
-;   which New-Item -Force creates the key FIRST. Billet MCP Pro unchanged
+;   which New-Item -Force creates the key FIRST. Billet MCP Suite unchanged
 ;   (v1.2.1, no Set-ItemProperty in its installer).
 ; Version 1.0.4 (2026-12-09): PS 5.1 PARSER FIX + UNINSTALL BUTTON + LOG ON FAILURE.
-;   Same root cause as Billet MCP Pro v1.2.0: UTF-8-no-BOM em dashes broke
+;   Same root cause as Billet MCP Suite v1.2.0: UTF-8-no-BOM em dashes broke
 ;   Windows PowerShell 5.1 parsing. ALL .ps1/.nsi files are now
 ;   ASCII-only (CP1252-simulated parse 0 errors). nsExec retry added.
-; Version 1.0.4 (2026-12-09): NO-LOG FIX (same as Billet MCP Pro v1.1.2) + no planned text.
+; Version 1.0.4 (2026-12-09): NO-LOG FIX (same as Billet MCP Suite v1.1.2) + no planned text.
 ; Version 1.0.2 (2026-12-09): v1.0.1 + SMART DEPENDENCY DOWNLOADS.
 ;   The installer now downloads what is missing on WHOEVER's machine
 ;   (Billet-Dependencies.ps1, shared by all Billet installers): Python
@@ -129,11 +130,11 @@ InstallDir "$LOCALAPPDATA\Billet Audio Works\Editor"
 RequestExecutionLevel user
 
 ; Version 1.0.18 (2026-12-10): CLOBBERED-REGISTER ABORT (see header).
-VIProductVersion "1.0.26.0"
+VIProductVersion "1.0.27.0"
 VIAddVersionKey "CompanyName" "Billet Audio Works"
 VIAddVersionKey "ProductName" "Billet Audio Works Quick Editor for Studio"
-VIAddVersionKey "ProductVersion" "1.0.26"
-VIAddVersionKey "FileVersion" "1.0.26"
+VIAddVersionKey "ProductVersion" "1.0.27"
+VIAddVersionKey "FileVersion" "1.0.27"
 VIAddVersionKey "FileDescription" "Billet Audio Works Quick Editor for Studio"
 VIAddVersionKey "LegalCopyright" "Billet Audio Works"
 
@@ -152,11 +153,11 @@ VIAddVersionKey "LegalCopyright" "Billet Audio Works"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "branding\welcome.bmp"
 !define MUI_ABORTWARNING
 !define MUI_CUSTOMFUNCTION_ABORT "WriteCancelMarker"
-!define MUI_WELCOMEPAGE_TITLE "Billet Audio Works Quick Editor v1.0.26"
-!define MUI_WELCOMEPAGE_TEXT "Welcome to setup by Billet Audio Works.$\r$\n$\r$\nThis installs the Billet Quick Editor for Studio: auto-edit on the beat, TikTok-style anime cuts, clean professional cuts, power grades and effects you can reuse - and send to your son, who installs this same Setup.exe on his machine.$\r$\n$\r$\nOn the next page, CHOOSE WHAT TO INSTALL: tick only what you want - Editor, Effects + Grades, Character Styles, Shortcuts, Skins, School Edition (free), 3D Parts, Billet MCP Gateway, and the shortcuts. Unticked parts are simply not installed, and the uninstaller later shows the same menu so you can remove one part without removing everything.$\r$\n$\r$\nYou pick how many clips you want (1 to 50, default 10) - it is not fixed at 10. Safe mode never touches Timeline 1.$\r$\n$\r$\nYou need Studio 18.5 or newer already installed. This installer does not download Studio, and it never touches your Studio projects. It DOES download whatever else is missing on your machine - Python, FFmpeg, Blender, ComfyUI and the runtimes - from their official sources, only if they are missing. Already installed = skipped."
+!define MUI_WELCOMEPAGE_TITLE "Billet Audio Works Quick Editor v1.0.27"
+!define MUI_WELCOMEPAGE_TEXT "Welcome to setup by Billet Audio Works.$\r$\n$\r$\nThis installs the Billet Quick Editor for Studio: auto-edit on the beat, TikTok-style anime cuts, clean professional cuts, power grades and effects you can reuse - and send to your son, who installs this same Setup.exe on his machine.$\r$\n$\r$\nOn the next page, CHOOSE WHAT TO INSTALL: tick only what you want - Editor, Effects + Grades, Character Styles, Shortcuts, Skins, School Edition (free), 3D Parts and the shortcuts. The Billet MCP Gateway is not part of the Editor - it comes with Billet MCP Suite Setup. Unticked parts are simply not installed, and the uninstaller later shows the same menu so you can remove one part without removing everything.$\r$\n$\r$\nYou pick how many clips you want (1 to 50, default 10) - it is not fixed at 10. Safe mode never touches Timeline 1.$\r$\n$\r$\nYou need Studio 18.5 or newer already installed. This installer does not download Studio, and it never touches your Studio projects. It DOES download whatever else is missing on your machine - Python, Blender, ComfyUI and the runtimes - from their official sources, only if they are missing. FFmpeg comes inside this installer. Already installed = skipped."
 !define MUI_FINISHPAGE_TEXT "Billet Audio Works Quick Editor is installed.$\r$\n$\r$\nOpen Billet Quick Editor from the Desktop or Start Menu, pick a bin, a mode, and how many clips (1-50), then Build. Dry run is on by default - it writes the cut plan first, before touching Studio.$\r$\n$\r$\nVerified live on Studio 21.2.1.7: speed, fades, transitions, Fusion comps and animated Fusion zoom all work through the bridge; Inspector keyframes are still closed by the Studio scripting API, so animated zoom uses the Fusion path.$\r$\n$\r$\nOn the finish page below, the start box is CHECKED by default: Open Billet Quick Editor now after install. Untick it if you do not want the editor opened yet. Silent install (Setup.exe /S): the editor starts by default too - pass /NoStart to skip it, or /StartEditor to force it. See logs\finish-start.log for what was started.$\r$\n$\r$\nTo change what is installed later, run this Setup.exe again, or use Settings > Apps > Billet Audio Works Quick Editor > Uninstall and pick the parts on the menu."
 
-; FINISH PAGE START BOX (v1.0.14, same as Billet MCP Pro Setup v1.3.0).
+; FINISH PAGE START BOX (v1.0.14, same as Billet MCP Suite Setup v1.3.0).
 ; MUI finish page has exactly two checkboxes: RUN and SHOWREADME. RUN =
 ; the editor. Default is CHECKED: do NOT define MUI_FINISHPAGE_RUN_NOTCHECKED
 ; (MUI sets BM_SETCHECK 1 unless that is defined - verified in MUI2 Finish.nsh).
@@ -179,13 +180,13 @@ Var PreLaunchLogName
 ; scratch $R1, and pollAfter called GetLatestLogPath (via TrimCRLF, which
 ; clobbers $R0/$R1) between reading it and testing it - $R1 became "g"
 ; (last char of "install-001.log") and a successful exit 0 Aborted.
-; Same lesson as Billet MCP Pro v1.3.2 ($BilletExitCode). Never keep the exit code
+; Same lesson as Billet MCP Suite v1.3.2 ($BilletExitCode). Never keep the exit code
 ; in a scratch register across a function call again.
 Var EditorExitCode
 Var EditorSkippedList  ; v1.0.22 NOTIFY-ON-STOP: skipped-steps list read from logs\skipped-steps.txt
 Var EditorSkippedLine  ; v1.0.22 NOTIFY-ON-STOP: one line read from skipped-steps.txt
 
-; WritePreLaunchLog (v1.0.4 NO-LOG FIX, same as Billet MCP Pro v1.1.2): NSIS
+; WritePreLaunchLog (v1.0.4 NO-LOG FIX, same as Billet MCP Suite v1.1.2): NSIS
 ; writes a log itself BEFORE launching PowerShell, so a log exists even
 ; if PowerShell never starts. Fallback: %TEMP%\Billet-Quick-Editor-logs.
 Function WritePreLaunchLog
@@ -210,7 +211,7 @@ Function WritePreLaunchLog
   StrCpy $PreLaunchLogPath "$PreLaunchLogPath\$PreLaunchLogName"
   FileOpen $0 "$PreLaunchLogPath" w
   ${IfNot} ${Errors}
-    FileWrite $0 "Billet Quick Editor installer v1.0.26 - NSIS pre-launch log (built ${__DATE__} ${__TIME__})$\r$\n"
+    FileWrite $0 "Billet Quick Editor installer v1.0.27 - NSIS pre-launch log (built ${__DATE__} ${__TIME__})$\r$\n"
     FileWrite $0 "Install folder: $INSTDIR$\r$\n"
     FileWrite $0 "Log file: $PreLaunchLogPath$\r$\n"
     FileWrite $0 "If PowerShell never starts, or dies before its own log setup, THIS file is the record. It is written by Setup.exe itself, before PowerShell is launched.$\r$\n"
@@ -434,7 +435,7 @@ Function StartPage
   ; (Themed buttons keep their Windows look - NSIS cannot recolour them
   ; with XPStyle on - but the dialog around them is Billet dark now.)
   ; v1.0.22: dialog background back to NSIS default (light) - no dark SetCtlColors.
-  ${NSD_CreateLabel} 0 0 100% 24u "Billet Audio Works Quick Editor v1.0.26 - Billet Audio Works$\r$\nInstall the Editor, or uninstall it if it is already on this machine."
+  ${NSD_CreateLabel} 0 0 100% 24u "Billet Audio Works Quick Editor v1.0.27 - Billet Audio Works$\r$\nInstall the Editor, or uninstall it if it is already on this machine."
   Pop $R1
   ${NSD_CreateButton} 0 40u 31% 14u "Install Editor"
   Pop $StartBtnInstall
@@ -531,7 +532,7 @@ FunctionEnd
   ${If} $R0 != 0
     ; v1.0.22: components tree back to NSIS default (white) - dark recolour removed.
     ; Finish-page start box (v1.0.21 live-test fix, 2026-12-10, same bug as
-    ; Billet MCP Pro v1.3.6 Look page): the finish checkbox (1200, "Open
+    ; Billet MCP Suite v1.3.6 Look page): the finish checkbox (1200, "Open
     ; Billet Quick Editor now after install") is BUTTON-class, so Windows
     ; visual styles draw its text black and ignore SetCtlColors.
     ; Untheme it, then black-on-transparent. Guarded: a page without
@@ -593,8 +594,13 @@ Section "Billet Quick Editor (required)" SecEditor
   File "scripts\Billet-Dependencies.ps1"
   File "scripts\Billet-Antivirus-Exclusions.ps1"
   File "scripts\Billet-Remove-Exclusions.ps1"
-  File "scripts\Billet-Editor-Cleanup.ps1"  ; v1.0.26 Clean Up (also on the Setup start page)
+  File "scripts\Billet-Editor-Cleanup.ps1"  ; v1.0.27 Clean Up (also on the Setup start page)
   File "BilletAudioWorks-License.txt"
+  ; v1.0.27: FFmpeg ships inside the installer (Billet-Dependencies.ps1 uses it before any download).
+  SetOutPath "$INSTDIR\bundled"
+  File "bundled\ffmpeg-release-essentials.zip"
+  File "bundled\FFMPEG-LICENSE.txt"
+  SetOutPath "$INSTDIR"
   File "README-Billet-Quick-Editor.md"
   File "school-mode-spec.md"
   SetOutPath "$INSTDIR\docs"
@@ -639,7 +645,7 @@ Section "Billet Quick Editor (required)" SecEditor
   ; all sections - SecEditor cannot reference later sections here).
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "DisplayName" "Billet Audio Works Quick Editor for Studio"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "Publisher" "Billet Audio Works"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "DisplayVersion" "1.0.26"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "DisplayVersion" "1.0.27"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "DisplayIcon" "$INSTDIR\branding\billet-quick-editor-b.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "UninstallString" '"$INSTDIR\uninstall.exe"'
@@ -647,7 +653,7 @@ Section "Billet Quick Editor (required)" SecEditor
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "NoModify" "1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "NoRepair" "1"
   WriteRegStr HKCU "Software\Billet Audio Works\Editor" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Billet Audio Works\Editor" "Version" "1.0.26"
+  WriteRegStr HKCU "Software\Billet Audio Works\Editor" "Version" "1.0.27"
   WriteRegStr HKCU "Software\Billet Audio Works\Editor" "3DPartsLibrary" "C:\Rap Tyght\AI\3D Library"
   DetailPrint "3D Parts Library (permanent): C:\Rap Tyght\AI\3D Library - exploded parts check it first, branding assets are the fallback."
   DetailPrint "Instruction Manual + Tooltips (standing rule, all Billet software): docs\INSTRUCTIONS.md - full manual with real screenshots, very simple, shortcuts right in it (Help > Instruction Manual, F1 / Ctrl+H). Tooltips ON by default, toggle in Help, saved to editor-settings.json."
@@ -668,7 +674,7 @@ SectionEnd
 Section "Required dependencies - auto-downloaded if missing" SecDeps
   SectionIn RO
   AddSize 0
-  DetailPrint "Smart dependencies: this installer downloads what is missing on YOUR machine from the official source only - Python 3.12, FFmpeg, VC++ Redist, .NET 8 Desktop Runtime, Blender (if 3D Parts is ticked), ComfyUI (if Billet MCP Gateway is ticked). Already installed and new enough = skipped, never reinstalled. No internet? It keeps going with what is there and writes manual-downloads.txt in the logs folder with the official links."
+  DetailPrint "Smart dependencies: this installer downloads what is missing on YOUR machine from the official source only - Python 3.12, FFmpeg, VC++ Redist, .NET 8 Desktop Runtime, Blender (if 3D Parts is ticked), ComfyUI (only for 3D Parts, if missing). Already installed and new enough = skipped, never reinstalled. No internet? It keeps going with what is there and writes manual-downloads.txt in the logs folder with the official links."
   DetailPrint "Never auto-downloaded (account / licence): Studio, LUNA, Pro Tools, Adobe apps. The installer detects them and tells you where to get them."
 SectionEnd
 
@@ -799,7 +805,7 @@ Section "Low Graphics Mode" SecLowGfx
 SectionEnd
 SectionGroupEnd
 
-SectionGroup /e "3D & MCP" SecGrpMCP
+SectionGroup /e "3D" SecGrpMCP
 Section "3D Parts scripts - Blender + ComfyUI" Sec3DParts
   AddSize 32
   SetOutPath "$INSTDIR\scripts\3d-parts"
@@ -815,29 +821,6 @@ Section "3D Parts scripts - Blender + ComfyUI" Sec3DParts
   File "scripts\3d-parts\README-3D-Parts.md"
   DetailPrint "3D parts scripts (tower-local): Blender procedural parts, ComfyUI workflow (model slots CONFIRMED 2026-12-09: Qwen qwen_image_2512_fp8_e4m3fn.safetensors, ZImageTurbo z_image_turbo_int8_convrot.safetensors, Hunyuan3D v2.1 hunyuan_3d_v2.1.safetensors - never run with guessed checkpoints), tower runner, README."
 SectionEnd
-Section "Billet MCP Gateway - all 13 apps (port 8001)" SecBilletMCPGateway
-  AddSize 300
-  SetOutPath "$INSTDIR\mcp"
-  File "..\mcp\billet_mcp_server.py"
-  File "..\mcp\billet_platform.py"  ; gateway 0.8.0 imports it at start - without it the gateway crashes (ModuleNotFoundError)
-  File "..\mcp\billet_blender_addon.py"
-  File "..\mcp\billet_mcp_config.json"
-  File "..\mcp\tools.json"
-  File "..\mcp\Start-Billet-MCP.ps1"
-  File "..\mcp\test_billet_mcp.py"
-  File "..\mcp\README.md"
-  File "..\mcp\FUSION.md"
-  File "..\mcp\INSTRUCTIONS.md"
-  File "..\mcp\ALL_APPS.md"
-  File "..\mcp\adobe_ffmpeg_tools.json"
-  File "..\mcp\daw_obs_spotify_comfy_tools.json"
-  File "..\mcp\fusion_resolve_tools.json"
-  File "..\mcp\Billet-Dependencies.ps1"
-  SetOutPath "$INSTDIR\mcp\bridges"
-  File /r "..\mcp\bridges\*.*"
-  DetailPrint "Billet MCP Gateway v0.5.0 (port 8001, fixed token, Tailscale only, 188 tools): Muse drives Studio (8000), Blender, ComfyUI, LUNA, Pro Tools, Ableton, FL Studio, Premiere Pro, After Effects, Photoshop, OBS, Spotify and FFmpeg through one endpoint. Blender add-on + ComfyUI client + full-control bridges included."
-  DetailPrint "Start it on the tower with mcp\Start-Billet-MCP.ps1 (generates the fixed token once). ComfyUI checkpoint names are CONFIRMED 2026-12-09: Qwen qwen_image_2512_fp8_e4m3fn.safetensors, ZImageTurbo z_image_turbo_int8_convrot.safetensors, Hunyuan3D v2.1 hunyuan_3d_v2.1.safetensors."
-SectionEnd
 SectionGroupEnd
 
 ; RunEditorSetup (v1.0.7): the PowerShell installer runs HERE, after
@@ -852,7 +835,7 @@ Section "Run Billet Quick Editor installer (final step)" SecRunSetup
   Call RunEditorSetup
   IfFileExists "$INSTDIR\BilletQuickEditor.ps1" runOk 0
   runMissing:
-  ; v1.0.17 ASK-DON'T-ABORT (same as Billet MCP Pro v1.3.4): a missing file no longer
+  ; v1.0.17 ASK-DON'T-ABORT (same as Billet MCP Suite v1.3.4): a missing file no longer
   ; Aborts a successful install outright. Interactive runs ask: Abort =
   ; stop now, Retry = check for the file again, Ignore = continue anyway
   ; (the choice is logged). Silent runs keep the old behaviour (log +
@@ -899,7 +882,7 @@ Function StartEditorAfterInstall
   Exec '"$R2" -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Start-Editor-After-Install.ps1" -StartEditor -NonInteractive'
 FunctionEnd
 
-; SILENT START (v1.0.14, same pattern as Billet MCP Pro v1.3.1 - silent installs
+; SILENT START (v1.0.14, same pattern as Billet MCP Suite v1.3.1 - silent installs
 ; used to skip the start entirely, or start despite /NoStart).
 ; In /S runs this runs instead of the finish-page function, with the
 ; SAME default as interactive (start ON). Flags on the Setup.exe
@@ -1020,11 +1003,8 @@ Function RecordComponents
   ${Else}
     WriteRegDWORD HKCU "Software\Billet Audio Works\Editor\Components" "Parts3D" 0
   ${EndIf}
-  ${If} ${SectionIsSelected} ${SecBilletMCPGateway}
-    WriteRegDWORD HKCU "Software\Billet Audio Works\Editor\Components" "BilletMCPPro" 1
-  ${Else}
-    WriteRegDWORD HKCU "Software\Billet Audio Works\Editor\Components" "BilletMCPPro" 0
-  ${EndIf}
+  ; v1.0.27: the Editor is its own program - the gateway ships only in Billet MCP Suite Setup.
+  WriteRegDWORD HKCU "Software\Billet Audio Works\Editor\Components" "BilletMCPPro" 0
   ${If} ${SectionIsSelected} ${SecDesktop}
     WriteRegDWORD HKCU "Software\Billet Audio Works\Editor\Components" "Desktop" 1
   ${Else}
@@ -1062,7 +1042,7 @@ Function RunEditorSetup
   ; stop the PS1 start. Before this, /NoStart was only read by the
   ; silent-start helper, so a silent /NoStart install STILL opened the
   ; editor (SecStartNow is selected by default in /S runs). A specific
-  ; /StartEditor wins over a generic /NoStart (same rule as Billet MCP Pro v1.3.1).
+  ; /StartEditor wins over a generic /NoStart (same rule as Billet MCP Suite v1.3.1).
   ${GetOptions} $CMDLINE "/NoStart" $R9
   ${IfNot} ${Errors}
     StrCpy $R3 "0"
@@ -1085,9 +1065,6 @@ Function RunEditorSetup
   ; always checked (downloaded only if missing).
   ${If} ${SectionIsSelected} ${Sec3DParts}
     StrCpy $R0 "$R0 -NeedBlender"
-  ${EndIf}
-  ${If} ${SectionIsSelected} ${SecBilletMCPGateway}
-    StrCpy $R0 "$R0 -NeedComfyUI"
   ${EndIf}
   StrCpy $R0 "$R0 -FromSetupExe"
   ; SILENT MODE (v1.0.11, Fast): Setup.exe /S runs with no pages and no
@@ -1185,7 +1162,7 @@ Function RunEditorSetup
         Delete "$INSTDIR\logs\install-pid.txt"
         Goto launchPs
     ${EndIf}
-    ; v1.0.15 POLL-LOOP FIX (same bug as Billet MCP Pro v1.3.2): the ${EndIf}
+    ; v1.0.15 POLL-LOOP FIX (same bug as Billet MCP Suite v1.3.2): the ${EndIf}
     ; above used to fall straight through into pollTimeoutDone on
     ; EVERY poll where $R4 < 3600 - the loop never looped, and Setup
     ; aborted 0.5 s after launch with "no finish after 30 minutes".
@@ -1283,7 +1260,7 @@ FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecEditor} "The editor itself: GUI + engine, beat detection, best-clip picker, templates, selectable clip count 1-50. Required - about 1 MB."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecDeps} "Smart dependencies (no size - only downloads what is missing): Python 3.12, FFmpeg, VC++ Redist, .NET 8 Desktop Runtime, Blender (if 3D Parts is ticked), ComfyUI (if Billet MCP Gateway is ticked). Already installed and new enough = skipped. No internet? It keeps going and writes manual-downloads.txt with the official links. Studio / LUNA / Pro Tools / Adobe are never auto-downloaded."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDeps} "Smart dependencies (no size - only downloads what is missing): Python 3.12, FFmpeg, VC++ Redist, .NET 8 Desktop Runtime, Blender (if 3D Parts is ticked), ComfyUI (only for 3D Parts, if missing). Already installed and new enough = skipped. No internet? It keeps going and writes manual-downloads.txt with the official links. Studio / LUNA / Pro Tools / Adobe are never auto-downloaded."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecPresets} "Effects + grades library (about 3.5 MB): Fusion templates, .cube LUTs, CDL presets for Clean Social / Anime Pop / Birthday / Warm Cruise / Flash Impact, and the Billet-Effects-Pack.zip to share with your son."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStyles} "Character styles (about 4.4 MB): Goku / Aura Blast, Ichigo / Moon Fang, David Martinez / Neon Overdrive, Megumi / Ten Shadows, Reggie Star / Paper Trick (JJK character). LUT + CDL + Fusion template for each."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecShortcuts} "Keyboard shortcuts (about 128 KB): 58 actions, 7 presets - Billet, Premiere Pro, Studio, Final Cut Pro, After Effects, Vegas Pro, CapCut - plus the Shortcut Map (Ctrl+,) to rebind any key. Locked in every preset: ~ fullscreen, Ctrl+~ second monitor, Ctrl+Shift+K Kill Switch."
@@ -1291,7 +1268,6 @@ FunctionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecSchool} "School Edition (FREE): same editor with School Mode pre-enabled - teacher dashboard, classroom assignments, certificates, safe mode. Free for schools, teachers and students; one installer covers a whole lab, no per-seat key."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecLowGfx} "Low Graphics Mode: flat UI, 540p preview, proxies always on, effect previews as stills. Also auto-enabled when the hardware is weak (no dedicated GPU / under 8 GB RAM / no CUDA)."
   !insertmacro MUI_DESCRIPTION_TEXT ${Sec3DParts} "3D parts scripts (about 32 KB): Blender procedural parts (dial/knob/meter/panel/bolt), ComfyUI workflow, tower runner, README. Runs on the tower so the computer does the work. ComfyUI model names confirmed 2026-12-09: Qwen qwen_image_2512_fp8_e4m3fn.safetensors, ZImageTurbo z_image_turbo_int8_convrot.safetensors, Hunyuan3D v2.1 hunyuan_3d_v2.1.safetensors."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecBilletMCPGateway} "Billet MCP Gateway v0.5.0, 188 tools (about 128 KB): one endpoint on port 8001 so Muse can drive Studio, Blender, ComfyUI, LUNA, Pro Tools, Ableton, FL Studio, Premiere Pro, After Effects, Photoshop, OBS, Spotify and FFmpeg from the tower. Includes the Blender add-on and the ComfyUI client. Start it with mcp\Start-Billet-MCP.ps1."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Puts one Billet Quick Editor shortcut on your Desktop."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartMenu} "Puts Billet Audio Works > Billet Quick Editor shortcuts in the Start Menu, including Uninstall and Billet Kill Switch."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartup} "Opens Billet Quick Editor automatically when Windows starts."
@@ -1386,6 +1362,7 @@ Section "un.Effects + Power Grades library" unSecPresets
   RMDir "$INSTDIR\presets\fusion"
   Delete "$INSTDIR\Billet-Effects-Pack.zip"
   Delete "$INSTDIR\Billet-Effects-Pack-fallback.zip"
+  RMDir /r "$INSTDIR\bundled"  ; v1.0.27 bundled FFmpeg zip
 SectionEnd
 
 Section "un.Character Styles" unSecStyles
@@ -1452,7 +1429,7 @@ Section "un.3D Parts scripts" unSec3DParts
   ; folder - it is NEVER deleted by the uninstaller.
 SectionEnd
 
-Section "un.Billet MCP Gateway" unSecBilletMCPGateway
+Section "un.Old gateway files (from Editor 1.0.26 and older)" unSecBilletMCPGateway
   Delete "$INSTDIR\mcp\*.*"
   RMDir /r "$INSTDIR\mcp\bridges"
   RMDir "$INSTDIR\mcp"
@@ -1483,7 +1460,7 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecSchool} "Removes the School Edition assignment templates."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecLowGfx} "Clears the Low Graphics Mode flag. The editor auto-detects hardware again next run."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSec3DParts} "Removes the 3D parts scripts. Your 3D Library folder (C:\Rap Tyght\AI\3D Library) is never deleted."
-  !insertmacro MUI_DESCRIPTION_TEXT ${unSecBilletMCPGateway} "Removes the Billet MCP Gateway files (port 8001). Stops nothing - restart the gateway from the tray if it was running."
+  !insertmacro MUI_DESCRIPTION_TEXT ${unSecBilletMCPGateway} "Removes gateway files that Quick Editor 1.0.26 and older put inside the Editor folder. The real gateway lives in Billet MCP Suite and is not touched."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecDesktop} "Removes the Desktop shortcut."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecStartMenu} "Removes the Start Menu shortcuts (Editor, Kill Switch, Uninstall)."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecStartup} "Removes the Start with Windows shortcut."

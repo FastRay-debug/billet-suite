@@ -75,7 +75,7 @@ Off stays off until you turn it back on. On stays on until you turn it off. It i
 Every Billet product gets the same treatment: every button / panel / control has a short plain-word tooltip, with an ON/OFF toggle, default ON, saved per user.
 
 - **Billet MCP Gateway:** status, Start/Stop, token, port 8001, Blender, ComfyUI, Studio — each with a one-sentence tooltip; toggle in the tray / gateway settings.
-- **Billet MCP Pro / Tray:** tray icon tooltip shows status + PID; right-click menu items (Start / Stop / Restart Server / Test Connection / Open Latest Log / Kill Switch) each explain what they do in one line; toggle in the status window.
+- **Billet MCP Suite / Tray:** tray icon tooltip shows status + PID; right-click menu items (Start / Stop / Restart Server / Test Connection / Open Latest Log / Kill Switch) each explain what they do in one line; toggle in the status window.
 - **Future Billet software:** same rule — no control ships without a tooltip, no tooltip ships without an off switch.
 
 ## How it works in code

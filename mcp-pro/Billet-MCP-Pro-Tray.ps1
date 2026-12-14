@@ -1,5 +1,5 @@
 # Billet-MCP-Pro-Tray.ps1
-# System tray app for Fast's Studio Billet MCP Pro bridge (tower).
+# System tray app for Fast's Studio Billet MCP Suite bridge (tower).
 #
 # - Version 1.0.22 (2026-12-13): venv repair runs "<venv python> -m pip" instead of venv\Scripts\pip.exe (pip.exe has the venv's original python path baked in, so after the installer moved the venv the repair died with 'Fatal error in launcher'); pip args with spaces are quoted (PS 5.1 Start-Process does not quote list items, so -r <path with a space> split); a missing pip module is restored with ensurepip instead of failing.
 # - Version 1.0.21 (2026-12-13): menu skin Add-Type now references System.Windows.Forms + System.Drawing (fixes 'Forms does not exist' on every start); Start-Server sets DAVINCI_MCP_ALLOWED_HOSTS (tower names, MagicDNS name, Tailscale + LAN IPv4) so DNS-rebinding protection stays on for the 0.0.0.0 bind and Tailscale Serve hosts are accepted.
@@ -9,7 +9,7 @@
 # - Lives in the Windows system tray (bottom-right).
 # - Right-click menu: Start / Stop / Restart Server, Restart Server (use
 #   fixed token), Show Token, Show Status, Open Latest Log, Open Studio,
-#   Launch app as admin, Check all apps, Billet MCP Pro Remote Control - Start / Stop (port 8002, off by
+#   Launch app as admin, Check all apps, Billet MCP Suite Remote Control - Start / Stop (port 8002, off by
 #   default - only runs when Fast turns it on), Fix Blender add-on
 #   (one click installs + enables the Blender add-on), Install virtual
 #   display driver (one click, free Virtual Display Driver, so Remote
@@ -97,12 +97,12 @@
 #   STANDALONE REMOTE: Start-RemoteControl generates the Remote Control token itself if there is
 #   none (no gateway needed), and the tray menu has 'Copy Remote Control Token' so other people can
 #   use Remote Control standalone - install just Remote Control, turn it on, share the token.
-#   (Fast: "that's supposed to be called Billet MCP Pro" + live screen).
-#   Tray menu now has Billet MCP Pro Remote
+#   (Fast: "that's supposed to be called Billet MCP Suite" + live screen).
+#   Tray menu now has Billet MCP Suite Remote
 #   Control - Start / Stop (port 8002, Tailscale only, same fixed token
 #   as the Billet MCP Gateway). Remote Control is OFF by default
 #   and only runs when Fast turns it on here. Kill Switch kills it too.
-#   Billet MCP Pro stays the Studio bridge on port 8000.
+#   Billet MCP Suite stays the Studio bridge on port 8000.
 # - Version 1.0.4 (2026-12-10): STAY-UP + WATCHDOG (Fast: tray not staying
 #   up after install). The tray used to exit 1 when the bridge files were
 #   missing (partial folder / setup skipped), so there was NO icon at all
@@ -133,7 +133,7 @@
 #   No token is ever hardcoded in this file.
 #
 # No extra downloads: PowerShell + System.Windows.Forms only.
-# Start it from the "Billet MCP Pro Tray" shortcut the installer puts on the
+# Start it from the "Billet MCP Suite Tray" shortcut the installer puts on the
 # Desktop / Start Menu, or from Start-Billet-MCP-Pro-Tray.bat in the same folder
 # as this file. Run it once - a second copy just exits (single instance).
 # If the server fails to start, this app SHOWS the error (MessageBox +
@@ -146,7 +146,7 @@ $ErrorActionPreference = 'Continue'
 
 # Version shown in the installer title, the status window and the tray
 # tooltip, so Fast can tell the new build from the old (2).exe.
-# v1.0.10 (2026-12-10): GATEWAY START/STOP/RESTART (Fast: "so fix it!" - the gateway on 8001 was never running on the tower): the tray menu now has Billet MCP Pro Gateway - Start / Stop / Restart, the status window shows "Gateway (8001): Running/Stopped", and Start Server also starts the gateway when it is installed and not already answering (finish boxes + silent /S do the same from the installer). Stopping the gateway never touches the bridge (8000) or Remote Control (8002). The Kill Switch still kills the gateway and does NOT restart it - a killed gateway stays off until Fast or Muse starts it again.
+# v1.0.10 (2026-12-10): GATEWAY START/STOP/RESTART (Fast: "so fix it!" - the gateway on 8001 was never running on the tower): the tray menu now has Billet MCP Suite Gateway - Start / Stop / Restart, the status window shows "Gateway (8001): Running/Stopped", and Start Server also starts the gateway when it is installed and not already answering (finish boxes + silent /S do the same from the installer). Stopping the gateway never touches the bridge (8000) or Remote Control (8002). The Kill Switch still kills the gateway and does NOT restart it - a killed gateway stays off until Fast or Muse starts it again.
 # v1.0.9 (2026-12-10): BRIDGE PORT SETTING (Fast: "yes port config setting on install and in tray but leave it on 8000 default") - the status window now shows "Bridge port: NNN" with a Change Port button, and the tray menu has Change Bridge Port. Changing it stops the bridge server, saves the new port (registry HKCU\Software\Billet Audio Works\Billet Pro\BridgePort + bridge-port.txt in the install folder), syncs the gateway config studio.port, and restarts the server on the new port. The token is NOT changed. Validation: 1024-65535, not a reserved Billet port (8001 gateway, 8002 Remote Control, 8188 ComfyUI, 9877 Blender, 9878 Ableton, 4455 OBS, 31416 Pro Tools, 4718 LUNA engine, 8790 LUNA bridge, 38452 Photoshop, 80/443 system). A bad port warns plainly and keeps the current port - never hangs, never aborts. Everything the tray connects to (status, Test Connection, server start) uses the configured port; the status window says the port plainly so Muse knows which port to connect on. Default 8000; existing installs keep 8000 unless the user changes it.
 # v1.0.8 (2026-12-10): REMOTE NOT-INSTALLED PATH (Get-RemoteServerPath
 # never checked the real install folder $INSTDIR\mcp\remote, and the
@@ -212,7 +212,7 @@ $script:serverAlreadyRunning = $false
 $script:BridgePortDefault = 8000
 $script:BridgePortRegPath = 'HKCU:\Software\Billet Audio Works\Billet Pro'
 $script:BridgePortReserved = @{
-    8001 = 'Billet MCP Gateway'; 8002 = 'Billet MCP Pro Remote Control'
+    8001 = 'Billet MCP Gateway'; 8002 = 'Billet MCP Suite Remote Control'
     8188 = 'ComfyUI'; 9877 = 'Blender add-on'; 9878 = 'Ableton Remote Script'
     4455 = 'OBS websocket'; 31416 = 'Pro Tools PTSL'; 4718 = 'LUNA engine'
     8790 = 'Billet LUNA bridge'; 38452 = 'Photoshop UXP bridge'
@@ -548,7 +548,7 @@ function Show-BilletMessage {
     # Skinned replacement for [System.Windows.Forms.MessageBox]::Show
     # with an OK button - same text, Billet look, never the plain
     # Windows dialog. $Kind 'Warning' gets a red title label.
-    param([string]$Message, [string]$Title = 'Billet MCP Pro',
+    param([string]$Message, [string]$Title = 'Billet MCP Suite',
           [string]$Kind = 'Information')
     $dlg = New-Object System.Windows.Forms.Form
     $dlg.Text = $Title
@@ -558,7 +558,7 @@ function Show-BilletMessage {
     $dlg.MaximizeBox = $false; $dlg.MinimizeBox = $false
     $dlg.TopMost = $true
     $lbl = New-Object System.Windows.Forms.Label
-    $lbl.Text = if ($Kind -eq 'Warning') { 'Warning' } else { 'Billet MCP Pro' }
+    $lbl.Text = if ($Kind -eq 'Warning') { 'Warning' } else { 'Billet MCP Suite' }
     $lbl.Font = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)
     $lbl.Location = New-Object System.Drawing.Point(16, 12)
     $lbl.Size = New-Object System.Drawing.Size(470, 22)
@@ -587,7 +587,7 @@ function Show-BilletMessage {
 function Show-BilletConfirm {
     # Skinned Yes/No confirmation. Returns $true for Yes, $false for
     # No (or if the window is closed). Same Billet look as the message.
-    param([string]$Message, [string]$Title = 'Billet MCP Pro')
+    param([string]$Message, [string]$Title = 'Billet MCP Suite')
     $dlg = New-Object System.Windows.Forms.Form
     $dlg.Text = $Title
     $dlg.Size = New-Object System.Drawing.Size(520, 300)
@@ -653,7 +653,7 @@ function Get-AntivirusBlockReason {
     } catch { }
     if ($why.Count -eq 0) { return '' }
     $billetDir = Join-Path $env:LOCALAPPDATA 'Billet Audio Works'
-    return 'ANTIVIRUS SUSPECTED: ' + ($why -join '; ') + '. This is a false positive - Billet MCP Pro is not a virus. Whitelist these folders in Windows Security > Virus and threat protection > Manage settings > Exclusions > Add folder: ' + $mcpRoot + ' and ' + $billetDir + '. Then run Billet-MCP-Pro-Setup.exe again to reinstall the missing files, or restore them from Windows Security > Protection history > Quarantine.'
+    return 'ANTIVIRUS SUSPECTED: ' + ($why -join '; ') + '. This is a false positive - Billet MCP Suite is not a virus. Whitelist these folders in Windows Security > Virus and threat protection > Manage settings > Exclusions > Add folder: ' + $mcpRoot + ' and ' + $billetDir + '. Then run Billet-MCP-Suite-Setup.exe again to reinstall the missing files, or restore them from Windows Security > Protection history > Quarantine.'
 }
 
 function Get-BilletAntivirusExclusionFolders {
@@ -674,7 +674,7 @@ function Get-BilletAntivirusExclusionSteps {
     # these same folders with Open folder / Copy path buttons, so the
     # user pastes the path instead of typing it.
     $folders = Get-BilletAntivirusExclusionFolders
-    return 'To whitelist the Billet folders yourself: open Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder, and add these two folders: ' + ($folders -join ' and ') + '. (Tip: right-click the Billet tray icon > Antivirus exclusions... > Copy path, then paste it straight into the exclusion dialog - no typing.) Then restart Billet MCP Pro Remote Control from the tray, or re-run Billet-MCP-Pro-Setup.exe.'
+    return 'To whitelist the Billet folders yourself: open Windows Security > Virus and threat protection > Manage settings > Exclusions > Add an exclusion > Folder, and add these two folders: ' + ($folders -join ' and ') + '. (Tip: right-click the Billet tray icon > Antivirus exclusions... > Copy path, then paste it straight into the exclusion dialog - no typing.) Then restart Billet MCP Suite Remote Control from the tray, or re-run Billet-MCP-Suite-Setup.exe.'
 }
 function Test-BilletIsAdmin {
     try {
@@ -705,7 +705,7 @@ function Add-BilletAntivirusExclusions {
 }
 
 function Get-RemoteToken {
-    # The Billet MCP Pro / Remote Control fixed token (shared file).
+    # The Billet MCP Suite / Remote Control fixed token (shared file).
     # Never printed to a log - only copied to the clipboard by the
     # tray menu item, so Fast can send it to Muse once.
     $tf = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\MCP\.billet-mcp-token'
@@ -714,7 +714,7 @@ function Get-RemoteToken {
 }
 
 function Ensure-RemoteToken {
-    # STANDALONE (v1.0.6): Remote Control works WITHOUT Billet MCP Pro.
+    # STANDALONE (v1.0.6): Remote Control works WITHOUT Billet MCP Suite.
     # If there is no token file yet, generate the fixed token once here
     # (same method as the gateway launcher: 32 random bytes, base64,
     # user-only) instead of failing and telling Fast to run the gateway.
@@ -730,7 +730,7 @@ function Ensure-RemoteToken {
         $token = [Convert]::ToBase64String($bytes) -replace '[+/=]',''
         $token | Set-Content -Path $tf -Encoding ascii -NoNewline
         try { icacls $tf /inheritance:r /grant:r "$env:USERNAME:(R,W)" | Out-Null } catch { }
-        Write-TrayLog 'Remote Control token GENERATED once (shared with Billet MCP Pro - same file). Send it to Muse once from the tray menu: Copy Remote Control Token.'
+        Write-TrayLog 'Remote Control token GENERATED once (shared with Billet MCP Suite - same file). Send it to Muse once from the tray menu: Copy Remote Control Token.'
         return $true
     } catch {
         Write-TrayLog "Remote Control token FAILED to generate: $($_.Exception.Message)"
@@ -758,7 +758,7 @@ function Get-GatewayScriptPath {
 }
 
 # TWO layers (2026-12-09): a named mutex AND a command-line check.
-# Fast Alt-Tabbed and saw ~20 Billet MCP Pro windows: those were status
+# Fast Alt-Tabbed and saw ~20 Billet MCP Suite windows: those were status
 # forms opened once per tray click (now a singleton, see
 # Show-StatusForm), but a second tray copy must never spawn another
 # window either. If another powershell.exe is already running
@@ -834,8 +834,8 @@ try {
 # window, and the watchdog below retries the start when the files appear.
 # Nothing here ever exits the tray for a missing bridge.
 $script:bridgeMissing = @()
-if (-not (Test-Path $serverPy)) { $script:bridgeMissing += "Bridge server file missing: $serverPy - run Billet-MCP-Pro-Setup.exe (bridge setup) to install it. The tray stays up and retries automatically when the files appear." }
-if (-not (Test-Path $venvPython)) { $script:bridgeMissing += "Bridge Python missing: $venvPython - run Billet-MCP-Pro-Setup.exe (bridge setup) to install it. The tray stays up and retries automatically when the files appear." }
+if (-not (Test-Path $serverPy)) { $script:bridgeMissing += "Bridge server file missing: $serverPy - run Billet-MCP-Suite-Setup.exe (bridge setup) to install it. The tray stays up and retries automatically when the files appear." }
+if (-not (Test-Path $venvPython)) { $script:bridgeMissing += "Bridge Python missing: $venvPython - run Billet-MCP-Suite-Setup.exe (bridge setup) to install it. The tray stays up and retries automatically when the files appear." }
 if ($script:bridgeMissing.Count -gt 0) { Write-TrayLog ("BRIDGE MISSING - tray stays up: " + ($script:bridgeMissing -join ' | ')) }
 
 function Test-ServerResponding {
@@ -945,9 +945,9 @@ function Show-StartFailure {
         Update-Status
         return
     }
-    $msg = "Billet MCP Pro server did not start.`n`n$Reason`n`nLog: $logFile`nError log: $errFile`n`nThe tray icon stays up so you can right-click it and choose Show Status. Close the old black server window first if one is still open, then click Start Server."
-    try { $notifyIcon.ShowBalloonTip(8000, 'Billet MCP Pro - server did not start', "$Reason See log: $logFile", [System.Windows.Forms.ToolTipIcon]::Error) } catch { }
-    Show-BilletMessage -Message $msg -Title 'Billet MCP Pro - server did not start' -Kind Warning
+    $msg = "Billet MCP Suite server did not start.`n`n$Reason`n`nLog: $logFile`nError log: $errFile`n`nThe tray icon stays up so you can right-click it and choose Show Status. Close the old black server window first if one is still open, then click Start Server."
+    try { $notifyIcon.ShowBalloonTip(8000, 'Billet MCP Suite - server did not start', "$Reason See log: $logFile", [System.Windows.Forms.ToolTipIcon]::Error) } catch { }
+    Show-BilletMessage -Message $msg -Title 'Billet MCP Suite - server did not start' -Kind Warning
 }
 
 function New-FixedToken {
@@ -1169,8 +1169,8 @@ function Start-Server {
     # STAY-UP (v1.0.4): never launch a server from missing files - the
     # process would die at once and the tray would look broken. Clear
     # reason instead; the watchdog retries when the files appear.
-    if (-not (Test-Path $serverPy)) { $script:startFailureReason = "Bridge server file missing: $serverPy. Run Billet-MCP-Pro-Setup.exe to install the bridge - the tray stays up and retries automatically when the files appear."; Write-TrayLog "START FAILURE: $($script:startFailureReason)"; return $false }
-    if (-not (Test-Path $venvPython)) { $script:startFailureReason = "Bridge Python missing: $venvPython. Run Billet-MCP-Pro-Setup.exe to install the bridge - the tray stays up and retries automatically when the files appear."; Write-TrayLog "START FAILURE: $($script:startFailureReason)"; return $false }
+    if (-not (Test-Path $serverPy)) { $script:startFailureReason = "Bridge server file missing: $serverPy. Run Billet-MCP-Suite-Setup.exe to install the bridge - the tray stays up and retries automatically when the files appear."; Write-TrayLog "START FAILURE: $($script:startFailureReason)"; return $false }
+    if (-not (Test-Path $venvPython)) { $script:startFailureReason = "Bridge Python missing: $venvPython. Run Billet-MCP-Suite-Setup.exe to install the bridge - the tray stays up and retries automatically when the files appear."; Write-TrayLog "START FAILURE: $($script:startFailureReason)"; return $false }
     # v1.0.19 VENV HEALTH: files existing does not mean the venv works
     # (Fast's tower: bare venv, only pip - the server died at import
     # with ModuleNotFoundError: No module named 'anyio'). Probe once per
@@ -1181,7 +1181,7 @@ function Start-Server {
     if (-not $script:bridgeVenvOk) {
         if (-not (Test-BridgeVenv)) {
             if ($script:venvRepairFailed -and $script:venvRepairFailedAt -and (((Get-Date) - $script:venvRepairFailedAt).TotalMinutes -lt 10)) {
-                $script:startFailureReason = 'Bridge venv is missing its Python packages and the last repair failed - run Billet-MCP-Pro-Setup.exe again (it repairs the venv) or see tray-server.log.'
+                $script:startFailureReason = 'Bridge venv is missing its Python packages and the last repair failed - run Billet-MCP-Suite-Setup.exe again (it repairs the venv) or see tray-server.log.'
                 Write-TrayLog "START FAILURE: $($script:startFailureReason)"
                 return $false
             }
@@ -1192,7 +1192,7 @@ function Start-Server {
             } else {
                 $script:venvRepairFailed = $true
                 $script:venvRepairFailedAt = Get-Date
-                $script:startFailureReason = 'Bridge venv repair failed - the bridge cannot start without its Python packages. See tray-server.log for the pip error, then run Billet-MCP-Pro-Setup.exe again (it repairs the venv) or check your internet connection.'
+                $script:startFailureReason = 'Bridge venv repair failed - the bridge cannot start without its Python packages. See tray-server.log for the pip error, then run Billet-MCP-Suite-Setup.exe again (it repairs the venv) or check your internet connection.'
                 Write-TrayLog "START FAILURE: $($script:startFailureReason)"
                 return $false
             }
@@ -1322,7 +1322,7 @@ function Stop-Server {
         # The running server was started outside this tray app (e.g. the
         # old black console window). This tray app did not start it and
         # must not kill it - tell Fast how to stop it instead.
-        Show-BilletMessage -Message "That server was started outside the tray app (for example the old black console window).`n`nClose that window to stop it - the tray app cannot stop a server it did not start." -Title 'Billet MCP Pro' -Kind Information
+        Show-BilletMessage -Message "That server was started outside the tray app (for example the old black console window).`n`nClose that window to stop it - the tray app cannot stop a server it did not start." -Title 'Billet MCP Suite' -Kind Information
         return
     }
     if ($script:serverProcess -and -not $script:serverProcess.HasExited) {
@@ -1350,13 +1350,13 @@ function Get-RemoteServerCandidates {
     )
 }
 function Get-RemoteServerPath {
-    # Billet MCP Pro Remote Control server file. First match wins.
+    # Billet MCP Suite Remote Control server file. First match wins.
     foreach ($c in (Get-RemoteServerCandidates)) { if (Test-Path $c) { return $c } }
     return $null
 }
 
 function Get-RemoteState {
-    # Last on/off change for Billet MCP Pro Remote Control: status, who,
+    # Last on/off change for Billet MCP Suite Remote Control: status, who,
     # when. Written by the tray, the start/stop scripts, and the remote
     # server itself. Returns $null when there is no state file yet.
     try {
@@ -1378,7 +1378,7 @@ function Write-RemoteState($Status, $ByName, $Via) {
     try {
         $logDir = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\MCP\logs'
         New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-        $state = @{ product = 'Billet MCP Pro Remote Control'; status = $Status; by = $ByName; via = $Via; at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json -Compress
+        $state = @{ product = 'Billet MCP Suite Remote Control'; status = $Status; by = $ByName; via = $Via; at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json -Compress
         Set-Content -Path (Join-Path $logDir 'remote-state.json') -Value $state -Encoding ascii
     } catch { }
 }
@@ -1394,19 +1394,19 @@ function Test-RemoteRunning {
 }
 
 function Start-RemoteControl {
-    # Billet MCP Pro Remote Control (port 8002) - OFF by default, only
-    # when Fast turns it on here. Reuses the Billet MCP Pro fixed token.
+    # Billet MCP Suite Remote Control (port 8002) - OFF by default, only
+    # when Fast turns it on here. Reuses the Billet MCP Suite fixed token.
     $server = Get-RemoteServerPath
     if (-not $server) {
         # v1.0.8: say plainly WHICH files were checked and that all of
         # them are missing, instead of a bare "not installed".
         $checked = Get-RemoteServerCandidates
         Write-TrayLog ("Remote Control NOT INSTALLED - billet_remote_server.py missing in all checked places: " + ($checked -join ' | '))
-        Show-BilletMessage -Message "Billet MCP Pro Remote Control is not installed yet.`n`nChecked for billet_remote_server.py in:`n- " + ($checked -join "`n- ") + "`n`nNone of those files exists. Tick 'Billet MCP Pro Remote Control' in Billet-MCP-Pro-Setup.exe and run it again, then try again. (If you DID tick it and still see this, the installer aborted before that section ran - check the install log.)" -Title 'Billet MCP Pro Remote Control' -Kind Information
+        Show-BilletMessage -Message "Billet MCP Suite Remote Control is not installed yet.`n`nChecked for billet_remote_server.py in:`n- " + ($checked -join "`n- ") + "`n`nNone of those files exists. Tick 'Billet MCP Suite Remote Control' in Billet-MCP-Suite-Setup.exe and run it again, then try again. (If you DID tick it and still see this, the installer aborted before that section ran - check the install log.)" -Title 'Billet MCP Suite Remote Control' -Kind Information
         return $false
     }
     if (-not (Ensure-RemoteToken)) {
-        Show-BilletMessage -Message "No Billet MCP Pro / Remote Control token could be created.`n`nRun Billet-MCP-Pro-Setup.exe again, or run mcp\Start-Billet-MCP.ps1 once, then start Remote Control." -Title 'Billet MCP Pro Remote Control' -Kind Information
+        Show-BilletMessage -Message "No Billet MCP Suite / Remote Control token could be created.`n`nRun Billet-MCP-Suite-Setup.exe again, or run mcp\Start-Billet-MCP.ps1 once, then start Remote Control." -Title 'Billet MCP Suite Remote Control' -Kind Information
         return $false
     }
     $tokenFile = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\MCP\.billet-mcp-token'
@@ -1416,7 +1416,7 @@ function Start-RemoteControl {
         foreach ($pp in @('C:\Python315\python.exe', 'C:\Python313\python.exe', 'C:\Python312\python.exe')) { if (Test-Path $pp) { $python = $pp; break } }
     }
     if (-not $python) {
-        Show-BilletMessage -Message "Python was not found. Run Billet-MCP-Pro-Setup.exe (it downloads Python if missing), then try again." -Title 'Billet MCP Pro Remote Control' -Kind Information
+        Show-BilletMessage -Message "Python was not found. Run Billet-MCP-Suite-Setup.exe (it downloads Python if missing), then try again." -Title 'Billet MCP Suite Remote Control' -Kind Information
         return $false
     }
     $env:BILLET_MCP_TOKEN = (Get-Content $tokenFile -Raw).Trim()
@@ -1435,7 +1435,7 @@ function Start-RemoteControl {
 }
 
 function Stop-RemoteControl {
-    # Stops Billet MCP Pro Remote Control ONLY. Billet MCP Pro (8000) and
+    # Stops Billet MCP Suite Remote Control ONLY. Billet MCP Suite (8000) and
     # the Billet MCP Gateway (8001) are never touched.
     $logDir = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\MCP\logs'
     $pidFile = Join-Path $logDir 'remote.pid'
@@ -1459,9 +1459,9 @@ function Stop-RemoteControl {
 
 function Get-GatewayStateText {
     # One plain line for the status window: Running / Stopped / not installed.
-    if (-not (Get-GatewayScriptPath)) { return 'Gateway (8001): not installed - tick Billet MCP Gateway in Billet-MCP-Pro-Setup.exe' }
+    if (-not (Get-GatewayScriptPath)) { return 'Gateway (8001): not installed - tick Billet MCP Gateway in Billet-MCP-Suite-Setup.exe' }
     if (Test-GatewayRunning) { return 'Gateway (8001): Running - Blender / ComfyUI / LUNA / OBS go through it' }
-    return 'Gateway (8001): Stopped - start it from the tray menu (Billet MCP Pro Gateway - Start)'
+    return 'Gateway (8001): Stopped - start it from the tray menu (Billet MCP Suite Gateway - Start)'
 }
 function Start-Gateway {
     # Billet MCP Gateway (port 8001) - the front door for Blender,
@@ -1476,7 +1476,7 @@ function Start-Gateway {
     if (-not $gw) {
         $checked = @((Join-Path $env:LOCALAPPDATA 'Billet Audio Works\Billet Pro\mcp\Start-Billet-MCP.ps1'), (Join-Path $PSScriptRoot 'mcp\Start-Billet-MCP.ps1'))
         Write-TrayLog ("Gateway NOT INSTALLED - Start-Billet-MCP.ps1 missing in all checked places: " + ($checked -join ' | '))
-        Show-BilletMessage -Message "The Billet MCP Gateway is not installed yet.`n`nChecked for Start-Billet-MCP.ps1 in:`n- " + ($checked -join "`n- ") + "`n`nNone of those files exists. Tick 'Billet MCP Pro' in Billet-MCP-Pro-Setup.exe and run it again, then try again." -Title 'Billet MCP Pro Gateway' -Kind Information
+        Show-BilletMessage -Message "The Billet MCP Gateway is not installed yet.`n`nChecked for Start-Billet-MCP.ps1 in:`n- " + ($checked -join "`n- ") + "`n`nNone of those files exists. Tick 'Billet MCP Suite' in Billet-MCP-Suite-Setup.exe and run it again, then try again." -Title 'Billet MCP Suite Gateway' -Kind Information
         return $false
     }
     if (Test-GatewayRunning) {
@@ -1552,8 +1552,8 @@ function Fix-BlenderAddon {
         if (Test-Path $cand) { $scriptPath = $cand; break }
     }
     if (-not $scriptPath) {
-        Write-TrayLog 'Fix Blender add-on: Install-Billet-Blender-Addon.ps1 not found - re-run Billet-MCP-Pro-Setup.exe with the Blender add-on ticked.'
-        Show-BilletMessage -Message "The Blender add-on installer was not found on this machine.`n`nRe-run Billet-MCP-Pro-Setup.exe with the Blender add-on ticked, then use Fix Blender add-on again." -Title 'Billet MCP Pro - Blender' -Kind Information
+        Write-TrayLog 'Fix Blender add-on: Install-Billet-Blender-Addon.ps1 not found - re-run Billet-MCP-Suite-Setup.exe with the Blender add-on ticked.'
+        Show-BilletMessage -Message "The Blender add-on installer was not found on this machine.`n`nRe-run Billet-MCP-Suite-Setup.exe with the Blender add-on ticked, then use Fix Blender add-on again." -Title 'Billet MCP Suite - Blender' -Kind Information
         return $false
     }
     Write-TrayLog "Fix Blender add-on: running $scriptPath (close Blender first if it is open - it may overwrite the saved preferences on exit)."
@@ -1599,8 +1599,8 @@ function Fix-VirtualDisplay {
         if (Test-Path $cand) { $scriptPath = $cand; break }
     }
     if (-not $scriptPath) {
-        Write-TrayLog 'Install virtual display driver: Install-Billet-Virtual-Display.ps1 not found - re-run Billet-MCP-Pro-Setup.exe with the Virtual display driver ticked.'
-        Show-BilletMessage -Message "The virtual display installer was not found on this machine.`n`nRe-run Billet-MCP-Pro-Setup.exe with the Virtual display driver ticked, then use Install virtual display driver again." -Title 'Billet MCP Pro - Virtual display' -Kind Information
+        Write-TrayLog 'Install virtual display driver: Install-Billet-Virtual-Display.ps1 not found - re-run Billet-MCP-Suite-Setup.exe with the Virtual display driver ticked.'
+        Show-BilletMessage -Message "The virtual display installer was not found on this machine.`n`nRe-run Billet-MCP-Suite-Setup.exe with the Virtual display driver ticked, then use Install virtual display driver again." -Title 'Billet MCP Suite - Virtual display' -Kind Information
         return $false
     }
     Write-TrayLog "Install virtual display driver: running $scriptPath elevated (UAC prompt - a driver install needs admin)."
@@ -1841,23 +1841,23 @@ function Start-AppAsAdmin {
     $exe = Find-BilletAppExe -Def $def
     if (-not $exe) {
         Write-TrayLog "Launch as admin: $($def.Name) NOT FOUND (checked Program Files on every drive, registry App Paths + Uninstall, running processes, Start Menu shortcuts, PATH). Download it here: $($def.Url) - install continues, nothing else is affected."
-        Show-BilletMessage -Message "$($def.Name) was not found on this machine.`n`nChecked: Program Files on every drive, registry (App Paths + Uninstall), running processes, Start Menu shortcuts, PATH.`n`nDownload it here (official link): $($def.Url)`n`nInstall it, then use Launch app as admin again. Nothing else is affected - a missing app never fails the install." -Title 'Billet MCP Pro - Launch app as admin' -Kind Information
+        Show-BilletMessage -Message "$($def.Name) was not found on this machine.`n`nChecked: Program Files on every drive, registry (App Paths + Uninstall), running processes, Start Menu shortcuts, PATH.`n`nDownload it here (official link): $($def.Url)`n`nInstall it, then use Launch app as admin again. Nothing else is affected - a missing app never fails the install." -Title 'Billet MCP Suite - Launch app as admin' -Kind Information
         return $false
     }
     Write-TrayLog "Launch as admin: starting $($def.Name) ($exe) with -Verb RunAs (UAC prompt will appear)..."
     try {
         $p = Start-Process -FilePath $exe -Verb RunAs -PassThru -ErrorAction Stop
         Write-TrayLog "Launch as admin: $($def.Name) launched elevated (PID $($p.Id)) - UAC prompt was accepted."
-        try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Pro', "$($def.Name) launched as administrator.", [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+        try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Suite', "$($def.Name) launched as administrator.", [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
         return $true
     } catch {
         $msg = $_.Exception.Message
         if ($msg -match 'cancelled|operation was canceled|user cancelled') {
             Write-TrayLog "Launch as admin: $($def.Name) NOT launched - the UAC prompt was declined or cancelled by the user. Nothing was started."
-            Show-BilletMessage -Message "The UAC prompt for $($def.Name) was declined or cancelled, so it was not launched.`n`nUse Launch app as admin again and click Yes on the UAC prompt." -Title 'Billet MCP Pro - Launch app as admin' -Kind Information
+            Show-BilletMessage -Message "The UAC prompt for $($def.Name) was declined or cancelled, so it was not launched.`n`nUse Launch app as admin again and click Yes on the UAC prompt." -Title 'Billet MCP Suite - Launch app as admin' -Kind Information
         } else {
             Write-TrayLog "Launch as admin: $($def.Name) FAILED to launch elevated ($exe): $msg"
-            Show-BilletMessage -Message "$($def.Name) could not be launched as administrator.`n`nReason: $msg`n`nTried: $exe`n`nRight-click the app yourself and choose Run as administrator, or check the log: tray-server.log." -Title 'Billet MCP Pro - Launch app as admin' -Kind Warning
+            Show-BilletMessage -Message "$($def.Name) could not be launched as administrator.`n`nReason: $msg`n`nTried: $exe`n`nRight-click the app yourself and choose Run as administrator, or check the log: tray-server.log." -Title 'Billet MCP Suite - Launch app as admin' -Kind Warning
         }
         return $false
     }
@@ -1892,7 +1892,7 @@ function Show-AppStatusWindow {
     $lines += ''
     $lines += $gwNote
     $lines += "Bridge (port $($script:BridgePort)): " + $(if (Test-ServerRunning) { 'Running' } else { 'Stopped - right-click the tray icon > Start Server' })
-    $lines += "Gateway (8001): " + $(if (Test-GatewayRunning) { 'Running' } else { 'Stopped - tray menu: Billet MCP Pro Gateway - Start' })
+    $lines += "Gateway (8001): " + $(if (Test-GatewayRunning) { 'Running' } else { 'Stopped - tray menu: Billet MCP Suite Gateway - Start' })
     $lines += ''
     foreach ($a in (Get-BilletAppStatusList)) {
         if ($a.Found) { $lines += "$($a.Name): FOUND at $($a.Path)" }
@@ -1905,7 +1905,7 @@ function Show-AppStatusWindow {
     Write-TrayLog 'Check all apps: status window shown (gateway billet_status tried first, local detection as fallback).'
     $form = New-Object System.Windows.Forms.Form
     $script:appStatusForm = $form
-    $form.Text = 'Billet MCP Pro - Check all apps'
+    $form.Text = 'Billet MCP Suite - Check all apps'
     $form.Size = New-Object System.Drawing.Size(620, 520)
     $form.StartPosition = 'CenterScreen'
     $form.FormBorderStyle = 'FixedDialog'
@@ -2001,7 +2001,7 @@ function Open-LatestInstallLog {
     }
     if ($latest -and (Test-Path $latest)) { Start-Process -FilePath 'notepad.exe' -ArgumentList "`"$latest`"" }
     elseif (Test-Path $logsDir) { Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$logsDir`"" }
-    else { Show-BilletMessage -Message "No install log found yet at:`n$logsDir`n`nRun Billet-MCP-Pro-Setup.exe first." -Title 'Billet MCP Pro' -Kind Information }
+    else { Show-BilletMessage -Message "No install log found yet at:`n$logsDir`n`nRun Billet-MCP-Suite-Setup.exe first." -Title 'Billet MCP Suite' -Kind Information }
 }
 
 function Restart-ServerWithFixedToken {
@@ -2014,7 +2014,7 @@ function Restart-ServerWithFixedToken {
     # open when this was picked - the unconditional Show-StatusForm
     # used to pop the window up by itself after every menu pick.
     $wasOpen = ($null -ne $script:statusForm) -and (-not $script:statusForm.IsDisposed)
-    $r = Show-BilletConfirm -Message "This stops the server currently on port $($script:BridgePort) - including the old manual black-window server - and starts the tray server with the FIXED token from .mcp-token.`n`nMuse will then connect with the fixed token you already sent. Continue?" -Title 'Billet MCP Pro - Restart Server (use fixed token)'
+    $r = Show-BilletConfirm -Message "This stops the server currently on port $($script:BridgePort) - including the old manual black-window server - and starts the tray server with the FIXED token from .mcp-token.`n`nMuse will then connect with the fixed token you already sent. Continue?" -Title 'Billet MCP Suite - Restart Server (use fixed token)'
     if (-not $r) { return }
     Write-TrayLog 'Restart Server (use fixed token): confirmed by user.'
     $script:serverAlreadyRunning = $false
@@ -2059,7 +2059,7 @@ function Restart-ServerWithFixedToken {
     if (Start-Server) {
         Write-TrayLog 'Fixed token active - server restarted with the fixed token.'
         if (-not $script:menuOpen) {
-            try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Pro', 'Fixed token active - server restarted with the fixed token.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+            try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Suite', 'Fixed token active - server restarted with the fixed token.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
         }
     } else {
         $reason = if ($script:startFailureReason) { $script:startFailureReason } else { 'The server process exited straight away. Check the error log.' }
@@ -2085,7 +2085,7 @@ function Regenerate-Token {
     Start-Server | Out-Null
     Update-Status
     if (-not $script:menuOpen) {
-        try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Pro', 'Token changed. Send the NEW token to Muse once.', [System.Windows.Forms.ToolTipIcon]::Warning) } catch { }
+        try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Suite', 'Token changed. Send the NEW token to Muse once.', [System.Windows.Forms.ToolTipIcon]::Warning) } catch { }
     }
     Write-TrayLog 'Token regenerated; server restarted with the new fixed token.'
     if ($wasOpen) { Show-StatusForm }
@@ -2100,11 +2100,11 @@ function Change-BridgePort {
     # aborts. Returns $true when the port was changed.
     param([int]$NewPort)
     $oldPort = $script:BridgePort
-    if ($NewPort -eq $oldPort) { Show-BilletMessage -Message "Bridge port is already $oldPort." -Title 'Billet MCP Pro' -Kind Information; return $false }
+    if ($NewPort -eq $oldPort) { Show-BilletMessage -Message "Bridge port is already $oldPort." -Title 'Billet MCP Suite' -Kind Information; return $false }
     $reason = Get-BridgePortReason -Port $NewPort
-    if ($reason) { Show-BilletMessage -Message "Cannot use port $NewPort.`n`n$reason`n`nKeeping the current port $oldPort." -Title 'Billet MCP Pro - Bridge Port' -Kind Warning; Write-TrayLog "Port change to $NewPort refused: $reason Keeping $oldPort."; return $false }
+    if ($reason) { Show-BilletMessage -Message "Cannot use port $NewPort.`n`n$reason`n`nKeeping the current port $oldPort." -Title 'Billet MCP Suite - Bridge Port' -Kind Warning; Write-TrayLog "Port change to $NewPort refused: $reason Keeping $oldPort."; return $false }
     if (Test-BridgePortInUse -Port $NewPort) {
-        $answer = Show-BilletConfirm -Message "Something is already listening on port $NewPort.`n`nIt may be another app (for example ComfyUI on 8188, or another copy of the bridge). Switching the bridge to $NewPort anyway could break that app.`n`nSwitch anyway?" -Title 'Billet MCP Pro - Port in use'
+        $answer = Show-BilletConfirm -Message "Something is already listening on port $NewPort.`n`nIt may be another app (for example ComfyUI on 8188, or another copy of the bridge). Switching the bridge to $NewPort anyway could break that app.`n`nSwitch anyway?" -Title 'Billet MCP Suite - Port in use'
         if (-not $answer) { Write-TrayLog "Port change to $NewPort cancelled by the user (something is already listening there). Keeping $oldPort."; return $false }
     }
     Write-TrayLog "Changing the bridge port from $oldPort to $NewPort (token unchanged)..."
@@ -2119,10 +2119,10 @@ function Change-BridgePort {
     $started = Start-Server
     if ($started) {
         Write-TrayLog "Bridge server restarted on port $NewPort."
-        Show-BilletMessage -Message "Bridge port is now $NewPort.`n`nThe server was restarted on the new port. The token did not change.`n`nMuse must now connect on http://127.0.0.1:$NewPort/mcp" -Title 'Billet MCP Pro - Bridge Port' -Kind Information
+        Show-BilletMessage -Message "Bridge port is now $NewPort.`n`nThe server was restarted on the new port. The token did not change.`n`nMuse must now connect on http://127.0.0.1:$NewPort/mcp" -Title 'Billet MCP Suite - Bridge Port' -Kind Information
     } else {
         Write-TrayLog "Bridge server did NOT restart on port $NewPort. The port is saved - right-click the tray icon > Start the Server to retry, or change the port back to $oldPort. Reason: $script:startFailureReason"
-        Show-BilletMessage -Message "The port is saved as $NewPort, but the server did not restart.`n`nReason: $script:startFailureReason`n`nRight-click the tray icon > Start the Server to retry, or change the port back to $oldPort." -Title 'Billet MCP Pro - Bridge Port' -Kind Warning
+        Show-BilletMessage -Message "The port is saved as $NewPort, but the server did not restart.`n`nReason: $script:startFailureReason`n`nRight-click the tray icon > Start the Server to retry, or change the port back to $oldPort." -Title 'Billet MCP Suite - Bridge Port' -Kind Warning
     }
     Update-Status
     return $true
@@ -2160,7 +2160,7 @@ function Show-ChangePortDialog {
     if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         $raw = $txt.Text.Trim()
         if ($raw -match '^\d+$') { return [int]$raw }
-        Show-BilletMessage -Message "That is not a port number. Type a number from 1024 to 65535 (default 8000).`n`nKeeping the current port $($script:BridgePort)." -Title 'Billet MCP Pro - Bridge Port' -Kind Warning
+        Show-BilletMessage -Message "That is not a port number. Type a number from 1024 to 65535 (default 8000).`n`nKeeping the current port $($script:BridgePort)." -Title 'Billet MCP Suite - Bridge Port' -Kind Warning
         return $null
     }
     return $null
@@ -2212,8 +2212,8 @@ function Show-AntivirusExclusionsDialog {
             $path = $this.Tag
             try {
                 if (Test-Path $path) { Start-Process explorer.exe -ArgumentList "`"$path`"" }
-                else { Show-BilletMessage -Message "That folder does not exist yet on this machine:`n$path`n`nIt is created when you install Billet. You can still copy the path below and paste it into the Defender exclusion dialog - Defender accepts a folder that will exist later." -Title 'Billet MCP Pro - Antivirus exclusions' -Kind Information }
-            } catch { Show-BilletMessage -Message "Could not open that folder: $($_.Exception.Message)" -Title 'Billet MCP Pro - Antivirus exclusions' -Kind Warning }
+                else { Show-BilletMessage -Message "That folder does not exist yet on this machine:`n$path`n`nIt is created when you install Billet. You can still copy the path below and paste it into the Defender exclusion dialog - Defender accepts a folder that will exist later." -Title 'Billet MCP Suite - Antivirus exclusions' -Kind Information }
+            } catch { Show-BilletMessage -Message "Could not open that folder: $($_.Exception.Message)" -Title 'Billet MCP Suite - Antivirus exclusions' -Kind Warning }
         })
         $dlg.Controls.Add($btnOpen)
         $btnCopy = New-Object System.Windows.Forms.Button
@@ -2222,7 +2222,7 @@ function Show-AntivirusExclusionsDialog {
         $btnCopy.Location = New-Object System.Drawing.Point(448, ($y + 16))
         $btnCopy.Size = New-Object System.Drawing.Size(80, 26)
         $btnCopy.Add_Click({
-            try { [System.Windows.Forms.Clipboard]::SetText($this.Tag); $this.Text = 'Copied!' } catch { Show-BilletMessage -Message "Could not copy: $($_.Exception.Message)" -Title 'Billet MCP Pro - Antivirus exclusions' -Kind Warning }
+            try { [System.Windows.Forms.Clipboard]::SetText($this.Tag); $this.Text = 'Copied!' } catch { Show-BilletMessage -Message "Could not copy: $($_.Exception.Message)" -Title 'Billet MCP Suite - Antivirus exclusions' -Kind Warning }
         })
         $dlg.Controls.Add($btnCopy)
         $script:avControls["txt$i"] = $txt
@@ -2245,7 +2245,7 @@ function Show-AntivirusExclusionsDialog {
             $script:avExclusionResult = $r
             $script:avControls['lblResult'].Text = "Automatic exclusions: $r"
             Write-TrayLog "Antivirus exclusions (button): $r"
-            if ($r -ne 'added') { Show-BilletMessage -Message "Automatic exclusions did not finish: $r`n`n$(Get-BilletAntivirusExclusionSteps)" -Title 'Billet MCP Pro - Antivirus exclusions' -Kind Information }
+            if ($r -ne 'added') { Show-BilletMessage -Message "Automatic exclusions did not finish: $r`n`n$(Get-BilletAntivirusExclusionSteps)" -Title 'Billet MCP Suite - Antivirus exclusions' -Kind Information }
         } catch { $script:avControls['lblResult'].Text = "Automatic exclusions failed: $($_.Exception.Message)" }
     })
     $dlg.Controls.Add($btnAuto)
@@ -2282,17 +2282,17 @@ function Get-BilletServiceState {
     # port answers instantly, so the refresh never blocks the UI long).
     param([string]$Key)
     if ($Key -eq 'bridge') {
-        if (-not (Test-Path $serverPy)) { return @{ State = 'Missing'; Detail = 'bridge files not installed - run Billet-MCP-Pro-Setup.exe' } }
+        if (-not (Test-Path $serverPy)) { return @{ State = 'Missing'; Detail = 'bridge files not installed - run Billet-MCP-Suite-Setup.exe' } }
         if (Test-ServerResponding) { return @{ State = 'Running'; Detail = "bridge answering on port $($script:BridgePort) - Muse can connect" } }
         return @{ State = 'Down'; Detail = 'click Fix to start the bridge' }
     }
     if ($Key -eq 'gateway') {
-        if (-not (Get-GatewayScriptPath)) { return @{ State = 'Missing'; Detail = 'gateway not installed - tick Billet MCP Gateway in Billet-MCP-Pro-Setup.exe' } }
+        if (-not (Get-GatewayScriptPath)) { return @{ State = 'Missing'; Detail = 'gateway not installed - tick Billet MCP Gateway in Billet-MCP-Suite-Setup.exe' } }
         if (Test-GatewayRunning) { return @{ State = 'Running'; Detail = 'gateway answering on port 8001 - Blender / ComfyUI / LUNA / OBS go through it' } }
         return @{ State = 'Down'; Detail = 'click Fix to start the gateway' }
     }
     if ($Key -eq 'remote') {
-        if (-not (Get-RemoteServerPath)) { return @{ State = 'Missing'; Detail = 'Remote Control not installed - tick it in Billet-MCP-Pro-Setup.exe' } }
+        if (-not (Get-RemoteServerPath)) { return @{ State = 'Missing'; Detail = 'Remote Control not installed - tick it in Billet-MCP-Suite-Setup.exe' } }
         if (Test-RemoteRunning) { return @{ State = 'Running'; Detail = 'Remote Control answering on port 8002 (Tailscale only)' } }
         return @{ State = 'Down'; Detail = 'click Fix to start it (off by default - only runs when you turn it on)' }
     }
@@ -2323,21 +2323,21 @@ function Invoke-BilletServiceFix {
         if ($Key -eq 'bridge') {
             if (Start-Server) {
                 if ((Get-GatewayScriptPath) -and -not (Test-GatewayRunning)) { Start-Gateway | Out-Null }
-                try { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro', 'Studio bridge started.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+                try { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite', 'Studio bridge started.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
             } else {
                 $reason = if ($script:startFailureReason) { $script:startFailureReason } else { 'The server process exited straight away. Check the error log.' }
                 Show-StartFailure -Reason $reason
             }
         }
         elseif ($Key -eq 'gateway') {
-            if (Start-Gateway) { try { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro Gateway', 'Gateway started on port 8001.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { } }
+            if (Start-Gateway) { try { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite Gateway', 'Gateway started on port 8001.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { } }
         }
         elseif ($Key -eq 'remote') {
-            if (Start-RemoteControl) { try { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro Remote Control', 'Remote Control started on port 8002 (Tailscale only). Turn it off when Muse is done testing.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { } }
+            if (Start-RemoteControl) { try { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite Remote Control', 'Remote Control started on port 8002 (Tailscale only). Turn it off when Muse is done testing.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { } }
         }
         elseif ($Key -eq 'blender') {
-            if (Fix-BlenderAddon) { try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Pro - Blender', 'Blender add-on installed + enabled + verified. Open Blender and its 9877 server starts itself.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { } }
-            else { Show-BilletMessage -Message "The Blender add-on could not be verified. See logs\blender-addon-install-*.log for the real reason (usual: Blender was open and overwrote the saved preferences - close Blender completely and use Fix Blender add-on again).`n`nBlender control is NOT claimed working until the status window shows Blender (9877): Running." -Title 'Billet MCP Pro - Blender' -Kind Information }
+            if (Fix-BlenderAddon) { try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Suite - Blender', 'Blender add-on installed + enabled + verified. Open Blender and its 9877 server starts itself.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { } }
+            else { Show-BilletMessage -Message "The Blender add-on could not be verified. See logs\blender-addon-install-*.log for the real reason (usual: Blender was open and overwrote the saved preferences - close Blender completely and use Fix Blender add-on again).`n`nBlender control is NOT claimed working until the status window shows Blender (9877): Running." -Title 'Billet MCP Suite - Blender' -Kind Information }
         }
         elseif ($Key -eq 'comfyui' -or $Key -eq 'luna' -or $Key -eq 'obs') {
             $def = Get-BilletAppDef -Key $Key
@@ -2345,10 +2345,10 @@ function Invoke-BilletServiceFix {
             if ($exe -and (Test-Path $exe -PathType Leaf)) {
                 Start-Process -FilePath $exe
                 Write-TrayLog "Service Fix: started $($def.Name) ($exe) - give it a minute, then Refresh."
-                try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Pro', "$($def.Name) starting - give it a minute, then press Refresh.", [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+                try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Suite', "$($def.Name) starting - give it a minute, then press Refresh.", [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
             } else {
                 Write-TrayLog "Service Fix: $($def.Name) NOT FOUND (checked Program Files on every drive, registry, running processes, Start Menu shortcuts, PATH). Download: $($def.Url)"
-                Show-BilletMessage -Message "$($def.Name) was not found on this machine.`n`n$($def.Setup)`n`nDownload it here (official link): $($def.Url)`n`nInstall it, then use Fix again. Nothing else is affected - a missing app never fails the install." -Title 'Billet MCP Pro' -Kind Information
+                Show-BilletMessage -Message "$($def.Name) was not found on this machine.`n`n$($def.Setup)`n`nDownload it here (official link): $($def.Url)`n`nInstall it, then use Fix again. Nothing else is affected - a missing app never fails the install." -Title 'Billet MCP Suite' -Kind Information
             }
         }
         elseif ($Key -eq 'protools') {
@@ -2357,7 +2357,7 @@ function Invoke-BilletServiceFix {
         else { Write-TrayLog "Service Fix: unknown service key '$Key'." }
     } catch {
         Write-TrayLog "Service Fix ($Key) failed: $($_.Exception.Message)"
-        Show-BilletMessage -Message "Could not fix that service: $($_.Exception.Message)`n`nSee tray-server.log for the real reason." -Title 'Billet MCP Pro' -Kind Warning
+        Show-BilletMessage -Message "Could not fix that service: $($_.Exception.Message)`n`nSee tray-server.log for the real reason." -Title 'Billet MCP Suite' -Kind Warning
     }
     Update-Status
     Update-ServicePanel
@@ -2551,23 +2551,23 @@ function Show-SetObsPasswordDialog {
     Set-BilletSkinOnForm -Form $dlg
     if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
     $pw = $txt.Text
-    if (-not $pw) { Show-BilletMessage -Message 'No password typed - nothing was saved.' -Title 'Billet MCP Pro - OBS password' -Kind Information; return }
+    if (-not $pw) { Show-BilletMessage -Message 'No password typed - nothing was saved.' -Title 'Billet MCP Suite - OBS password' -Kind Information; return }
     $credFile = Join-Path $localAppData 'Billet Audio Works\MCP\credentials\obs-ws-password.txt'
     try {
         New-Item -ItemType Directory -Force -Path (Split-Path $credFile -Parent) -ErrorAction Stop | Out-Null
         [System.IO.File]::WriteAllText($credFile, $pw)
         Write-TrayLog 'OBS password saved to the tower credentials file (fallback). Value never logged.'
-        Show-BilletMessage -Message "OBS password saved on this tower (credentials file, fallback).`n`nNow set the SAME password in OBS: Tools > WebSocket Server Settings > Enable Authentication + password, then restart OBS. The gateway reads OBS's own config first; this file is only the fallback when OBS's config cannot be read." -Title 'Billet MCP Pro - OBS password' -Kind Information
+        Show-BilletMessage -Message "OBS password saved on this tower (credentials file, fallback).`n`nNow set the SAME password in OBS: Tools > WebSocket Server Settings > Enable Authentication + password, then restart OBS. The gateway reads OBS's own config first; this file is only the fallback when OBS's config cannot be read." -Title 'Billet MCP Suite - OBS password' -Kind Information
     } catch {
         Write-TrayLog "OBS password save FAILED: $($_.Exception.Message)"
-        Show-BilletMessage -Message "Could not save the OBS password: $($_.Exception.Message)" -Title 'Billet MCP Pro - OBS password' -Kind Warning
+        Show-BilletMessage -Message "Could not save the OBS password: $($_.Exception.Message)" -Title 'Billet MCP Suite - OBS password' -Kind Warning
     }
 }
 
 function Show-PasswordsWindow {
     $form = New-Object System.Windows.Forms.Form
     $script:passwordsForm = $form
-    $form.Text = 'Billet MCP Pro - Passwords / Connections'
+    $form.Text = 'Billet MCP Suite - Passwords / Connections'
     $form.Size = New-Object System.Drawing.Size(660, 600)
     $form.StartPosition = 'CenterScreen'
     $form.FormBorderStyle = 'FixedDialog'
@@ -2596,10 +2596,10 @@ function Show-PasswordsWindow {
     $btnRemove.Add_Click({
         $credFile = Join-Path $localAppData 'Billet Audio Works\MCP\credentials\obs-ws-password.txt'
         try {
-            if (Test-Path $credFile) { Remove-Item -Path $credFile -Force -ErrorAction Stop; Write-TrayLog 'OBS password removed from the tower credentials file.'; Show-BilletMessage -Message 'OBS password removed from the tower credentials file. If OBS auth is ON, OBS tools will fail until a matching password is set in OBS.' -Title 'Billet MCP Pro - OBS password' -Kind Information }
-            else { Show-BilletMessage -Message 'No OBS password file on this tower - nothing to remove.' -Title 'Billet MCP Pro - OBS password' -Kind Information }
+            if (Test-Path $credFile) { Remove-Item -Path $credFile -Force -ErrorAction Stop; Write-TrayLog 'OBS password removed from the tower credentials file.'; Show-BilletMessage -Message 'OBS password removed from the tower credentials file. If OBS auth is ON, OBS tools will fail until a matching password is set in OBS.' -Title 'Billet MCP Suite - OBS password' -Kind Information }
+            else { Show-BilletMessage -Message 'No OBS password file on this tower - nothing to remove.' -Title 'Billet MCP Suite - OBS password' -Kind Information }
         } catch {
-            Show-BilletMessage -Message "Could not remove the OBS password file: $($_.Exception.Message)" -Title 'Billet MCP Pro - OBS password' -Kind Warning
+            Show-BilletMessage -Message "Could not remove the OBS password file: $($_.Exception.Message)" -Title 'Billet MCP Suite - OBS password' -Kind Warning
         }
         try { $script:passwordsControls['txt'].Text = Get-BilletPasswordsList } catch { }
     })
@@ -2853,12 +2853,12 @@ function Show-StatusForm {
         else { 'Running' }
     } else { 'Stopped' }
     $tokenText = if ($script:token) { $script:token } else { '(no token yet - start the server and wait a few seconds)' }
-    $form.Text = "Billet MCP Pro - Tray v$($script:TrayVersion) - Billet Audio Works"
+    $form.Text = "Billet MCP Suite - Tray v$($script:TrayVersion) - Billet Audio Works"
     $form.Size = New-Object System.Drawing.Size(480, 952)
     # No separate Alt-Tab entry per window (2026-12-09): the status
     # window is a popup of the tray icon, not a taskbar app. Combined
     # with the singleton guard above, Alt-Tab can never pile up
-    # ~20 Billet MCP Pro windows again.
+    # ~20 Billet MCP Suite windows again.
     $form.ShowInTaskbar = $false
     $form.StartPosition = 'CenterScreen'
     $form.FormBorderStyle = 'FixedDialog'
@@ -3009,7 +3009,7 @@ function Show-StatusForm {
     $form.Controls.Add($lblStartError)
     $script:statusControls['lblStartError'] = $lblStartError
 
-    # Billet MCP Pro Remote Control on/off (v1.0.5): live ON/OFF plus
+    # Billet MCP Suite Remote Control on/off (v1.0.5): live ON/OFF plus
     # who turned it on/off last and when (tray state file).
     $lblRemote = New-Object System.Windows.Forms.Label
     $lblRemote.Text = Get-RemoteStateText
@@ -3204,7 +3204,7 @@ function Show-StatusForm {
     $lblHint.Location = New-Object System.Drawing.Point(16, 846)
     # How to find / kill this tray app in Task Manager (Fast was stuck
     # with the window open and could not find it - it runs as
-    # powershell.exe, not "Billet MCP Pro Tray"). Show the PID on the
+    # powershell.exe, not "Billet MCP Suite Tray"). Show the PID on the
     # window itself, and in the tray tooltip (Update-Status). Was at
     # y=302, on top of the gateway line - now in the footer.
     $lblPid = New-Object System.Windows.Forms.Label
@@ -3293,7 +3293,7 @@ try {
 } catch {
     $notifyIcon.Icon = [System.Drawing.SystemIcons]::Application
 }
-$notifyIcon.Text = "Billet MCP Pro v$($script:TrayVersion) - Stopped"
+$notifyIcon.Text = "Billet MCP Suite v$($script:TrayVersion) - Stopped"
 $notifyIcon.Visible = $true
 
 # --- Background activity indicator (v1.0.17) --------------------------------
@@ -3384,13 +3384,13 @@ function Start-BilletOverlay {
     } catch { }
     $checked += (Join-Path $localAppData 'Billet Audio Works\Billet Pro\overlay\Start-Billet-Overlay.ps1')
     $checked += (Join-Path $PSScriptRoot 'overlay\Start-Billet-Overlay.ps1')
-    if ($env:ProgramFiles) { $checked += (Join-Path $env:ProgramFiles 'Billet Audio Works\Billet MCP Pro\overlay\Start-Billet-Overlay.ps1') }
+    if ($env:ProgramFiles) { $checked += (Join-Path $env:ProgramFiles 'Billet Audio Works\Billet MCP Suite\overlay\Start-Billet-Overlay.ps1') }
     foreach ($cand in $checked) {
         if ($cand -and (Test-Path $cand)) { $ov = $cand; break }
     }
     if (-not $ov) {
         Write-TrayLog "Billet Overlay launcher not found. Checked: $($checked -join '; ')"
-        Show-BilletMessage -Message "Billet Overlay is not installed yet - tick 'Billet Overlay - floating 3D tachometer' in Billet-MCP-Pro-Setup.exe and run it again. Checked: $($checked -join '; ')" -Title 'Billet Overlay' -Kind Information
+        Show-BilletMessage -Message "Billet Overlay is not installed yet - tick 'Billet Overlay - floating 3D tachometer' in Billet-MCP-Suite-Setup.exe and run it again. Checked: $($checked -join '; ')" -Title 'Billet Overlay' -Kind Information
         return
     }
     try {
@@ -3422,7 +3422,7 @@ function Update-ActivityIndicator {
             $label = [string]$job.summary
             if (-not $label) { $label = [string]$job.tool }
             $notifyIcon.Icon = if ($script:activityPulse) { $script:busyIconA } else { $script:busyIconB }
-            $notifyIcon.Text = "Billet MCP Pro - WORKING: $label$elapsed"
+            $notifyIcon.Text = "Billet MCP Suite - WORKING: $label$elapsed"
             if ($miActivity) { $miActivity.Text = "Background activity: $label$elapsed" }
             if ($script:statusControls -and $script:statusControls['lblActivity']) {
                 $script:statusControls['lblActivity'].Text = "Background activity: $label$elapsed  (tray icon is lit orange while this runs)"
@@ -3431,8 +3431,8 @@ function Update-ActivityIndicator {
         } else {
             if ($script:idleIcon) { $notifyIcon.Icon = $script:idleIcon }
             if ($miActivity) { $miActivity.Text = 'Background activity: idle' }
-            if ($notifyIcon.Text -like 'Billet MCP Pro - WORKING:*') {
-                $notifyIcon.Text = "Billet MCP Pro v$($script:TrayVersion) - Running (PID $PID)"
+            if ($notifyIcon.Text -like 'Billet MCP Suite - WORKING:*') {
+                $notifyIcon.Text = "Billet MCP Suite v$($script:TrayVersion) - Running (PID $PID)"
             }
             if ($script:statusControls -and $script:statusControls['lblActivity']) {
                 $script:statusControls['lblActivity'].Text = 'Background activity: idle'
@@ -3464,11 +3464,11 @@ $miLog = $menu.Items.Add('Open Latest Log')
 $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
 $miStudio = $menu.Items.Add('Open Studio')
 $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
-$miRemoteStart = $menu.Items.Add('Billet MCP Pro Remote Control - Start')
-$miRemoteStop = $menu.Items.Add('Billet MCP Pro Remote Control - Stop')
-$miGatewayStart = $menu.Items.Add('Billet MCP Pro Gateway - Start')
-$miGatewayStop = $menu.Items.Add('Billet MCP Pro Gateway - Stop')
-$miGatewayRestart = $menu.Items.Add('Billet MCP Pro Gateway - Restart')
+$miRemoteStart = $menu.Items.Add('Billet MCP Suite Remote Control - Start')
+$miRemoteStop = $menu.Items.Add('Billet MCP Suite Remote Control - Stop')
+$miGatewayStart = $menu.Items.Add('Billet MCP Suite Gateway - Start')
+$miGatewayStop = $menu.Items.Add('Billet MCP Suite Gateway - Stop')
+$miGatewayRestart = $menu.Items.Add('Billet MCP Suite Gateway - Restart')
 $miBlenderFix = $menu.Items.Add('Fix Blender add-on')
 $miVirtualDisplay = $menu.Items.Add('Install virtual display driver')
 $miLaunchAdmin = $menu.Items.Add('Launch app as admin...')
@@ -3495,7 +3495,7 @@ $miQuit = $menu.Items.Add('Quit')
 
 $miStart.Add_Click({
     if (Start-Server) {
-        $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro', 'Server started.', [System.Windows.Forms.ToolTipIcon]::Info)
+        $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite', 'Server started.', [System.Windows.Forms.ToolTipIcon]::Info)
         # v1.0.10 GATEWAY (Fast: "so fix it!" - the gateway on 8001 was
         # never running): Start Server also starts the gateway when it
         # is installed and not already answering, so Blender / ComfyUI /
@@ -3516,7 +3516,7 @@ $miRestart.Add_Click({
     Stop-Server
     Start-Sleep -Seconds 1
     if (Start-Server) {
-        $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro', 'Server restarted.', [System.Windows.Forms.ToolTipIcon]::Info)
+        $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite', 'Server restarted.', [System.Windows.Forms.ToolTipIcon]::Info)
     } else {
         $reason = if ($script:startFailureReason) { $script:startFailureReason } else { 'The server process exited straight away. Check the error log.' }
         Show-StartFailure -Reason $reason
@@ -3527,41 +3527,41 @@ $miRegen.Add_Click({ Regenerate-Token })
 $miRestartFixed.Add_Click({ Restart-ServerWithFixedToken })
 $miLog.Add_Click({ Open-LatestInstallLog })
 $miToken.Add_Click({ Show-StatusForm })
-$miRemoteToken.Add_Click({ $rt = Get-RemoteToken; if ($rt) { [System.Windows.Forms.Clipboard]::SetText($rt); try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Pro Remote Control', 'Remote Control token copied - send it to Muse once. It works standalone, no Billet MCP Gateway needed.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { } } else { Show-BilletMessage -Message "No Remote Control token yet - start Remote Control once (it generates the token), then copy it here." -Title 'Billet MCP Pro Remote Control' -Kind Information } })
+$miRemoteToken.Add_Click({ $rt = Get-RemoteToken; if ($rt) { [System.Windows.Forms.Clipboard]::SetText($rt); try { $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Suite Remote Control', 'Remote Control token copied - send it to Muse once. It works standalone, no Billet MCP Gateway needed.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { } } else { Show-BilletMessage -Message "No Remote Control token yet - start Remote Control once (it generates the token), then copy it here." -Title 'Billet MCP Suite Remote Control' -Kind Information } })
 $miAV.Add_Click({ Show-AntivirusExclusionsDialog })
 $miStatus.Add_Click({ Show-StatusForm })
 $miStudio.Add_Click({
     if ($resolveExe -and (Test-Path $resolveExe)) { Start-Process -FilePath $resolveExe }
-    else { Show-BilletMessage -Message "Studio was not found in a standard location. Open Studio yourself, or run Billet-MCP-Pro-Setup.exe again and pick the Studio app in the file picker when it appears." -Title 'Billet MCP Pro' -Kind Information }
+    else { Show-BilletMessage -Message "Studio was not found in a standard location. Open Studio yourself, or run Billet-MCP-Suite-Setup.exe again and pick the Studio app in the file picker when it appears." -Title 'Billet MCP Suite' -Kind Information }
 })
 $miRemoteStart.Add_Click({
     if (Start-RemoteControl) {
-        $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro Remote Control', 'Remote Control started on port 8002 (Tailscale only). Turn it off when Muse is done testing.', [System.Windows.Forms.ToolTipIcon]::Info)
+        $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite Remote Control', 'Remote Control started on port 8002 (Tailscale only). Turn it off when Muse is done testing.', [System.Windows.Forms.ToolTipIcon]::Info)
     }
     Update-Status
 })
 $miRemoteStop.Add_Click({ Stop-RemoteControl; Update-Status })
 $miGatewayStart.Add_Click({
     if (Start-Gateway) {
-        $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro Gateway', 'Gateway started on port 8001 (Tailscale only). Blender / ComfyUI / LUNA / OBS go through it.', [System.Windows.Forms.ToolTipIcon]::Info)
+        $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite Gateway', 'Gateway started on port 8001 (Tailscale only). Blender / ComfyUI / LUNA / OBS go through it.', [System.Windows.Forms.ToolTipIcon]::Info)
     }
     Update-Status
 })
 $miGatewayStop.Add_Click({ Stop-Gateway; Update-Status })
-$miGatewayRestart.Add_Click({ if (Restart-Gateway) { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro Gateway', 'Gateway restarted on port 8001.', [System.Windows.Forms.ToolTipIcon]::Info) }; Update-Status })
+$miGatewayRestart.Add_Click({ if (Restart-Gateway) { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite Gateway', 'Gateway restarted on port 8001.', [System.Windows.Forms.ToolTipIcon]::Info) }; Update-Status })
 $miBlenderFix.Add_Click({
     if (Fix-BlenderAddon) {
-        $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Pro - Blender', 'Blender add-on installed + enabled + verified. Open Blender and its 9877 server starts itself - no manual steps in Blender.', [System.Windows.Forms.ToolTipIcon]::Info)
+        $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Suite - Blender', 'Blender add-on installed + enabled + verified. Open Blender and its 9877 server starts itself - no manual steps in Blender.', [System.Windows.Forms.ToolTipIcon]::Info)
     } else {
-        Show-BilletMessage -Message "The Blender add-on could not be verified. See logs\blender-addon-install-*.log for the real reason (usual: Blender was open and overwrote the saved preferences - close Blender completely and use Fix Blender add-on again).`n`nBlender control is NOT claimed working until the status window shows Blender (9877): Running." -Title 'Billet MCP Pro - Blender' -Kind Information
+        Show-BilletMessage -Message "The Blender add-on could not be verified. See logs\blender-addon-install-*.log for the real reason (usual: Blender was open and overwrote the saved preferences - close Blender completely and use Fix Blender add-on again).`n`nBlender control is NOT claimed working until the status window shows Blender (9877): Running." -Title 'Billet MCP Suite - Blender' -Kind Information
     }
     Update-Status
 })
 $miVirtualDisplay.Add_Click({
     if (Fix-VirtualDisplay) {
-        $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Pro - Virtual display', 'Virtual display installed + verified. Remote Control screenshots now work with the monitor off.', [System.Windows.Forms.ToolTipIcon]::Info)
+        $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Suite - Virtual display', 'Virtual display installed + verified. Remote Control screenshots now work with the monitor off.', [System.Windows.Forms.ToolTipIcon]::Info)
     } else {
-        Show-BilletMessage -Message "The virtual display could not be verified. See logs\virtual-display-install-*.log for the real reason (usual: no internet, or the device could not be created - the log has the Device Manager manual steps).`n`nRemote Control still works while a monitor is on. Fallbacks: Amyuni USBMMIdd or a $4-7 HDMI dummy plug - see mcp\bridges\virtual-display\README-Virtual-Display.md." -Title 'Billet MCP Pro - Virtual display' -Kind Information
+        Show-BilletMessage -Message "The virtual display could not be verified. See logs\virtual-display-install-*.log for the real reason (usual: no internet, or the device could not be created - the log has the Device Manager manual steps).`n`nRemote Control still works while a monitor is on. Fallbacks: Amyuni USBMMIdd or a $4-7 HDMI dummy plug - see mcp\bridges\virtual-display\README-Virtual-Display.md." -Title 'Billet MCP Suite - Virtual display' -Kind Information
     }
     Update-Status
 })
@@ -3582,12 +3582,12 @@ $miKill.Add_Click({
     # 2s first, so this tray has time to get out of the way.
     $killScript = Join-Path $env:LOCALAPPDATA 'Billet Audio Works\Editor\Billet-Kill-Switch.ps1'
     if (Test-Path $killScript) {
-        try { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro', 'Kill Switch: killing all Billet processes, restarting clean. Studio itself is never touched.', [System.Windows.Forms.ToolTipIcon]::Warning) } catch { }
+        try { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite', 'Kill Switch: killing all Billet processes, restarting clean. Studio itself is never touched.', [System.Windows.Forms.ToolTipIcon]::Warning) } catch { }
         Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$killScript`""
     } else {
         # Editor not installed: fall back to stopping just the server + tray.
         Stop-Server
-        Show-BilletMessage -Message "Billet Quick Editor is not installed, so the full Kill Switch script was not found.`n`nStopped the MCP server only. Install the Billet Quick Editor for the full Kill Switch (it kills editor + tray + server + engine and restarts clean).`n`nStudio itself was NOT touched." -Title 'Billet MCP Pro - Kill Switch' -Kind Information
+        Show-BilletMessage -Message "Billet Quick Editor is not installed, so the full Kill Switch script was not found.`n`nStopped the MCP server only. Install the Billet Quick Editor for the full Kill Switch (it kills editor + tray + server + engine and restarts clean).`n`nStudio itself was NOT touched." -Title 'Billet MCP Suite - Kill Switch' -Kind Information
     }
     Update-Status
 })
@@ -3631,10 +3631,10 @@ function Update-Status {
     # so it must never block.
     $running = Test-ServerRunning
     if ($running) {
-        $notifyIcon.Text = "Billet MCP Pro v$($script:TrayVersion) - Running (PID $PID)"
+        $notifyIcon.Text = "Billet MCP Suite v$($script:TrayVersion) - Running (PID $PID)"
         $script:token = Get-ServerToken
     } else {
-        $notifyIcon.Text = "Billet MCP Pro v$($script:TrayVersion) - Stopped (PID $PID)"
+        $notifyIcon.Text = "Billet MCP Suite v$($script:TrayVersion) - Stopped (PID $PID)"
     }
     $miStart.Enabled = -not $running
     $miStop.Enabled = $running
@@ -3686,7 +3686,7 @@ $timer.Add_Tick({
         if ((Test-Path $serverPy) -and (Test-Path $venvPython)) {
             Write-TrayLog 'Watchdog: server is down and the bridge files are there - retrying the server start.'
             if (Start-Server) {
-                try { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro', 'Server started (automatic retry). Right-click the tray icon for Start / Stop / Token.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+                try { $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite', 'Server started (automatic retry). Right-click the tray icon for Start / Stop / Token.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
                 Update-Status
             } else {
                 Write-TrayLog "Watchdog retry failed: $($script:startFailureReason)"
@@ -3705,7 +3705,7 @@ $timer.Add_Tick({
             if ($gw) {
                 Write-TrayLog 'Watchdog: gateway (8001) was running and is now down - retrying the gateway start.'
                 try { Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File', "`"$gw`"", '-NonInteractive' -WindowStyle Hidden } catch { Write-TrayLog "Watchdog gateway retry failed to launch: $($_.Exception.Message)" }
-            } else { Write-TrayLog 'Watchdog: gateway (8001) is down but the gateway launcher was not found - run Billet-MCP-Pro-Setup.exe again with Billet MCP Gateway ticked.' }
+            } else { Write-TrayLog 'Watchdog: gateway (8001) is down but the gateway launcher was not found - run Billet-MCP-Suite-Setup.exe again with Billet MCP Gateway ticked.' }
         }
         if ($script:remoteWasRunning -and -not (Test-RemoteRunning) -and (Get-RemoteServerPath) -and (Get-RemoteToken)) {
             Write-TrayLog 'Watchdog: Remote Control (8002) was running and is now down - retrying the Remote Control start.'
@@ -3724,7 +3724,7 @@ $activityTimer.Add_Tick({ Update-ActivityIndicator })
 $activityTimer.Start()
 
 # --- Tray identity: write the PID so the tray can be found/killed -------
-# The tray runs as powershell.exe, not "Billet MCP Pro Tray", so Fast could
+# The tray runs as powershell.exe, not "Billet MCP Suite Tray", so Fast could
 # not find it in Task Manager when the window froze. Write the PID to
 # %LOCALAPPDATA%\davinci-resolve-mcp\logs\tray.pid, show it in the
 # tray tooltip (Update-Status) and on the status window, and document
@@ -3740,9 +3740,9 @@ try {
 # MessageBox with the reason and log path, and the tray stays up.
 if (Start-Server) {
     if ($script:serverAlreadyRunning) {
-        $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Pro', "A server is already running on port $($script:BridgePort) - using it. Right-click the tray icon for Start / Stop / Token.", [System.Windows.Forms.ToolTipIcon]::Info)
+        $notifyIcon.ShowBalloonTip(5000, 'Billet MCP Suite', "A server is already running on port $($script:BridgePort) - using it. Right-click the tray icon for Start / Stop / Token.", [System.Windows.Forms.ToolTipIcon]::Info)
     } else {
-        $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Pro', "Server started in the background on port $($script:BridgePort). Right-click the tray icon for Start / Stop / Token.", [System.Windows.Forms.ToolTipIcon]::Info)
+        $notifyIcon.ShowBalloonTip(3000, 'Billet MCP Suite', "Server started in the background on port $($script:BridgePort). Right-click the tray icon for Start / Stop / Token.", [System.Windows.Forms.ToolTipIcon]::Info)
     }
 } else {
     $reason = if ($script:startFailureReason) { $script:startFailureReason } else { 'The server process exited straight away. Check the error log.' }

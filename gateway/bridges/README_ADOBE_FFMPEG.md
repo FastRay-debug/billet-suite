@@ -84,7 +84,7 @@ run_script/export/batch_export`.
 
 ## After Effects — install
 
-1. Run the Billet MCP Pro installer with the **After Effects bridge**
+1. Run the Billet MCP Suite installer with the **After Effects bridge**
    component ticked, or run `bridges/aftereffects/
    Install-Billet-AE-Bridge.ps1` by hand. It finds AfterFX.exe generally
    (registry both views, Program Files 2019–2026 + CC 2019 — the tower's
@@ -125,7 +125,7 @@ by hand, camera moves by hand).
 
 ## Premiere Pro — install
 
-1. Tick the **Premiere Pro bridge** component in the Billet MCP Pro
+1. Tick the **Premiere Pro bridge** component in the Billet MCP Suite
    installer (v1.2.0+). It copies the CEP panel
    (`BilletPremierePanel/`) to
    `%APPDATA%\Adobe\CEP\extensions\com.billetaudioworks.premiere\`
@@ -186,7 +186,7 @@ Fast's workflow do not change when the panel swaps from CEP to UXP.
 
 ## Photoshop — install
 
-1. Run the Billet MCP Pro installer with the **Photoshop bridge** component
+1. Run the Billet MCP Suite installer with the **Photoshop bridge** component
    ticked, or run `bridges/photoshop/
    Install-Billet-Photoshop-Bridge.ps1` by hand. It finds Photoshop.exe
    generally (registry both views, Program Files 2022–2026 — the tower

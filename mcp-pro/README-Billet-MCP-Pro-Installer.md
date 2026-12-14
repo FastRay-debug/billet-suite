@@ -1,4 +1,4 @@
-# Billet MCP Pro — Installer (for any Windows PC)
+# Billet MCP Suite — Installer (for any Windows PC)
 
 **By Billet Audio Works — Look A, Gunmetal Orange** (dark almost-black,
 brushed gunmetal, burnt-orange glow, gold accents). Icon: Fast's new
@@ -36,7 +36,7 @@ If something fails, say why plainly and keep going / offer a way forward.
 
 ## Silent install - v1.3.1
 
-`Billet-MCP-Pro-Setup.exe /S` runs with no pages and no pop-ups. It now ALSO starts Remote Control
+`Billet-MCP-Suite-Setup.exe /S` runs with no pages and no pop-ups. It now ALSO starts Remote Control
 and the server by default (same ON defaults as the interactive finish page). `Setup.exe /S /NoStart`
 skips both; `/StartRemote` / `/StartServer` start only one. What was started is in
 `logs\finish-start.log`, and `Run-Billet-Silent-Install.ps1` reports it in `silent-result.json`.
@@ -75,7 +75,7 @@ Fast: "future proof this so users won't have to do all this." Before this, the i
 Exit 0 from the port-fix script only proves the config was edited. The installer now also checks
 whether ComfyUI actually ANSWERS on 8188 after the fix (NSIS section + installer PS). Not
 answering because Comfy Desktop is not running yet is an honest INFO, not a failure: start (or
-restart) Comfy Desktop and it uses 8188 - port 8000 stays Billet MCP Pro, never kill pythonw.exe.
+restart) Comfy Desktop and it uses 8188 - port 8000 stays Billet MCP Suite, never kill pythonw.exe.
 
 ## Antivirus - detected plainly, not fixed in code
 
@@ -108,7 +108,7 @@ and is a real system change, so the user chooses it knowingly.
 - **Later:** tray right-click > Install virtual display driver (one
   click, elevated), or gateway `virtual_display_fix`. The tray status
   window shows a Virtual display line (present + OK / NOT installed).
-- **Uninstall:** uninstalling Billet MCP Pro removes the driver and the
+- **Uninstall:** uninstalling Billet MCP Suite removes the driver and the
   virtual display cleanly (device + driver package; the SignPath
   certificate stays in TrustedPublisher on purpose — it is a public
   publisher cert, not a secret).
@@ -120,7 +120,7 @@ and is a real system change, so the user chooses it knowingly.
   virtual display driver installed, but which one is still to be
   checked in Device Manager > Display adapters / Monitors.
 
-## Billet MCP Pro Remote Control - combined or standalone (v1.3.1)
+## Billet MCP Suite Remote Control - combined or standalone (v1.3.1)
 
 Remote Control is its own top-level component group in the installer. **Combined (default):** tick
 the Billet MCP Gateway group + Remote Control - it shares the MCP token and the gateway
@@ -131,7 +131,7 @@ Control Token) with their own Muse / assistant.
 
 ## Bridge port - configurable, default 8000 (v1.3.5)
 
-The Billet MCP Pro bridge port is configurable now (Fast: "why can't Billet MCP Pro just use a different
+The Billet MCP Suite bridge port is configurable now (Fast: "why can't Billet MCP Suite just use a different
 port instead" + "yes port config setting on install and in tray but leave it on 8000 default").
 **Default is 8000 everywhere, and existing installs keep 8000 unless the user changes it.**
 
@@ -184,7 +184,7 @@ window) and saves the choice to registry `TraySkin` + `tray-skin.txt`.
 
 The wizard's Components page is a real menu now — tick what to
 install, each part shows its size and description, and the
-uninstaller (Settings > Apps > Billet MCP Pro > Uninstall)
+uninstaller (Settings > Apps > Billet MCP Suite > Uninstall)
 shows the SAME menu so you can remove one part without removing
 everything. Only the parts you ticked are pre-ticked on uninstall
 (recorded in `HKCU\Software\Billet Audio Works\Billet Pro
@@ -193,7 +193,7 @@ it pre-ticks everything, as the old uninstaller did).
 
 | Component | Size | Required? | What it installs |
 |---|---|---|---|
-| Billet MCP Pro | ~256 KB | Yes | Bridge files + tray app files, runs the Billet installer |
+| Billet MCP Suite | ~256 KB | Yes | Bridge files + tray app files, runs the Billet installer |
 | Fixed token (recommended) | — | No | One token, reused every start, Muse connects automatically |
 | System Tray App | ~64 KB | No | Tray app (no black console window) |
 | Billet MCP Gateway (port 8001) | ~110 KB | No | Gateway server + config + tools + Start script (Studio + Blender + ComfyUI + OBS + Spotify) |
@@ -288,7 +288,7 @@ The installer now finds Studio itself — you normally do nothing:
    external scripting — that is a warning, not a failure.
 4. If it still cannot find Studio, a **file picker appears** — browse
    to your `Resolve.exe` and the install continues. To find it
-   yourself: right-click the Billet MCP Pro icon > **Open file location**,
+   yourself: right-click the Billet MCP Suite icon > **Open file location**,
    or Task Manager > `Resolve.exe` > **Open file location**.
 5. If the bridge is **already installed** (or a server is already
    answering on port 8000), the installer **continues anyway** even
@@ -308,10 +308,10 @@ is never a guessing game.
    powershell process (any version) at the start of the install, logs
    how many it closed, and starts exactly ONE new tray at the end.
    The new tray also kills any old-version tray copies it finds when
-   it starts. Studio and the Billet MCP Pro server are never touched by this.
+   it starts. Studio and the Billet MCP Suite server are never touched by this.
 2. **No console window at all.** The old launcher used
    `start "" /min powershell ...`, which still creates a minimized
-   console window per launch — those are the "~20 Billet MCP Pro windows"
+   console window per launch — those are the "~20 Billet MCP Suite windows"
    in Alt-Tab. Shortcuts now launch `powershell.exe` directly with
    `-WindowStyle Hidden` (no .bat), and the .bat itself hands off to a
    new `Start-Billet-MCP-Pro-Tray.vbs` (wscript) that launches hidden
@@ -380,11 +380,11 @@ is never a guessing game.
    another window. The status window is a singleton too — clicking
    the tray icon again just brings the open window to the front — and
    it has no separate Alt-Tab entry, so Alt-Tab can never pile up
-   ~20 Billet MCP Pro windows again. Close / X / Escape close the window
+   ~20 Billet MCP Suite windows again. Close / X / Escape close the window
    only; the tray and the server keep running. The new installer
    cleans up the orphans left by the old build on first run: it closes
    duplicate tray processes (keeping the newest one) without touching
-   Studio or the Billet MCP Pro server.
+   Studio or the Billet MCP Suite server.
 4. **Fixed-token switchover.** The tray used to see the old manual
    server on port 8000 and leave it alone, so the fixed token NEVER
    took effect. New tray menu item: **Restart Server (use fixed
@@ -453,7 +453,7 @@ Two real bugs from Fast's install.log, both fixed in the bundled files:
 
 ## ⚠️ WHAT TO RUN — read this first
 
-**ONLY run `Billet-MCP-Pro-Setup.exe`. That is the installer.**
+**ONLY run `Billet-MCP-Suite-Setup.exe`. That is the installer.**
 
 - **Do NOT run** the Desktop shortcut called **"Billet Pro Installer"**
   — that was the v1.0.0 bug. It ran the PowerShell script directly, the
@@ -467,7 +467,7 @@ Two real bugs from Fast's install.log, both fixed in the bundled files:
   Delete). It points at nothing useful. Also delete the broken
   **"Billet Pro Tray"** shortcut if clicking it says "can't locate
   the file" — the fixed Setup.exe will make a new, working one.
-- Then run the **new `Billet-MCP-Pro-Setup.exe`** (v1.0.2).
+- Then run the **new `Billet-MCP-Suite-Setup.exe`** (v1.0.2).
   It is safe to re-run over the broken install — it skips what is
   already installed and fixes what is missing. Your old manual server
   is still running and working; the fixed installer will **not kill
@@ -475,13 +475,13 @@ Two real bugs from Fast's install.log, both fixed in the bundled files:
 
 ## What the wizard should look like
 
-Double-click `Billet-MCP-Pro-Setup.exe` on the tower. You should see a
+Double-click `Billet-MCP-Suite-Setup.exe` on the tower. You should see a
 proper wizard, NOT a black window:
 
 1. **Welcome** — what it installs, and what it does not.
 2. **License** — the Billet Audio Works licence.
 3. **Components** — tick or untick what you want:
-   - **Billet MCP Pro (required)** — installs the files and runs
+   - **Billet MCP Suite (required)** — installs the files and runs
      the installer. Pulls Python 3.12 and Node.js LTS only if they are
      missing, and runs the bridge setup only if it is not already done.
    - **Fixed token — Muse connects automatically (recommended, on)** —
@@ -489,7 +489,7 @@ proper wizard, NOT a black window:
      See "The token — send it to Muse once" below.
    - **System Tray App (on)** — runs the server in the background, no
      black window.
-   - **Desktop Shortcut / Start Menu Shortcut (on)** — Billet MCP Pro Tray
+   - **Desktop Shortcut / Start Menu Shortcut (on)** — Billet MCP Suite Tray
      shortcuts, plus an Uninstall shortcut in the Start Menu.
    - **Start Tray App with Windows (on)** — tray (and server) start when
      Windows starts.
@@ -508,7 +508,7 @@ proper wizard, NOT a black window:
 
 If you ever see only a black window that flashes and disappears,
 you did NOT run Setup.exe — you ran the old .bat / script. Close it
-and run `Billet-MCP-Pro-Setup.exe` instead.
+and run `Billet-MCP-Suite-Setup.exe` instead.
 
 ## How to tell it worked
 
@@ -617,7 +617,7 @@ clock to show hidden tray icons.
     The tray app never kills a server it did not start, except for the
     explicit "Restart Server (use fixed token)" choice above.)
 - **Finding the tray in Task Manager:** it runs as **powershell.exe**
-  (Windows PowerShell), NOT as "Billet MCP Pro Tray" — the tray process
+  (Windows PowerShell), NOT as "Billet MCP Suite Tray" — the tray process
   is the powershell.exe whose Command line contains
   `Billet-MCP-Pro-Tray.ps1` (Details tab, add the Command line column).
   The tray PID is shown in its tooltip and on the status window, and
@@ -629,17 +629,17 @@ clock to show hidden tray icons.
   only if you need to clear a stuck tray yourself. It never touches
   Studio or the server.)
 - The server runs in the background with **no black console window**.
-- If the tray icon is ever missing, double-click the **Billet MCP Pro Tray**
+- If the tray icon is ever missing, double-click the **Billet MCP Suite Tray**
   shortcut on the Desktop (or in the Start Menu). The tray app starts
   the server by itself when it launches.
-- To stop it starting with Windows, delete **Billet MCP Pro Tray** from
+- To stop it starting with Windows, delete **Billet MCP Suite Tray** from
   the Startup folder (press Win+R, type `shell:startup`, Enter).
 
 ## Uninstall
 
-Settings > Apps > **Billet MCP Pro** >
+Settings > Apps > **Billet MCP Suite** >
 Uninstall — or the **Uninstall** shortcut in the Start Menu under
-Billet Audio Works > Billet MCP Pro. The uninstaller stops the
+Billet Audio Works > Billet MCP Suite. The uninstaller stops the
 server, removes the tray app, shortcuts, Startup entry and registry
 entry, then asks:
 
@@ -656,13 +656,13 @@ entry, then asks:
    ever stops working.)
 2. Open Studio with your project loaded, for example **Bay 8 Studio Miami**.
 3. The tray app should already be running (it starts with Windows).
-   If it is not, double-click **Billet MCP Pro Tray** on the Desktop.
+   If it is not, double-click **Billet MCP Suite Tray** on the Desktop.
 4. Muse connects automatically with the fixed token. No need to send
    anything again.
 
 ## The files in this folder
 
-- `Billet-MCP-Pro-Setup.exe` — **the installer. Double-click this.**
+- `Billet-MCP-Suite-Setup.exe` — **the installer. Double-click this.**
 - `Billet-MCP-Pro-Setup.nsi` — the installer script it was built from
   (NSIS 3.09, `makensis Billet-MCP-Pro-Setup.nsi`).
 - `Install-Billet-MCP-Pro.ps1` — the installer logic the Setup.exe runs.

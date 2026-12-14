@@ -8,7 +8,7 @@ Billet Audio Works, Look A Gunmetal Orange.
 
 - **From the tray:** right-click the Billet tray icon (bottom-right,
   by the clock) → **Floating tachometer (show)**.
-- **From the Start Menu:** Billet Audio Works → Billet MCP Pro →
+- **From the Start Menu:** Billet Audio Works → Billet MCP Suite →
   **Billet Overlay (floating tachometer)**.
 - **By hand:** run `Start-Billet-Overlay.ps1` (it finds Python and
   starts the overlay with no black window).

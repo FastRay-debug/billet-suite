@@ -1,6 +1,6 @@
 # Install-Billet-Premiere-Bridge.ps1 - Billet Audio Works
 # Installs the Premiere Pro CEP panel (Billet Premiere) on the tower.
-# Run by Billet-Pro-Setup.exe when "Premiere Pro" is ticked.
+# Run by Billet-MCP-Suite-Setup.exe when "Premiere Pro" is ticked.
 # Can also be run by hand from the bridge folder:
 #   powershell -ExecutionPolicy Bypass -File Install-Billet-Premiere-Bridge.ps1
 #

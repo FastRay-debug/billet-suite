@@ -1,7 +1,7 @@
 BILLET AUDIO WORKS - BILLET MCP PRO BRIDGE
 Version 1.0.0
 
-This installer sets up the Billet MCP Pro bridge on your computer
+This installer sets up the Billet MCP Suite bridge on your computer
 so the Muse assistant can work in Studio over your private
 Tailscale network. It was built by Billet Audio Works for Fast.
 

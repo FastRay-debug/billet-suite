@@ -1,6 +1,6 @@
 # Repair-Billet-Bridge-Venv.ps1
 # 2026-12-12: probe -c code now double-quoted (PS 5.1 Start-Process does not quote args; the old probe always failed).
-# One-click repair for the Billet MCP Pro bridge (port 8000) when the server
+# One-click repair for the Billet MCP Suite bridge (port 8000) when the server
 # dies at once with: ModuleNotFoundError: No module named 'anyio'
 # (exit code 1, tray: "Server process exited straight away").
 #
@@ -27,7 +27,7 @@ $ErrorActionPreference = 'Stop'
 
 function Write-Line { param([string]$Text, [string]$Color = 'Gray') Write-Host $Text -ForegroundColor $Color }
 
-Write-Line 'Billet MCP Pro - bridge venv repair' 'Cyan'
+Write-Line 'Billet MCP Suite - bridge venv repair' 'Cyan'
 Write-Line 'Fixes the server dying at once with: ModuleNotFoundError: No module named ''anyio''' 'Gray'
 Write-Line 'This takes a few minutes - leave this window open. It needs internet.' 'Gray'
 Write-Host ''
@@ -52,7 +52,7 @@ foreach ($c in $candidates) {
 if (-not $bridgeRoot) {
     Write-Line 'Could not find the bridge install (looked for davinci-resolve-mcp with src\server.py + venv\Scripts\python.exe):' 'Red'
     foreach ($s in $searched) { Write-Line "  - $s" 'DarkGray' }
-    Write-Line 'Run Billet-MCP-Pro-Setup.exe to install the bridge first.' 'Yellow'
+    Write-Line 'Run Billet-MCP-Suite-Setup.exe to install the bridge first.' 'Yellow'
     Write-Host ''
     Write-Host 'Press any key to close...'
     [void][System.Console]::ReadKey($true)
@@ -99,7 +99,7 @@ try {
 $ErrorActionPreference = $eapSaved
 if (-not $pipOk) {
     Write-Line "pip is missing from the venv and ensurepip could not restore it - the venv itself is broken, not just empty." 'Red'
-    Write-Line 'Fix: rename the davinci-resolve-mcp folder aside (to davinci-resolve-mcp.old), then run Billet-MCP-Pro-Setup.exe again so setup rebuilds it. Your old folder is NOT deleted.' 'Yellow'
+    Write-Line 'Fix: rename the davinci-resolve-mcp folder aside (to davinci-resolve-mcp.old), then run Billet-MCP-Suite-Setup.exe again so setup rebuilds it. Your old folder is NOT deleted.' 'Yellow'
     Write-RepairLog 'FAILED: pip missing from the venv, ensurepip could not restore it.'
     Write-Host ''
     Write-Host 'Press any key to close...'
@@ -145,7 +145,7 @@ if ($probe2 -and ($probe2.ExitCode -eq 0)) {
     Write-RepairLog 'REPAIRED - import probe passes.'
 } else {
     Write-Line 'pip reported success but the import STILL fails - the venv is still broken.' 'Red'
-    Write-Line 'Fix: rename the davinci-resolve-mcp folder aside (to davinci-resolve-mcp.old), then run Billet-MCP-Pro-Setup.exe again so setup rebuilds it. Your old folder is NOT deleted.' 'Yellow'
+    Write-Line 'Fix: rename the davinci-resolve-mcp folder aside (to davinci-resolve-mcp.old), then run Billet-MCP-Suite-Setup.exe again so setup rebuilds it. Your old folder is NOT deleted.' 'Yellow'
     Write-RepairLog 'FAILED: pip succeeded but the import probe still fails.'
     Write-Host ''
     Write-Host 'Press any key to close...'

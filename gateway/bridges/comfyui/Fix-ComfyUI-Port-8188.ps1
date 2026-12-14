@@ -2,7 +2,7 @@
 # Billet Audio Works - one-click fix for the ComfyUI Desktop port clash.
 #
 # THE PROBLEM (plain words):
-#   ComfyUI Desktop uses port 8000 by DEFAULT. Billet MCP Pro already uses
+#   ComfyUI Desktop uses port 8000 by DEFAULT. Billet MCP Suite already uses
 #   port 8000 (pythonw.exe - that is CORRECT, do not kill it, do not move it).
 #   So ComfyUI Desktop pops up "Port already in use - Port 8000 is already
 #   in use by pythonw.exe" and offers "Use next available port".
@@ -11,8 +11,8 @@
 #   classic ComfyUI port, and the port Billet MCP Gateway expects.
 #
 # WHAT THIS SCRIPT DOES:
-#   1. Checks port 8000 is still held (Billet MCP Pro) and does NOT touch it.
-#      It never kills pythonw.exe / the Billet MCP Pro server.
+#   1. Checks port 8000 is still held (Billet MCP Suite) and does NOT touch it.
+#      It never kills pythonw.exe / the Billet MCP Suite server.
 #   2. Refuses to edit config while Comfy Desktop is running (it would
 #      overwrite the edit on exit). Close Comfy Desktop first, then run this.
 #   3. Backs up every config file it touches (same folder, .bak-<timestamp>).
@@ -42,7 +42,7 @@
 #       Listen stays 127.0.0.1 > restart ComfyUI Desktop.
 #
 # Requires: Windows PowerShell 5.1+ / PowerShell 7. No admin needed.
-# Safe: never deletes a config, never kills Billet MCP Pro, never touches
+# Safe: never deletes a config, never kills Billet MCP Suite, never touches
 #   port 8000, never touches your models / workflows / projects.
 
 # v1.2.7 (2026-12-10): -NonInteractive switch so the installer can run
@@ -82,11 +82,11 @@ Write-Log '=== Billet - Fix ComfyUI Desktop port: 8000 -> 8188 ==='
 Write-Log "Log: $logFile"
 Write-Log ''
 
-# 1. Port 8000 must stay - Billet MCP Pro lives there. Check, never touch.
+# 1. Port 8000 must stay - Billet MCP Suite lives there. Check, never touch.
 if (Test-PortOpen -Port 8000) {
-    Write-Log 'CHECK: port 8000 is OPEN (that is Billet MCP Pro, pythonw.exe). Leaving it alone.'
+    Write-Log 'CHECK: port 8000 is OPEN (that is Billet MCP Suite, pythonw.exe). Leaving it alone.'
 } else {
-    Write-Log 'CHECK: port 8000 is not answering right now. Billet MCP Pro may be stopped - this script still will not start or move it.'
+    Write-Log 'CHECK: port 8000 is not answering right now. Billet MCP Suite may be stopped - this script still will not start or move it.'
 }
 if (Test-PortOpen -Port 8188) {
     Write-Log 'NOTE: port 8188 is already in use - ComfyUI may already be running on 8188, or another copy is. If ComfyUI is open, close it and re-run this script.'
@@ -175,7 +175,7 @@ if ($changed.Count -gt 0) {
     Write-Log "Files changed: $($changed.Count)"
     foreach ($c in $changed) { Write-Log "  - $c" }
     Write-Log 'NEXT: start ComfyUI Desktop again. It should open on http://127.0.0.1:8188 with no "Port already in use" popup.'
-    Write-Log 'VERIFY: open http://127.0.0.1:8188 in your browser - ComfyUI should load. Port 8000 stays Billet MCP Pro.'
+    Write-Log 'VERIFY: open http://127.0.0.1:8188 in your browser - ComfyUI should load. Port 8000 stays Billet MCP Suite.'
 } else {
     $manualNeeded = $true
     Write-Log 'No editable config file with a port of 8000 was found.'
@@ -194,7 +194,7 @@ if ($manualNeeded) {
     Write-Log '  1. Settings > Server Config > Port: change 8000 to 8188.'
     Write-Log '  2. Listen stays 127.0.0.1 (do NOT set 0.0.0.0). Restart ComfyUI Desktop.'
     Write-Log 'Do NOT click "Use next available port" - that moves ComfyUI to a random port Billet MCP Gateway will not look at.'
-    Write-Log 'Do NOT kill pythonw.exe and do NOT move port 8000 - that is Billet MCP Pro.'
+    Write-Log 'Do NOT kill pythonw.exe and do NOT move port 8000 - that is Billet MCP Suite.'
 }
 
 Write-Log ''

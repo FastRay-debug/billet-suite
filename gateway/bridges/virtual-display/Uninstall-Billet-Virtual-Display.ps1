@@ -1,4 +1,4 @@
-# Uninstall-Billet-Virtual-Display.ps1 - Billet MCP Pro Setup v1.3.5
+# Uninstall-Billet-Virtual-Display.ps1 - Billet MCP Suite Setup v1.3.5
 # Removes the Virtual Display Driver installed by
 # Install-Billet-Virtual-Display.ps1, cleanly and best-effort:
 #   1. Removes the Root\MttVDD device node (vdd_device.exe remove,
