@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
 env:
-  FF_VERSION: 1.0.0
+  FF_VERSION: 1.1.0
 jobs:
   build-test:
     runs-on: windows-2022
@@ -70,7 +70,7 @@ jobs:
                     "$scan\youcut\x.mp4" = @{root=$scan;folder="youcut";file="x.mp4";bytes=1;modified="2020-01-01";seconds=3;thumb="";duplicate_of=$null} }
           $idx | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 "$scan\footage_index.json"
           $data = Join-Path $env:APPDATA "Billet Audio Works\Footage Finder"; New-Item -ItemType Directory -Force $data | Out-Null
-          '{"scan": "C:\\ffscan"}' | Set-Content -Encoding ASCII "$data\settings.json"
+          '{"scan": "C:\\ffscan", "phone": true, "phone_token": "CITESTTOKEN", "phone_host": "127.0.0.1"}' | Set-Content -Encoding ASCII "$data\settings.json"
           # install
           $p = Start-Process "footage-finder\installer\Footage-Finder-Setup.exe" -ArgumentList "/S" -Wait -PassThru
           $inst = Join-Path $env:LOCALAPPDATA "Billet Audio Works\Footage Finder"
@@ -97,6 +97,29 @@ jobs:
             Invoke-WebRequest "$u/api/save" -Method POST -Body $body -UseBasicParsing | Out-Null
             N "saved.json: $(Get-Content "$data\saved.json" -Raw)"
             $r = Invoke-WebRequest "$u/api/share" -Method POST -Body '{}' -UseBasicParsing; N "share: $($r.Content); my_picks.js: $(Test-Path "$scan\my_picks.js")"
+            # sync merge: a second device saves from an older version -> both changes kept
+            $v = (Invoke-WebRequest "$u/api/ver" -Method POST -Body '{}' -UseBasicParsing).Content | ConvertFrom-Json
+            $clip = ("$scan\clip.mp4" -replace '\\','\\')
+            $b2 = '{"_ver": 1, "_base": {"picks":{},"notes":{}}, "picks":{}, "notes":{"' + $clip + '":"from phone"}}'
+            Invoke-WebRequest "$u/api/save" -Method POST -Body $b2 -UseBasicParsing | Out-Null
+            $sv = Get-Content "$data\saved.json" -Raw | ConvertFrom-Json
+            N "sync merge kept PC pick + phone note: $([bool]$sv.picks.PSObject.Properties.Count) / $($sv.notes.PSObject.Properties.Value)"
+            if (-not $sv.picks.PSObject.Properties.Count -or -not $sv.notes.PSObject.Properties.Count) { $fail = $true }
+            # editing tools run as background jobs
+            $enc2 = '"' + $clip + '"'
+            foreach ($j in @(@("/api/export", '{"p":' + $enc2 + ',"in":0,"out":2}'), @("/api/export", '{"p":' + $enc2 + ',"in":0,"out":2,"vertical":true}'), @("/api/still", '{"p":' + $enc2 + ',"t":1}'), @("/api/resolve", '{"name":"CI","items":[{"p":' + $enc2 + ',"in":0,"out":2,"note":"hi"}]}'), @("/api/pack", '{"name":"CI pack","paths":[' + $enc2 + '],"clips":true}'))) {
+              Invoke-WebRequest "$u$($j[0])" -Method POST -Body $j[1] -UseBasicParsing | Out-Null }
+            Start-Sleep 25
+            $jobs = (Invoke-WebRequest "$u/api/jobs" -Method POST -Body '{}' -UseBasicParsing).Content | ConvertFrom-Json
+            foreach ($j in $jobs) { N "job $($j.kind): $($j.state) $($j.msg) -> $(Split-Path $j.out -Leaf) exists $(if ($j.out) { Test-Path $j.out } else { $false })"; if ($j.state -ne 'done') { $fail = $true } }
+            $ai = (Invoke-WebRequest "$u/api/ai" -Method POST -Body '{"q":"race car"}' -UseBasicParsing).Content; N "AI search without scan files (must say not ready, no crash): $ai"
+            # phone door (Tailscale-only + token)
+            $c1 = try { (Invoke-WebRequest "http://127.0.0.1:8765/" -UseBasicParsing).StatusCode } catch { $_.Exception.Response.StatusCode.value__ }
+            $sess = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+            $c2 = (Invoke-WebRequest "http://127.0.0.1:8765/?t=CITESTTOKEN" -WebSession $sess -UseBasicParsing).StatusCode
+            $c3 = (Invoke-WebRequest "http://127.0.0.1:8765/app.js" -WebSession $sess -UseBasicParsing).Content
+            N "phone door: no token $c1 (must be 401); with link $c2; app.js $c3"
+            if ($c1 -ne 401 -or $c3 -notmatch '"phone": true') { $fail = $true }
           } catch { N "SERVER TEST FAILED: $_"; $fail = $true }
           Stop-Process -Id $srv.Id -Force -EA SilentlyContinue
           # the real window

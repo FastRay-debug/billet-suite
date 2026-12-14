@@ -1,5 +1,15 @@
 # Footage Finder changelog
 
+## 1.1.0 - 2026-12-14 (test build: face scan not run yet)
+- Player: starts by itself, full-length bar (works while converting), zoom + pinch, in/out points (I/O), Space/J/L.
+- Name people in the player (synced name list), places (GPS + typed, whole folder), 9 flag types (keys 1-9), story boards.
+- Remove from library + Removed view, full undo/redo History, mark adult + Hidden view (PIN) + move files to Hidden Footage with undo.
+- Export clip / 9:16 with producer tag, grab sharpest still, proxy button, Send to Resolve (timeline with markers), choosable export folder.
+- Views: timeline, life calendar (relive a day), map, story boards, duplicates, health & backups. Year/folder on-off chips, hover to play,
+  sort by year/person/place/folder/flag/size with headings, date bubble + year rail, memory lane, share packs.
+- Separate 🔮 AI search box (what's in the picture), find similar, talk search + subtitles, best part (from the tower's Footage AI scans).
+- 📱 Phone access over Tailscale only (private link), PC and phone stay in sync (changes merged), Android app.
+
 ## 1.0.0 - 2026-12-14
 - First Windows app: the Footage Finder page in its own window (Edge WebView2), per-user installer with
   Clean Up and uninstall built in, FFmpeg included.
