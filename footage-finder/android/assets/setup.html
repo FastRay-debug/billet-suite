@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0;background:#0e0f12;color:#e9e9ee;font:16px/1.45 sans-serif;padding:26px}h1{font-size:22px}h1 b{color:#ff7a1a}
+textarea{width:100%;height:110px;background:#171920;color:#fff;border:1px solid #272a33;border-radius:10px;padding:10px;font-size:14px;box-sizing:border-box}
+button{background:#ff7a1a;color:#111;border:0;border-radius:10px;padding:13px 18px;font-size:16px;font-weight:700;margin:12px 8px 0 0}
+.err{color:#ffb27a;font-size:14px}.dim{color:#9a9caa;font-size:14px}</style></head><body>
+<h1>FOOTAGE <b>FINDER</b></h1>
+<p id="err" class="err"></p>
+<p>Paste the phone link from Footage Finder on your PC (click <b>📱 Phone</b> there). You only do this once.</p>
+<textarea id="l" placeholder="http://ryzen9tower…:8765/?t=…"></textarea>
+<button onclick="FFAndroid.connect(document.getElementById('l').value)">Connect</button>
+<button id="retry" style="display:none;background:#272a33;color:#fff" onclick="FFAndroid.retry()">Try again</button>
+<p class="dim">Your phone needs the Tailscale app turned on, and Footage Finder (or its phone access) running on the tower.</p>
+<script>var q=new URLSearchParams(location.search);if(q.get('err')){document.getElementById('err').textContent="Can't reach the tower: "+q.get('err')+". Is Tailscale on?";}
+if(FFAndroid.saved()){document.getElementById('retry').style.display='inline-block';}</script></body></html>

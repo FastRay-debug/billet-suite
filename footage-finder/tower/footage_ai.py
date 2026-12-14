@@ -208,19 +208,26 @@ def talk():
     rows = [r for r in clips() if (r[6] or 0) >= 3]; done = load_done("talk.jsonl")
     try: H = json.loads(open(os.path.join(SCAN, "health.js"), encoding="utf-8").read().split("=", 1)[1].rstrip().rstrip(";"))
     except Exception: H = {}
-    todo = [r for r in rows if r[0] not in done and not (r[0] in H and not H[r[0]].get("ac"))]
+    todo = [r for r in rows if (r[0] not in done or done[r[0]].get("lang") == "error") and not (r[0] in H and not H[r[0]].get("ac"))]
     if A.limit: todo = todo[:A.limit]
+    ff = tool("ffmpeg")
     log(f"Talk scan: {len(todo)} clips with sound to listen to, on {dev}")
     with open(os.path.join(WORK, "talk.jsonl"), "a", encoding="utf-8") as out:
         for i, r in enumerate(todo, 1):
             segs = []; lang = ""
             try:
-                it, info = model.transcribe(r[0], vad_filter=True, beam_size=1, condition_on_previous_text=False)
+                import numpy as np   # decode the sound with FFmpeg ourselves (works with every camera format)
+                pcm = subprocess.run([ff, "-v", "error", "-i", r[0], "-map", "0:a:0", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], capture_output=True, timeout=7200, creationflags=NOWIN).stdout
+                audio = np.frombuffer(pcm[: len(pcm) // 4 * 4], np.float32)
+                if len(audio) < 16000: out.write(json.dumps({"p": r[0], "lang": "", "s": []}) + "\n"); out.flush(); continue
+                it, info = model.transcribe(audio, vad_filter=True, beam_size=1, condition_on_previous_text=False)
                 lang = info.language
                 for s in it:
                     tx = s.text.strip()
                     if tx and s.no_speech_prob < 0.6 and not re.fullmatch(r"[\W_]*|(thank you|thanks for watching)[.!]*", tx, re.I): segs.append([round(s.start, 1), round(s.end, 1), tx])
-            except Exception as e: segs = []; lang = "error"
+            except Exception as e:
+                segs = []; lang = "error"; log("   could not listen to", os.path.basename(r[0]), "-", str(e)[:200])
+                continue   # not marked done: tried again next run
             out.write(json.dumps({"p": r[0], "lang": lang, "s": segs}, ensure_ascii=False) + "\n"); out.flush()
             if i % 50 == 0: log(f"  {i}/{len(todo)} listened")
     done = load_done("talk.jsonl"); inlib = {r[0] for r in clips()} if not A.match else set(done)

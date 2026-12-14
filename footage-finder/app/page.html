@@ -141,6 +141,16 @@
   #rail .yt:hover { color:#111; background:var(--accent); } #rail .now { position:absolute; right:0; width:46px; height:2px; background:var(--accent); }
   #bubble { position:fixed; right:52px; z-index:7; background:var(--accent); color:#111; font-weight:800; font-size:14px; padding:6px 12px; border-radius:16px; opacity:0; transition:opacity .3s; pointer-events:none; transform:translateY(-50%); white-space:nowrap; }
   #bubble.on { opacity:1; }
+  @media (max-width: 760px) {
+    header { padding:8px; } .top { gap:6px; } h1 { font-size:15px; margin-right:4px; }
+    input[type=search], #ai { flex:1 1 100%; font-size:16px; }
+    .top select, .top button { font-size:12px; padding:6px 8px; } .zoomer { display:none; }
+    .grid { grid-template-columns:repeat(2, 1fr) !important; gap:8px; } main { padding:8px; }
+    .modal { padding:0; } .modal .box { width:100vw; max-width:100vw; height:100vh; max-height:100vh; border-radius:0; overflow:auto; }
+    .box .media video { max-height:40vh; } .bar { gap:6px; padding:6px; } .bar .vol, #mute { display:none; }
+    .row button, .flags .fl { font-size:13px; padding:8px 10px; } #rail { width:38px; } #bubble { right:42px; }
+    .chap { width:80vw; } .hist { width:92vw; right:4vw; }
+  }
   .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:#111; padding:8px 14px; border-radius:8px; font-weight:600; display:none; z-index:20; }
   kbd { background:#222; border:1px solid #444; border-radius:4px; padding:0 5px; font-size:11px; }
 </style>
@@ -183,6 +193,7 @@
     <button id="removedBtn" title="Clips you removed from the library – nothing is ever deleted from your drives">🗑 Removed (<span id="rc">0</span>)</button>
     <button id="adultBtn" title="Adult clips: hidden from the library and from shared copies">🔞 Hidden (<span id="ac">0</span>)</button>
     <button id="resolveBtn" style="display:none" title="Send the clips shown now (in this order, with in/out points and notes) to DaVinci Resolve as a timeline">🎬 Send to Resolve</button>
+    <button id="phoneBtn" style="display:none" title="Use Footage Finder from your phone (over Tailscale) – everything stays in sync">📱 Phone</button>
     <button id="histBtn" title="Every change you made – undo any of them (Ctrl+Z / Ctrl+Y)">↶ History</button>
     <button id="rebuildBtn" style="display:none" title="Re-read the scan and rebuild the catalogue">⟳ Rebuild</button>
     <button id="shareBtn" title="Save your picks, notes and people names to a file that travels with the Finder">Save for sharing</button>
@@ -269,8 +280,20 @@
     if (APP) return Object.assign({}, AS ? (AS[AKEY[k]] || {}) : (saved || {}));
     try { if (localStorage.getItem(k) !== null) return store.get(k, {}); } catch (e) {} return Object.assign({}, saved || {}); };
   let saveT;
-  if (APP) { const s0 = store.set; store.set = (k, v) => { if (!AKEY[k]) return s0(k, v); clearTimeout(saveT);
-    saveT = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards } }) }).catch(() => toast("Could not save – is Footage Finder still open?")), 300); }; }
+  // sync: every save says which version it started from; the server merges this device's changes with the other device's
+  let syncVer = window.APP_SAVED_VER || 0, syncBase = AS ? JSON.parse(JSON.stringify(AS)) : null, saving = false;
+  const stateNow = () => ({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards } });
+  async function syncSave() {
+    saving = true; const mineS = stateNow();
+    try { const j = await (await fetch("/api/save", { method: "POST", body: JSON.stringify(Object.assign({ _base: syncBase, _ver: syncVer }, mineS)) })).json();
+      syncVer = j.ver; syncBase = j.merged || JSON.parse(JSON.stringify(mineS)); if (j.merged) adoptRemote(j.merged); }
+    catch (e) { toast("Could not save – is Footage Finder running on the PC?"); }
+    saving = false;
+  }
+  if (APP) { const s0 = store.set; store.set = (k, v) => { if (!AKEY[k]) return s0(k, v); clearTimeout(saveT); saveT = setTimeout(syncSave, 300); };
+    setInterval(async () => { if (saving || document.hidden) return;
+      try { const j = await (await fetch("/api/ver", { method: "POST", body: "{}" })).json();
+        if (j.ver && j.ver !== syncVer) { const k = await (await fetch("/api/saved", { method: "POST", body: "{}" })).json(); syncVer = k.ver; syncBase = k.d; if (k.d) adoptRemote(k.d); } } catch (e) {} }, 8000); }
   let picks = mine("ff_picks", SAVED.picks);          // path -> book
   let notes = mine("ff_notes", SAVED.notes);          // path -> text
   let names = mine("ff_people_names", SAVED.names);   // face group id -> name
@@ -629,6 +652,10 @@
     apply(); if (keepOpen) { const k = list.indexOf(C.indexOf(keepOpen)); if (k >= 0) { current = k; drawWho(keepOpen); drawPlace(keepOpen); drawFlags(keepOpen); drawFolder(keepOpen); setAdultBtn(keepOpen); $("pickBtn").textContent = picks[keepOpen[0]] ? "★ Picked: " + picks[keepOpen[0]] + " (click to remove)" : "☆ Pick for a book"; $("noteBox").value = notes[keepOpen[0]] || ""; setRemoveBtn(keepOpen); } else close(); }
     drawHist();
   }
+  function adoptRemote(d) {   // another device saved: take its state without adding an undo step
+    const st = JSON.stringify({ picks: d.picks || {}, notes: d.notes || {}, names: d.names || {}, tags: d.tags || {}, removed: d.removed || {}, adult: d.adult || {}, places: d.places || {}, flags: d.flags || {}, flagdefs: d.flagdefs || { list: flagDefs }, marks: d.marks || {}, boards: d.boards || { list: [] } });
+    if (st === snap()) return; restoreState(st); toast("Synced from your other device");
+  }
   function undo() { const s0 = undoS.pop(); if (!s0) return toast("Nothing to undo"); redoS.push({ ...s0, state: snap() }); restoreState(s0.state); toast("Undone: " + s0.label); }
   function redo() { const s0 = redoS.pop(); if (!s0) return toast("Nothing to redo"); undoS.push({ ...s0, state: snap() }); restoreState(s0.state); toast("Redone: " + s0.label); }
   function drawHist() {
@@ -905,6 +932,25 @@
     const b = $("bubble"); b.textContent = labelOf(r); b.style.top = y + "px"; b.classList.add("on"); const n = $("railNow"); if (n) n.style.top = (k / list.length * H) + "px";
     clearTimeout(bubT); bubT = setTimeout(() => b.classList.remove("on"), 1200); }, { passive: true });
   addEventListener("resize", drawRail);
+  // ---- 📱 phone access (PC window only) ----
+  if (APP && !APP.phone) { $("phoneBtn").style.display = "";
+    $("phoneBtn").onclick = async () => {
+      let j = await (await fetch("/api/phone", { method: "POST", body: "{}" })).json();
+      if (!j.on) { if (!confirm("Turn on phone access?\n\nYour phone (on Tailscale) can then browse, play, tag, flag and pick – everything syncs with this PC. Only devices on your Tailscale can reach it, and it needs a private link you open once.")) return;
+        j = await (await fetch("/api/phone", { method: "POST", body: JSON.stringify({ on: true }) })).json(); }
+      const box = document.createElement("div"); box.className = "modal open"; box.innerHTML = `<div class="box" style="max-width:520px;padding:22px"><h2 style="margin-top:0">📱 Phone access is on</h2>
+        <p>On your phone (Tailscale on), open this link once in the Footage Finder app or Chrome. It stays signed in after that.</p>
+        <div id="qr" style="background:#fff;padding:10px;display:inline-block;border-radius:8px"></div>
+        <p style="word-break:break-all;font:12px Consolas,monospace;background:#101117;padding:8px;border-radius:6px">${esc(j.url)}</p>
+        ${j.error ? `<p style="color:#ffb27a">${esc(j.error)}</p>` : ""}
+        <div class="row"><button id="pCopy">Copy link</button><button id="pOff">Turn phone access off</button><button id="pClose">Close</button></div></div>`;
+      document.body.appendChild(box);
+      const drawQR = () => { try { new QRCode(box.querySelector("#qr"), { text: j.url, width: 220, height: 220 }); } catch (e) { box.querySelector("#qr").style.display = "none"; } };
+      if (window.QRCode) drawQR(); else { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"; sc.onload = drawQR; sc.onerror = () => box.querySelector("#qr").style.display = "none"; document.head.appendChild(sc); }
+      box.querySelector("#pCopy").onclick = () => navigator.clipboard.writeText(j.url).then(() => toast("Link copied"));
+      box.querySelector("#pOff").onclick = async () => { await fetch("/api/phone", { method: "POST", body: JSON.stringify({ on: false }) }); box.remove(); toast("Phone access is off (takes effect after Footage Finder restarts)"); };
+      box.querySelector("#pClose").onclick = () => box.remove();
+    }; }
   // ---- 🩺 Health & backups ----
   function renderHealth() {
     $("grid").className = ""; const D = window.DUPS || {};
@@ -1146,6 +1192,7 @@
         if (!f) return; const j = await (await fetch("/api/folder", { method: "POST", body: JSON.stringify({ scan: f }) })).json();
         if (j.ok) location.reload(); else toast("That folder has no Footage Finder catalogue"); }; }
   }
+  if (APP && APP.phone) ["revealBtn", "expDirBtn", "phoneBtn", "rebuildBtn"].forEach(id => { const e = $(id); if (e) e.style.display = "none"; });
   apply();
 })();
 </script>

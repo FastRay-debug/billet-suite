@@ -82,9 +82,8 @@ class H(BaseHTTPRequestHandler):
             js = "window.APP=" + json.dumps({"version": VERSION, "scan": scan, "ffmpeg": bool(ffmpeg())}) + ";"
             return self._send(200, js.encode(), "text/javascript")
         if p == "/saved.js":
-            try: d = json.load(open(SAVED, encoding="utf-8"))
-            except Exception: d = None
-            return self._send(200, ("window.APP_SAVED=" + json.dumps(d) + ";").encode(), "text/javascript")
+            d, ver = load_saved()
+            return self._send(200, ("window.APP_SAVED=" + json.dumps(d) + ";window.APP_SAVED_VER=" + json.dumps(ver) + ";").encode(), "text/javascript")
         if p in ("/finder_data.js", "/finder_dups.js", "/people.js", "/places.js", "/my_picks.js", "/health.js", "/talk.js"):
             f = os.path.join(scan, p[1:])
             return self._file(f, "text/javascript") if os.path.exists(f) else self._send(200, b"", "text/javascript")
@@ -107,11 +106,11 @@ class H(BaseHTTPRequestHandler):
             if p == "/video": return self._file(path, "video/mp4" if path.lower().endswith((".mov", ".m4v")) else None)
             return self._convert(path, float((q.get("t") or ["0"])[0] or 0))
         return self._send(404, b"not found")
-    def _convert(self, path, t):
+    def _convert(self, path, t, phone=False):
         ff = ffmpeg()
         if not ff: return self._send(500, b"FFmpeg is missing - reinstall Footage Finder")
-        cmd = [ff, "-v", "error", "-ss", str(t), "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale=-2:'min(1080,ih)'",
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+        cmd = [ff, "-v", "error", "-ss", str(t), "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale=-2:'min(720,ih)'" if phone else "scale=-2:'min(1080,ih)'",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "26" if phone else "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
                "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
         pr = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NOWIN)
         self.send_response(200); self.send_header("Content-Type", "video/mp4"); self.send_header("Cache-Control", "no-store"); self.end_headers()
@@ -129,8 +128,20 @@ class H(BaseHTTPRequestHandler):
         try: d = json.loads(body or b"{}")
         except Exception: return self._send(400, b"bad json")
         if self.path == "/api/save":
-            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names", "tags", "removed", "adult", "places", "flags", "flagdefs", "marks", "boards")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
-            os.replace(tmp, SAVED); return self._send(200, b"{}", "application/json")
+            return self._send(200, json.dumps(save_merged(d)).encode(), "application/json")
+        if self.path == "/api/saved":
+            dd, ver = load_saved(); return self._send(200, json.dumps({"d": dd, "ver": ver}).encode(), "application/json")
+        if self.path == "/api/ver":
+            return self._send(200, json.dumps({"ver": load_saved()[1]}).encode(), "application/json")
+        if self.path == "/api/phone":
+            st = settings()
+            if "on" in d:
+                st["phone"] = bool(d["on"]);
+                if st["phone"] and not st.get("phone_token"): import secrets; st["phone_token"] = secrets.token_urlsafe(18)
+                save_settings(st); phone_autostart(st["phone"])
+                if st["phone"]: start_phone()
+            on = bool(st.get("phone"))
+            return self._send(200, json.dumps({"on": on, "running": PHONE["up"], "url": phone_url() if on else "", "error": PHONE["err"]}).encode(), "application/json")
         if self.path in ("/api/move", "/api/unmove", "/api/moves"):
             return self._send(200, json.dumps(moves_api(self.path, d)).encode(), "application/json")
         if self.path in ("/api/export", "/api/still", "/api/proxy", "/api/resolve", "/api/pack"):
@@ -419,6 +430,105 @@ def write_srt(path):
     out = os.path.join(exports_dir(), "Subtitles", os.path.splitext(os.path.basename(path))[0] + ".srt")
     open(out, "w", encoding="utf-8").write("\n".join(f"{i}\n{f(a)} --> {f(b)}\n{tx}\n" for i, (a, b, tx) in enumerate(segs, 1))); return out
 
+# ---- saving with sync: the PC window and the phone both save here; changes are merged key by key ----
+KEYS = ("picks", "notes", "names", "tags", "removed", "adult", "places", "flags", "flagdefs", "marks", "boards")
+_save_lock = threading.Lock()
+def load_saved():
+    try: d = json.load(open(SAVED, encoding="utf-8")); ver = os.stat(SAVED).st_mtime_ns
+    except Exception: d, ver = None, 0
+    return d, ver
+def save_merged(d):
+    with _save_lock:
+        cur, ver = load_saved(); cur = cur or {}
+        mine = {k: d.get(k, {}) for k in KEYS}; base = d.get("_base"); bver = d.get("_ver")
+        if base is None or bver == ver or not cur:
+            out = mine
+        else:   # someone else saved since this device last synced: apply only this device's changes on top
+            out = {}
+            for k in KEYS:
+                c, m, b = cur.get(k, {}) or {}, mine.get(k, {}) or {}, (base.get(k, {}) or {})
+                if isinstance(m, dict) and "list" in m or isinstance(c, dict) and "list" in c:
+                    out[k] = m if json.dumps(m, sort_keys=True) != json.dumps(b, sort_keys=True) else c; continue
+                r = dict(c)
+                for key in set(m) | set(b):
+                    if key not in m: r.pop(key, None)
+                    elif json.dumps(m.get(key), sort_keys=True) != json.dumps(b.get(key), sort_keys=True): r[key] = m[key]
+                out[k] = r
+        tmp = SAVED + ".tmp"; json.dump(out, open(tmp, "w", encoding="utf-8"), ensure_ascii=False); os.replace(tmp, SAVED)
+        nv = os.stat(SAVED).st_mtime_ns
+        return {"ver": nv, "merged": out if out != mine else None}
+
+# ---- phone access: a second door, only for Tailscale devices, with a private token ----
+import ipaddress
+PHONE = {"up": False, "err": ""}; PHONE_PORT = 8765
+TAILNET = [ipaddress.ip_network(n) for n in ("127.0.0.0/8", "::1/128", "100.64.0.0/10", "fd7a:115c:a1e0::/48")]
+def phone_url():
+    st = settings(); host = st.get("phone_host") or "ryzen9tower.tailf1d39e.ts.net"
+    return f"http://{host}:{PHONE_PORT}/?t={st.get('phone_token', '')}"
+class PH(H):
+    def _ok(self):
+        try: ip = ipaddress.ip_address(self.client_address[0].replace("::ffff:", ""))
+        except Exception: return False
+        if not any(ip in n for n in TAILNET): self._send(403, b"Footage Finder phone access works only over Tailscale"); return False
+        tok = settings().get("phone_token") or ""
+        u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query)
+        if tok and (q.get("t") or [""])[0] == tok:
+            self.send_response(302); self.send_header("Set-Cookie", f"ff_t={tok}; Max-Age=315360000; Path=/; HttpOnly; SameSite=Lax"); self.send_header("Location", "/"); self.end_headers(); return False
+        if not tok or f"ff_t={tok}" not in (self.headers.get("Cookie") or ""):
+            self._send(401, "<html><body style='background:#0e0f12;color:#eee;font:18px sans-serif;padding:30px'>Open the phone link from Footage Finder on your PC (📱 Phone button) once – after that this phone stays signed in.</body></html>".encode(), "text/html; charset=utf-8"); return False
+        return True
+    def do_GET(self):
+        if not self._ok(): return
+        u = urllib.parse.urlparse(self.path)
+        if u.path == "/video":   # phones get a light 720p stream for big camera files
+            path = (urllib.parse.parse_qs(u.query).get("p") or [""])[0]
+            try:
+                if path.lower() in known_paths() and os.path.getsize(path) / max(1, probe_dur(path)) > 1_500_000:
+                    return self._convert(path, 0, phone=True)
+            except Exception: pass
+        if u.path == "/convert":
+            q = urllib.parse.parse_qs(u.query); path = (q.get("p") or [""])[0]
+            if path.lower() not in known_paths(): return self._send(403)
+            return self._convert(path, float((q.get("t") or ["0"])[0] or 0), phone=True)
+        if u.path == "/app.js":
+            js = "window.APP=" + json.dumps({"version": VERSION, "scan": settings()["scan"], "ffmpeg": bool(ffmpeg()), "phone": True}) + ";"
+            return self._send(200, js.encode(), "text/javascript")
+        return H.do_GET(self)
+    def do_POST(self):
+        if not self._ok(): return
+        if self.path in ("/api/reveal", "/api/openfolder", "/api/showfile", "/api/openexports", "/api/rebuild", "/api/folder", "/api/phone"):
+            return self._send(200, b'{"phone":true}', "application/json")   # PC-only actions
+        return H.do_POST(self)
+_durs = {}
+def probe_dur(path):
+    if path not in _durs:
+        try: _durs[path] = probe(path)["dur"] or 1
+        except Exception: _durs[path] = 1
+    return _durs[path]
+def phone_autostart(on):
+    # Starts the phone door with Windows (hidden), so the phone works even when the Footage Finder window is closed.
+    if os.name != "nt" or not getattr(sys, "frozen", False): return
+    lnk = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs\Startup\Footage Finder phone access.lnk")
+    if not on:
+        try: os.remove(lnk)
+        except Exception: pass
+        return
+    ps = f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');$s.TargetPath='{sys.executable}';$s.Arguments='--server';$s.WindowStyle=7;$s.Save()"
+    subprocess.run(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], creationflags=NOWIN)
+    if not PHONE["up"]: subprocess.Popen([sys.executable, "--server"], creationflags=NOWIN)
+def start_phone():
+    if PHONE["up"] or not settings().get("phone"): return
+    for host in ("::", "0.0.0.0"):
+        try:
+            cls = type("S6", (ThreadingHTTPServer,), {"address_family": __import__("socket").AF_INET6}) if host == "::" else ThreadingHTTPServer
+            srv = cls((host, PHONE_PORT), PH)
+            if host == "::":
+                try: srv.socket.setsockopt(__import__("socket").IPPROTO_IPV6, __import__("socket").IPV6_V6ONLY, 0)
+                except Exception: pass
+            threading.Thread(target=srv.serve_forever, daemon=True).start(); PHONE["up"] = True; PHONE["err"] = ""; return
+        except OSError as e:
+            PHONE["err"] = "port 8765 is busy (the background Footage Finder server may already be running – that's fine)" if "in use" in str(e).lower() or getattr(e, "winerror", 0) == 10048 else str(e)
+
 def rebuild():
     hid = os.path.join(DATA, "hidden folders.txt")
     if not os.path.exists(hid):
@@ -444,6 +554,10 @@ class Api:   # functions the page can call through pywebview
 
 def main():
     if "--rebuild" in sys.argv: return rebuild()
+    start_phone()
+    if "--server" in sys.argv:   # background phone server (starts with Windows when phone access is on)
+        if not PHONE["up"]: return
+        while True: time.sleep(3600)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), H); port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{port}/"
