@@ -127,6 +127,20 @@
   .card video.hov { position:absolute; top:0; left:0; width:100%; aspect-ratio:16/9; object-fit:cover; background:#000; pointer-events:none; }
   .ghead { grid-column:1 / -1; font-size:17px; font-weight:800; color:var(--accent); padding:10px 2px 2px; border-bottom:1px solid var(--line); }
   .ghead span { color:var(--dim); font-size:12px; font-weight:400; margin-left:8px; }
+  #ai { flex:1 1 300px; min-width:220px; background:#14121d; border:1px solid #4b3a7a; color:var(--text); padding:9px 12px; border-radius:8px; font-size:15px; }
+  #ai:focus { outline:2px solid #a879ff; border-color:transparent; }
+  .card .ais { position:absolute; top:8px; left:50%; transform:translateX(-50%); background:#a879ffdd; color:#111; font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:5px; }
+  .talk { margin-top:8px; max-height:140px; overflow:auto; font-size:12.5px; border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:#101117; }
+  .talk div { cursor:pointer; padding:2px 0; } .talk div:hover { color:var(--accent); } .talk i { color:var(--dim); font-style:normal; margin-right:6px; font-family:Consolas, monospace; }
+  .hl { background:#ffc94a44; }
+  .hrow { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:6px; font-size:12.5px; display:flex; gap:10px; align-items:center; }
+  .hrow code { color:var(--dim); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hsec { font-size:16px; font-weight:800; color:var(--accent); margin:14px 0 6px; }
+  #rail { position:fixed; right:0; top:150px; bottom:12px; width:46px; z-index:6; display:none; }
+  #rail .yt { position:absolute; right:4px; font-size:10.5px; color:var(--dim); cursor:pointer; padding:1px 4px; border-radius:4px; background:#0e0f12cc; transform:translateY(-50%); }
+  #rail .yt:hover { color:#111; background:var(--accent); } #rail .now { position:absolute; right:0; width:46px; height:2px; background:var(--accent); }
+  #bubble { position:fixed; right:52px; z-index:7; background:var(--accent); color:#111; font-weight:800; font-size:14px; padding:6px 12px; border-radius:16px; opacity:0; transition:opacity .3s; pointer-events:none; transform:translateY(-50%); white-space:nowrap; }
+  #bubble.on { opacity:1; }
   .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:#111; padding:8px 14px; border-radius:8px; font-weight:600; display:none; z-index:20; }
   kbd { background:#222; border:1px solid #444; border-radius:4px; padding:0 5px; font-size:11px; }
 </style>
@@ -135,7 +149,8 @@
 <header>
   <div class="top">
     <h1>FOOTAGE <b>FINDER</b></h1>
-    <input id="q" type="search" placeholder="Search names, folders, places, people…  e.g.  puerto rico   ezzy   2018 drone" autofocus>
+    <input id="q" type="search" placeholder="Name search: file, folder, place, person, notes, what's said…" autofocus>
+    <input id="ai" type="search" style="display:none" placeholder="🔮 AI search: describe the shot… e.g. drag race at night, kids on dirt bikes, beach sunset" title="Searches what's IN the pictures, like Google Images – press Enter">
     <select id="drive"><option value="">All drives</option><option>E</option><option>C</option><option>D</option></select>
     <select id="folder" style="display:none"><option value="">All folders</option></select>
     <select id="len">
@@ -153,7 +168,7 @@
     <span class="zoomer" title="Picture size (Ctrl + mouse wheel or pinch over the clips)">🔍<input id="gz" type="range" min="120" max="520" step="10"></span>
     <select id="viewSel" title="How to look at your footage">
       <option value="clips">▦ Clips</option><option value="folders">📁 Folders</option><option value="timeline">📅 Timeline</option>
-      <option value="calendar">🔥 Life calendar</option><option value="map">🗺 Map</option><option value="boards">🧩 Story boards</option><option value="dups">⧉ Duplicates</option>
+      <option value="calendar">🔥 Life calendar</option><option value="map">🗺 Map</option><option value="boards">🧩 Story boards</option><option value="dups">⧉ Duplicates</option><option value="health">🩺 Health & backups</option>
     </select>
     <button id="memBtn" title="Memory lane: plays your best moments full screen with date and place (any key to stop)">✨ Memory lane</button>
     <button id="packBtn" style="display:none" title="Make a zip of just the clips shown now (adult clips are always left out)">📦 Share pack</button>
@@ -208,6 +223,8 @@
         <button id="removeBtn" title="Hide this clip from the library. The file stays on your drive; undo any time.">🗑 Remove from library</button>
         <button id="closeBtn">Close (Esc)</button>
       </div>
+      <div class="row" id="aiRow" style="margin-top:8px"></div>
+      <div class="talk" id="mTalk" style="display:none"></div>
       <div class="flags" id="mFlags"></div>
       <div class="row frow" id="mFolder"></div>
       <div class="kv" id="mKv"></div>
@@ -221,6 +238,7 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div id="rail" title="Jump to a year"></div><div id="bubble"></div>
 <div class="mem" id="mem"><video id="memV" muted autoplay playsinline></video><div class="cap" id="memCap"></div><div class="hint">Memory lane · any key or click to stop · M sound on/off</div></div>
 <div class="hist" id="hist"><div class="hhead"><b>History</b><span>Click a line to undo back to just before it. Files on your drives are never deleted.</span>
   <button id="undoBtn">↶ Undo</button><button id="redoBtn">↷ Redo</button><button id="histClose">✕</button></div><div id="histList"></div></div>
@@ -230,6 +248,8 @@
 <script src="people.js" onerror="0"></script>
 <script src="places.js" onerror="0"></script>
 <script src="finder_dups.js" onerror="0"></script>
+<script src="health.js" onerror="0"></script>
+<script src="talk.js" onerror="0"></script>
 <script src="my_picks.js" onerror="0"></script>
 <script>
 (function () {
@@ -259,6 +279,9 @@
   const isAdult = p => p in adultM ? !!adultM[p] : !!AUTO_ADULT[p];
   let moved = {};                                      // path -> new path (files moved to the hidden folder, app only)
   let removed = mine("ff_removed", SAVED.removed);
+  const HEALTH = window.CLIP_HEALTH || {}, TALK = window.CLIP_TALK || {};
+  let AIH = null, aiQ = "";                            // AI search hits: path -> [score, t]
+  const bestOf = p => (HEALTH[p] && HEALTH[p].best) || null;
   let marks = mine("ff_marks", SAVED.marks);          // path -> {in, out} seconds
   let boards = (() => { const d = mine("ff_boards", SAVED.boards); return Array.isArray(d.list) ? d.list : []; })(); let curBoard = 0;
   // clip flags: several kinds, as many per clip as you like; keys 1-9 in the player
@@ -285,7 +308,7 @@
   const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(0) + " MB";
   const fileUrl = p => window.APP ? "/video?p=" + encodeURIComponent(p) : /^clips\//.test(p) ? p.split("/").map(encodeURIComponent).join("/") : "file:///" + p.replace(/\\/g, "/").split("/").map((x, i) => i === 0 ? x : encodeURIComponent(x)).join("/");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const hayOf = r => (r[0] + " " + r[9] + " " + (notes[r[0]] || "") + " " + who(r).join(" ") + " " + (CT[r[0]] || []).join(" ") + " " + placeOf(r[0]) + " " + (flags[r[0]] || []).map(f => (flagDefs.find(x => x.id === f) || {}).name || "").join(" ")).toLowerCase();
+  const hayOf = r => (r[0] + " " + r[9] + " " + (notes[r[0]] || "") + " " + who(r).join(" ") + " " + (CT[r[0]] || []).join(" ") + " " + placeOf(r[0]) + " " + (TALK[r[0]] ? TALK[r[0]].map(x => x[2]).join(" ") : "") + " " + (flags[r[0]] || []).map(f => (flagDefs.find(x => x.id === f) || {}).name || "").join(" ")).toLowerCase();
   let hay = C.map(hayOf);
   function fillPeople() {
     const n = {}; C.forEach(r => who(r).forEach(x => n[x] = (n[x] || 0) + 1));
@@ -335,6 +358,7 @@
       if (S.year && r[9] !== S.year) continue;
       if (offY.has(r[9]) || offF.has(r[1] + ":" + top(r))) continue;
       if (S.len && r[6] < S.len) continue;
+      if (AIH && S.view === "clips" && !AIH[r[0]]) continue;
       if (S.view === "adult") { if (!isAdult(r[0])) continue; }
       else if (isAdult(r[0])) continue;
       else if (S.view === "removed" ? !removed[r[0]] : removed[r[0]]) continue;
@@ -355,9 +379,12 @@
                  flag: (a, b) => flagRank(C[a]) - flagRank(C[b]) || C[b][5].localeCompare(C[a][5]),
                  short: (a, b) => (C[a][6] || 1e9) - (C[b][6] || 1e9), big: (a, b) => C[b][4] - C[a][4] };
     list.sort(by[S.sort] || by.new); lastGroup = null;
+    if (AIH && S.sort === "new") list.sort((a, b) => AIH[C[b][0]][0] - AIH[C[a][0]][0]);
     const hrs = list.reduce((t, i) => t + C[i][6], 0) / 3600;
     $("stat").textContent = `${list.length.toLocaleString()} of ${C.length.toLocaleString()} clips · ${hrs.toFixed(0)} hours of footage · index built ${window.BUILT || "?"} · duplicates folded in`;
     $("grid").innerHTML = ""; shown = 0;
+    setTimeout(drawRail, 0);
+    if (AIH && ["clips"].includes(S.view)) $("stat").textContent = `🔮 AI search "${aiQ}": ${list.length} matching clips, best first (change the sort for other orders) · clear the purple box to go back`;
     $("rc").textContent = Object.keys(removed).length; $("ac").textContent = C.filter(r => isAdult(r[0])).length;
     if (S.view === "adult") { const nm = list.filter(i => moved[C[i][0]]).length;
       $("stat").innerHTML = `${list.length} adult clip${list.length === 1 ? "" : "s"} hidden from the library and from shared copies${nm ? ` · ${nm} moved to the hidden folder` : ""}. ` +
@@ -366,13 +393,13 @@
     if (S.view === "removed") $("stat").textContent = `${list.length} removed clip${list.length === 1 ? "" : "s"} – still on your drives. Open one and click Restore, or use History to undo.`;
     if (S.view === "people") renderPeople(); else if (S.view === "folders") renderFolders();
     else if (S.view === "timeline") renderTimeline(); else if (S.view === "calendar") renderCalendar(); else if (S.view === "map") renderMap();
-    else if (S.view === "boards") renderBoards(); else if (S.view === "dups") renderDups(); else { $("grid").className = "grid"; more(); }
+    else if (S.view === "boards") renderBoards(); else if (S.view === "dups") renderDups(); else if (S.view === "health") renderHealth(); else { $("grid").className = "grid"; more(); }
   }
 
   function card(i) {
     const r = C[i];
     const img = r[7] ? `<img loading="lazy" src="thumbs/${r[7]}" alt="" onerror="this.outerHTML='<div class=noimg>no picture</div>'">` : `<div class="noimg">no picture</div>`;
-    return `<div class="card${removed[r[0]] ? " gone" : ""}" data-i="${i}">${img}<span class="len">${fmtLen(r[6])}</span>${(flags[r[0]] || []).length ? `<span class="dots">${flags[r[0]].map(f => { const d = flagDefs.find(x => x.id === f); return d ? `<i style="background:${d.color}" title="${esc(d.name)}"></i>` : ""; }).join("")}</span>` : ""}${picks[r[0]] ? '<span class="star">★</span>' : ""}
+    return `<div class="card${removed[r[0]] ? " gone" : ""}" data-i="${i}">${img}<span class="len">${fmtLen(r[6])}</span>${AIH && AIH[r[0]] ? `<span class="ais">${Math.round(AIH[r[0]][0] * 100)} · ${fmtLen(AIH[r[0]][1])}</span>` : ""}${(flags[r[0]] || []).length ? `<span class="dots">${flags[r[0]].map(f => { const d = flagDefs.find(x => x.id === f); return d ? `<i style="background:${d.color}" title="${esc(d.name)}"></i>` : ""; }).join("")}</span>` : ""}${picks[r[0]] ? '<span class="star">★</span>' : ""}
       <div class="meta"><div class="name" title="${esc(r[3])}">${esc(r[3])}</div><div class="sub" title="${esc(r[2])}">${who(r).length ? "👤 " + esc(who(r).join(", ")) + " · " : ""}${placeOf(r[0]) ? "📍 " + esc(placeOf(r[0])) + " · " : ""}${esc(r[1] + ": " + r[2])} · ${r[5]}</div></div></div>`;
   }
   // section headers when sorted by year, person, place, folder or flag
@@ -424,7 +451,7 @@
   const stopHover = () => { clearTimeout(hovT); if (hovV) { hovV.pause(); hovV.removeAttribute("src"); hovV.load(); hovV.remove(); hovV = null; } };
   $("grid").addEventListener("mouseover", e => {
     const c = e.target.closest(".card"); if (!c || (hovV && hovV.parentNode === c)) return; stopHover();
-    hovT = setTimeout(() => { const r = C[+c.dataset.i]; if (!r) return; const m = marks[r[0]] || {}; const st = m.in != null ? m.in : Math.min((r[6] || 0) * 0.3, 30);
+    hovT = setTimeout(() => { const r = C[+c.dataset.i]; if (!r) return; const m = marks[r[0]] || {}; const st = m.in != null ? m.in : AIH && AIH[r[0]] ? AIH[r[0]][1] : bestOf(r[0]) ? bestOf(r[0])[0] : Math.min((r[6] || 0) * 0.3, 30);
       const v = document.createElement("video"); v.className = "hov"; v.muted = true; v.playsInline = true; v.loop = true; hovV = v;
       v.onerror = () => { if (APP && !v.dataset.c && hovV === v) { v.dataset.c = 1; v.src = "/convert?p=" + encodeURIComponent(r[0]) + "&t=" + st; v.play().catch(() => {}); } };
       v.onloadedmetadata = () => { if (!v.dataset.c) try { v.currentTime = st; } catch (x) {} v.play().catch(() => {}); };
@@ -451,7 +478,7 @@
         $("mKv").innerHTML = (who(r).length ? `👤 <b>${esc(who(r).join(", "))}</b> · ` : "") + `<b>${fmtLen(r[6])}</b> long · <b>${fmtSize(r[4])}</b> · file date <b>${r[5]}</b> · year <b>${r[9]}</b> · ${r[1]}: drive` + (r[8] ? ` · <b>${r[8]}</b> duplicate cop${r[8] > 1 ? "ies" : "y"} elsewhere` : "");
     $("pickBtn").textContent = picks[r[0]] ? "★ Picked: " + picks[r[0]] + " (click to remove)" : "☆ Pick for a book";
     $("noteBox").value = notes[r[0]] || "";
-    drawWho(r); drawPlace(r); drawFlags(r); drawFolder(r); setRemoveBtn(r); setAdultBtn(r);
+    drawAI(r); drawWho(r); drawPlace(r); drawFlags(r); drawFolder(r); setRemoveBtn(r); setAdultBtn(r);
     $("modal").classList.add("open");
     play(r);
   }
@@ -564,6 +591,9 @@
     v.onclick = e => { if (dragged) { dragged = false; return; } $("pp").click(); };
     $("zl").onclick = me.zoomReset;
     $("spin").style.display = "block"; v.src = fileUrl(r[0]); v.play().catch(() => {});
+    const startAt = AIH && AIH[r[0]] ? Math.max(0, AIH[r[0]][1] - 1) : null;
+    if (startAt) { const once = () => { v.removeEventListener("loadedmetadata", once); seekTo(startAt); }; v.addEventListener("loadedmetadata", once); }
+    me.seekTo = seekTo;
   }
   $("playBtn").onclick = () => { if (P && P.r === C[list[current]]) $("pp").click(); else play(C[list[current]]); };
   $("revealBtn").onclick = () => fetch("/api/reveal", { method: "POST", body: JSON.stringify({ p: C[list[current]][0] }) });
@@ -794,7 +824,7 @@
     if (!memOn) return;
     const pool = list.filter(i => (flags[C[i][0]] || []).includes("best") || picks[C[i][0]]); const src = pool.length ? pool : list;
     const r = C[src[Math.floor(Math.random() * src.length)]]; if (!r) return stopMem();
-    const v = $("memV"); const m = marks[r[0]] || {}; const st = m.in != null ? m.in : Math.max(0, (r[6] || 0) * 0.3); const len = m.out != null ? m.out - st : 15;
+    const v = $("memV"); const m = marks[r[0]] || {}; const b = bestOf(r[0]); const st = m.in != null ? m.in : b ? b[0] : Math.max(0, (r[6] || 0) * 0.3); const len = m.out != null ? m.out - st : b ? b[1] - b[0] + 4 : 15;
     v.onerror = () => { if (APP && !v.dataset.c) { v.dataset.c = 1; v.src = "/convert?p=" + encodeURIComponent(r[0]) + "&t=" + st; v.play().catch(() => {}); } else memNext(); };
     v.dataset.c = ""; v.src = fileUrl(r[0]); v.onloadedmetadata = () => { if (!v.dataset.c) v.currentTime = st; v.play().catch(() => {}); };
     const d = dateOf(r); $("memCap").innerHTML = `${d.includes("?") ? r[9] : new Date(d + "T12:00").toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}<span>${esc([placeOf(r[0]), who(r).join(", ")].filter(Boolean).join(" · "))}</span>`;
@@ -823,6 +853,75 @@
   }
   fillBoardSel();
 
+  // ---- AI bits in the player: best part, find similar, what's said, subtitles ----
+  function drawAI(r) {
+    const b = bestOf(r[0]), tk = TALK[r[0]], h = HEALTH[r[0]];
+    $("aiRow").innerHTML = (b ? `<button id="bestBtn" title="Jump to the best few seconds (sharp, moving, loud)">★ Best part ${fmtLen(b[0])}</button>` : "") +
+      (APP ? `<button id="simBtn" title="Other clips that look like this one (other angles of the same moment, same place)">≈ Find similar</button>` : "") +
+      (tk && APP ? `<button id="srtBtn" title="Save subtitles (.srt) for this clip">💬 Subtitles</button>` : "") +
+      (h ? `<span class="lbl" style="color:var(--dim);font-size:12px">${h.bad ? "⚠ " + esc(h.bad.split("\n").pop()) : [h.w && h.h ? h.w + "×" + h.h : "", h.fps ? h.fps + " fps" : "", h.vc, h.ac ? "audio " + h.ac : "no audio", h.br ? Math.round(h.br / 1e6) + " Mb/s" : ""].filter(Boolean).join(" · ")}</span>` : "");
+    $("mTalk").style.display = tk ? "" : "none";
+    $("mTalk").innerHTML = tk ? tk.map(([a, b2, tx]) => `<div data-t="${a}"><i>${fmtT(a)}</i>${esc(tx)}</div>`).join("") : "";
+  }
+  $("aiRow").addEventListener("click", async e => { const r = C[list[current]]; if (!r) return;
+    if (e.target.id === "bestBtn" && P && P.seekTo) P.seekTo(bestOf(r[0])[0]);
+    else if (e.target.id === "simBtn") { const j = await (await fetch("/api/similar", { method: "POST", body: JSON.stringify({ p: r[0] }) })).json();
+      if (!j.ready) return toast("Find similar needs the AI search scan (it runs on the tower)"); if (!j.hits.length) return toast("Nothing similar found");
+      AIH = {}; j.hits.forEach(([p, sc, t]) => AIH[p] = [sc, t]); aiQ = "like " + r[3]; $("ai").value = ""; close(); S.sort = "new"; $("sort").value = "new"; setView("clips"); }
+    else if (e.target.id === "srtBtn") { const j = await (await fetch("/api/srt", { method: "POST", body: JSON.stringify({ p: r[0] }) })).json();
+      if (j.error) return toast(j.error); const t = $("toast"); t.innerHTML = `Subtitles saved <a id="tShow">Show</a>`; t.style.display = "block"; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = "none", 7000);
+      $("tShow").onclick = () => fetch("/api/showfile", { method: "POST", body: JSON.stringify({ f: j.out }) }); } });
+  $("mTalk").addEventListener("click", e => { const d = e.target.closest("[data-t]"); if (d && P && P.seekTo) P.seekTo(+d.dataset.t); });
+  // ---- 🔮 AI search box (separate from the name search) ----
+  if (APP) { $("ai").style.display = "";
+    let aiT;
+    const runAI = async () => { const q = $("ai").value.trim();
+      if (!q) { AIH = null; aiQ = ""; apply(); return; }
+      $("stat").textContent = "🔮 Looking through your footage for: " + q + " …";
+      const j = await (await fetch("/api/ai", { method: "POST", body: JSON.stringify({ q }) })).json();
+      if (!j.ready) { AIH = null; toast(j.error ? "AI search error: " + j.error : "AI search needs the Footage Search scan first (it runs on the tower overnight)"); return apply(); }
+      AIH = {}; j.hits.forEach(([p, sc, t]) => AIH[p] = [sc, t]); aiQ = q; if (S.view !== "clips") S.view = "clips"; $("viewSel").value = "clips"; apply(); };
+    $("ai").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(aiT); runAI(); } });
+    $("ai").addEventListener("input", () => { clearTimeout(aiT); aiT = setTimeout(runAI, $("ai").value.trim() ? 900 : 10); }); }
+  // ---- where am I: date bubble while scrolling + a year rail on the right (click a year to jump) ----
+  const MONL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const labelOf = r => { const d = dateOf(r); return d.slice(5, 7) === "??" ? (r[9] === "unknown" ? "Date unknown" : r[9]) : MONL[+d.slice(5, 7) - 1] + " " + d.slice(0, 4); };
+  const railOn = () => ["clips", "removed", "adult"].includes(S.view) && list.length > 30;
+  function drawRail() {
+    const R = $("rail"); if (!railOn()) { R.style.display = "none"; return; } R.style.display = "block";
+    const seen = new Map(); list.forEach((i, k) => { const y = C[i][9]; if (!seen.has(y)) seen.set(y, k); });
+    const ys = [...seen.entries()].sort((a, b) => a[1] - b[1]); const H = R.clientHeight || 600; let lastY = -99;
+    R.innerHTML = ys.map(([y, k]) => { const top = k / list.length * H; if (top - lastY < 14) return ""; lastY = top;
+      return `<span class="yt" data-k="${k}" style="top:${top}px">${y === "unknown" ? "?" : y}</span>`; }).join("") + `<div class="now" id="railNow"></div>`;
+  }
+  $("rail").onclick = e => { const t = e.target.closest(".yt"); if (!t) return; const k = +t.dataset.k;
+    while (shown <= k && shown < list.length) more(); const el = $("grid").querySelector(`.card[data-i="${list[k]}"]`);
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 170, behavior: "smooth" }); };
+  let bubT;
+  addEventListener("scroll", () => { if (!railOn()) return;
+    const hd = document.querySelector("header").getBoundingClientRect().bottom; const el = document.elementFromPoint(innerWidth / 2, hd + 40);
+    const c = el && el.closest && el.closest(".card"); if (!c) return; const k = list.indexOf(+c.dataset.i); const r = C[+c.dataset.i]; if (!r) return;
+    const R = $("rail"), H = R.clientHeight, y = R.getBoundingClientRect().top + k / list.length * H;
+    const b = $("bubble"); b.textContent = labelOf(r); b.style.top = y + "px"; b.classList.add("on"); const n = $("railNow"); if (n) n.style.top = (k / list.length * H) + "px";
+    clearTimeout(bubT); bubT = setTimeout(() => b.classList.remove("on"), 1200); }, { passive: true });
+  addEventListener("resize", drawRail);
+  // ---- 🩺 Health & backups ----
+  function renderHealth() {
+    $("grid").className = ""; const D = window.DUPS || {};
+    const bad = list.filter(i => HEALTH[C[i][0]] && HEALTH[C[i][0]].bad);
+    const important = i => { const p = C[i][0]; return picks[p] || (flags[p] || []).length || boards.some(b => b.chapters.some(c => c.clips.includes(p))); };
+    const otherDrive = i => (D[C[i][0]] || []).some(([p]) => p[0].toUpperCase() !== C[i][0][0].toUpperCase());
+    const risk = list.filter(i => important(i) && !otherDrive(i));
+    const low = list.filter(i => { const h = HEALTH[C[i][0]]; return h && h.h && h.h < 480 && important(i); });
+    const row = i => `<div class="hrow"><b>${esc(C[i][3])}</b><code title="${esc(C[i][0])}">${esc(C[i][0])}</code>${HEALTH[C[i][0]] && HEALTH[C[i][0]].bad ? `<span style="color:#ff8a8a">${esc(HEALTH[C[i][0]].bad.split("\n").pop().slice(0, 80))}</span>` : ""}${APP ? `<button data-show="${esc(C[i][0])}">Show</button>` : ""}</div>`;
+    const scanned = Object.keys(HEALTH).length;
+    $("stat").textContent = scanned ? `Health checked for ${scanned} clips` : "The health scan hasn't run yet (it runs on the tower) – backup checks below still work";
+    $("grid").innerHTML = `<div class="hsec">⚠ Backup risk: picked / flagged / story-board clips with no copy on another drive (${risk.length})</div>${risk.slice(0, 300).map(row).join("") || "<p>All your important clips have a copy on another drive. 👍</p>"}
+      <div class="hsec">🛑 Files that won't play or are broken (${bad.length})</div>${bad.slice(0, 300).map(row).join("") || "<p>None found.</p>"}
+      <div class="hsec">🔍 Important clips under 480p (${low.length})</div>${low.slice(0, 200).map(row).join("") || "<p>None.</p>"}`;
+    $("more").textContent = "Nothing here deletes or moves anything. To back up a clip, copy it to another drive and Rebuild.";
+  }
+  $("grid").addEventListener("click", e => { if (S.view !== "health") return; const b = e.target.closest("[data-show]"); if (b && APP) fetch("/api/showfile", { method: "POST", body: JSON.stringify({ f: b.dataset.show }) }); });
   // ---- whole-folder actions from the player ----
   const folderClips = r => C.filter(x => x[1] === r[1] && x[2] === r[2]);
   function drawFolder(r) {

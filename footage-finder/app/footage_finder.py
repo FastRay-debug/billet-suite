@@ -85,7 +85,7 @@ class H(BaseHTTPRequestHandler):
             try: d = json.load(open(SAVED, encoding="utf-8"))
             except Exception: d = None
             return self._send(200, ("window.APP_SAVED=" + json.dumps(d) + ";").encode(), "text/javascript")
-        if p in ("/finder_data.js", "/finder_dups.js", "/people.js", "/places.js", "/my_picks.js"):
+        if p in ("/finder_data.js", "/finder_dups.js", "/people.js", "/places.js", "/my_picks.js", "/health.js", "/talk.js"):
             f = os.path.join(scan, p[1:])
             return self._file(f, "text/javascript") if os.path.exists(f) else self._send(200, b"", "text/javascript")
         if p.startswith("/thumbs/") or p.startswith("/faces/"):
@@ -139,6 +139,15 @@ class H(BaseHTTPRequestHandler):
             if not all(x and x.lower() in known_paths() for x in paths): return self._send(403, b"not in the catalogue")
             fn = {"export": do_export, "still": do_still, "proxy": do_proxy, "resolve": do_resolve, "pack": do_pack}[kind]
             j = job(kind, lambda jj: fn(jj, d)); return self._send(200, json.dumps(j).encode(), "application/json")
+        if self.path == "/api/ai":
+            try: return self._send(200, json.dumps(ai_search((d.get("q") or "").strip()[:200])).encode(), "application/json")
+            except Exception as e: return self._send(200, json.dumps({"ready": False, "error": str(e)[:200]}).encode(), "application/json")
+        if self.path == "/api/similar":
+            try: return self._send(200, json.dumps(ai_similar(d.get("p", ""))).encode(), "application/json")
+            except Exception as e: return self._send(200, json.dumps({"ready": False, "error": str(e)[:200]}).encode(), "application/json")
+        if self.path == "/api/srt":
+            try: out = write_srt(d.get("p", "")); return self._send(200, json.dumps({"out": out}).encode(), "application/json")
+            except Exception as e: return self._send(200, json.dumps({"error": str(e)[:200]}).encode(), "application/json")
         if self.path == "/api/jobs":
             return self._send(200, json.dumps(list(JOBS.values())[-30:]).encode(), "application/json")
         if self.path == "/api/showfile":
@@ -361,6 +370,54 @@ def do_pack(j, d):
             if r[7] and os.path.exists(os.path.join(scan, "thumbs", r[7])): z.write(os.path.join(scan, "thumbs", r[7]), "thumbs/" + r[7])
         z.writestr("README.txt", f"{name}\r\n\r\nUnzip, then open Footage Finder.html in Chrome or Edge.\r\n{len(rows)} clips. Made with Footage Finder (Billet Audio Works).\r\n")
     os.replace(tmp, out); return out
+
+# ---- AI search (meaning of the pictures), find similar, subtitles: uses files the tower's Footage AI scans write ----
+_AI = {"stamp": None}
+def ai_load():
+    scan = settings()["scan"]; ef = os.path.join(scan, "search_emb.npy")
+    if not os.path.exists(ef): return None
+    st = os.path.getmtime(ef)
+    if _AI["stamp"] != st:
+        import numpy as np, onnxruntime as ort
+        from tokenizers import Tokenizer
+        E = np.load(ef).astype(np.float32); idx = json.load(open(os.path.join(scan, "search_index.json"), encoding="utf-8"))
+        tok = Tokenizer.from_file(os.path.join(scan, "clip_tokenizer.json")); tok.enable_padding(length=77, pad_id=49407); tok.enable_truncation(77)
+        txt = ort.InferenceSession(os.path.join(scan, "clip_text_q.onnx"), providers=["CPUExecutionProvider"])
+        by = {}
+        for k, (p, t) in enumerate(idx): by.setdefault(p, []).append(k)
+        _AI.update(stamp=st, E=E, idx=idx, tok=tok, txt=txt, by=by)
+    return _AI
+def ai_search(q, n=600):
+    import numpy as np
+    A = ai_load()
+    if not A: return {"ready": False}
+    ids = np.array([A["tok"].encode("a photo of " + q).ids], np.int64)
+    e = A["txt"].run(None, {"input_ids": ids})[0][0]; e = e / np.linalg.norm(e)
+    sc = A["E"] @ e; best = {}
+    for k in np.argsort(-sc)[: n * 6]:
+        p, t = A["idx"][k]
+        if p not in best: best[p] = (float(sc[k]), t)
+        if len(best) >= n: break
+    top = max((v[0] for v in best.values()), default=0)
+    return {"ready": True, "hits": [[p, round(v[0], 4), v[1]] for p, v in best.items() if v[0] >= top - 0.07]}
+def ai_similar(path, n=120):
+    import numpy as np
+    A = ai_load()
+    if not A or path not in A["by"]: return {"ready": bool(A), "hits": []}
+    q = A["E"][A["by"][path]].mean(0); q /= np.linalg.norm(q); sc = A["E"] @ q; best = {}
+    for k in np.argsort(-sc)[: n * 8]:
+        p, t = A["idx"][k]
+        if p != path and p not in best: best[p] = (float(sc[k]), t)
+        if len(best) >= n: break
+    return {"ready": True, "hits": [[p, round(v[0], 4), v[1]] for p, v in best.items()]}
+def write_srt(path):
+    t = open(os.path.join(settings()["scan"], "talk.js"), encoding="utf-8").read(); T = json.loads(t.split("=", 1)[1].rstrip().rstrip(";"))
+    segs = T.get(path) or []
+    if not segs: raise RuntimeError("no speech found in this clip")
+    f = lambda x: f"{int(x // 3600):02}:{int(x % 3600 // 60):02}:{int(x % 60):02},{int(x * 1000 % 1000):03}"
+    os.makedirs(os.path.join(exports_dir(), "Subtitles"), exist_ok=True)
+    out = os.path.join(exports_dir(), "Subtitles", os.path.splitext(os.path.basename(path))[0] + ".srt")
+    open(out, "w", encoding="utf-8").write("\n".join(f"{i}\n{f(a)} --> {f(b)}\n{tx}\n" for i, (a, b, tx) in enumerate(segs, 1))); return out
 
 def rebuild():
     hid = os.path.join(DATA, "hidden folders.txt")
