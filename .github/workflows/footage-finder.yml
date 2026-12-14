@@ -37,7 +37,7 @@ jobs:
             curl -fsSL --retry 3 -o ff.zip "$url"; [ -n "$want" ] || exit 1
           fi
           [ "$(sha256sum ff.zip | cut -c1-64)" = "$want" ] || { echo "FFmpeg checksum mismatch"; exit 1; }
-          unzip -q ff.zip; d=$(ls -d ffmpeg-*essentials_build | head -1)
+          python -m zipfile -e ff.zip . ; d=$(ls -d ffmpeg-*essentials_build | head -1)
           cp "$d/bin/ffmpeg.exe" "$d/bin/ffprobe.exe" ../footage-finder/bundled/
           cp "$d/LICENSE" ../footage-finder/bundled/FFMPEG-LICENSE.txt
           echo "::notice title=FFmpeg::$d sha256 OK"
@@ -128,6 +128,7 @@ jobs:
           if (Test-Path footage-finder\installer\Footage-Finder-Setup.exe) {
             Copy-Item footage-finder\installer\Footage-Finder-Setup.exe, footage-finder\README.md, footage-finder\LICENSE.txt, footage-finder\CHANGELOG.md pkg\
             Compress-Archive pkg\* "Footage-Finder-$env:FF_VERSION-Windows.zip" -Force }
+          "run $env:GITHUB_RUN_NUMBER" | Set-Content results\run.txt
           Compress-Archive results\* results.zip -Force
           $tag = "footage-finder-run$env:GITHUB_RUN_NUMBER"
           $files = @("results.zip"); if (Test-Path "Footage-Finder-$env:FF_VERSION-Windows.zip") { $files += "Footage-Finder-$env:FF_VERSION-Windows.zip" }
