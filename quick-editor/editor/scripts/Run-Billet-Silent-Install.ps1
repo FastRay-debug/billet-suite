@@ -42,7 +42,7 @@ $ErrorActionPreference = 'Stop'
 
 $products = @{
     Pro    = @{ SetupName = 'Billet-MCP-Pro-Setup.exe'; Version = '1.3.1' }
-    Editor = @{ SetupName = 'Billet-Quick-Editor-Setup.exe'; Version = '1.0.21' }
+    Editor = @{ SetupName = 'Billet-Quick-Editor-Setup.exe'; Version = '1.0.26' }
 }
 $info = $products[$Product]
 function Get-BilletLogsDir {

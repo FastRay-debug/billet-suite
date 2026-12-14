@@ -140,7 +140,7 @@ if ($LogPath) {
         $logsDir = Split-Path -Parent $LogPath
         New-Item -ItemType Directory -Force -Path $logsDir -ErrorAction Stop | Out-Null
         $logFile = $LogPath
-        "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] BOOTSTRAP: Billet Quick Editor installer v1.0.24 started (log from Setup.exe: $LogPath)" | Add-Content -Path $logFile -Encoding Ascii -ErrorAction SilentlyContinue
+        "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] BOOTSTRAP: Billet Quick Editor installer v1.0.26 started (log from Setup.exe: $LogPath)" | Add-Content -Path $logFile -Encoding Ascii -ErrorAction SilentlyContinue
         if (-not (Test-Path -LiteralPath $logFile)) { throw "LogPath $LogPath is not writable (bootstrap marker did not land)." }
     } catch {
         Write-Host "WARNING: -LogPath $LogPath is not usable ($($_.Exception.Message)) - falling back to install-folder / %TEMP% log." -ForegroundColor Yellow
@@ -155,7 +155,7 @@ if (-not $logFile) {
             $logFile = Join-Path $cand ("install-{0:D3}.log" -f $n)
             $logsDir = $cand
             ("install-{0:D3}.log" -f $n) | Out-File (Join-Path $cand 'install-latest.txt') -Encoding utf8
-            "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] BOOTSTRAP: Billet Quick Editor installer v1.0.24 started (log: $logFile)" | Add-Content -Path $logFile -Encoding Ascii -ErrorAction SilentlyContinue
+            "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] BOOTSTRAP: Billet Quick Editor installer v1.0.26 started (log: $logFile)" | Add-Content -Path $logFile -Encoding Ascii -ErrorAction SilentlyContinue
             break
         } catch { $logFile = $null }
     }
