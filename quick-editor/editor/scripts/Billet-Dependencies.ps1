@@ -160,7 +160,7 @@ function Invoke-BilletDownload {
             # Archives carry no signature: compare against the publisher's own SHA-256 file.
             try {
                 $want = ((Invoke-WebRequest -Uri $Sha256Url -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop).Content | Out-String).Trim().Split(' ')[0].ToLowerInvariant()
-                $have = (Get-FileHash -Path $OutFile -Algorithm SHA256).Hash.ToLowerInvariant()
+                $have = Get-BilletSha256 -Path $OutFile
                 if ($want -notmatch '^[0-9a-f]{64}$' -or $want -ne $have) {
                     Write-DepLog "Checksum FAILED for $Description (expected $want, got $have). Deleting the file - it will NOT be installed." 'FAIL'
                     try { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue } catch { }
@@ -260,7 +260,7 @@ function Find-BilletBlender {
         }
     }
     if (-not $found) {
-        foreach ($drive in @('C:\','D:\','E:\')) {
+        foreach ($drive in @(@('C:\','D:\','E:\') | Where-Object { Test-Path -LiteralPath $_ })) {
             foreach ($pf in @('Program Files','Program Files (x86)')) {
                 $dir = Join-Path $drive "$pf\Blender Foundation"
                 if (Test-Path $dir) {
@@ -282,7 +282,7 @@ function Find-BilletComfyUI {
     $checked = @(); $found = $null
     foreach ($p in @("$env:LOCALAPPDATA\Comfy-Desktop", "$env:LOCALAPPDATA\Programs\comfyui-electron", 'C:\ComfyUI', "$env:USERPROFILE\ComfyUI", "$env:USERPROFILE\Documents\ComfyUI")) {
         $checked += $p; if (Test-Path $p) { $found = $p; break } }
-    if (-not $found) { foreach ($drive in @('C:\','D:\','E:\')) { foreach ($name in @('OneClick_ComfyUI_3D_Autopilot','ComfyUI')) {
+    if (-not $found) { foreach ($drive in @(@('C:\','D:\','E:\') | Where-Object { Test-Path -LiteralPath $_ })) { foreach ($name in @('OneClick_ComfyUI_3D_Autopilot','ComfyUI')) {
         $p = Join-Path $drive $name; $checked += $p; if (Test-Path $p) { $found = $p; break } }; if ($found) { break } } }
     if (-not $found) { foreach ($proc in (Get-Process -Name 'ComfyUI','comfyui' -ErrorAction SilentlyContinue)) { if ($proc.Path) { $checked += 'Running process:ComfyUI'; $found = (Split-Path $proc.Path -Parent); break } } }
     return @{ Found = ($null -ne $found); Path = $found; Version = $null; Checked = $checked }
@@ -513,6 +513,13 @@ function Install-BilletDependency {
     Add-BilletMissing -Name $name -Why 'The installer finished but the app still cannot be found (PATH may need a fresh shell).' -ManualUrl $entry.ManualUrl -Required ([bool]$Required)
     return @{ Ok = $false; Status = 'missing'; Path = $null; Version = $null; Name = $name; ManualUrl = $entry.ManualUrl }
 }
+function Get-BilletSha256 {
+    # SHA-256 with .NET directly (Get-FileHash can be missing when PowerShell 7 modules are on the path).
+    param([string]$Path)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $fs = [System.IO.File]::OpenRead($Path)
+    try { return (([BitConverter]::ToString($sha.ComputeHash($fs))) -replace '-', '').ToLowerInvariant() } finally { $fs.Dispose(); $sha.Dispose() }
+}
 function Install-BilletFFmpegZip {
     # FFmpeg has no official Windows installer - the official project
     # points to gyan.dev builds. Extract the zip to
@@ -524,7 +531,8 @@ function Install-BilletFFmpegZip {
         New-Item -ItemType Directory -Force -Path $dest | Out-Null
         $tmp = Join-Path $env:TEMP 'Billet-FFmpeg-Extract'
         if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
-        Expand-Archive -Path $ZipPath -DestinationPath $tmp -Force
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($ZipPath, $tmp)   # .NET directly: works whatever modules are loaded
         $bin = Get-ChildItem -Path $tmp -Filter 'ffmpeg.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $bin) { Write-DepLog 'FFmpeg zip extracted but ffmpeg.exe was not inside it.' 'FAIL'; return $false }
         $binDir = $bin.Directory.FullName

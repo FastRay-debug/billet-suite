@@ -66,6 +66,15 @@ jobs:
         with:
           name: setups
           path: setups
+      - name: Every PowerShell script parses in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $bad = @()
+          foreach ($f in Get-ChildItem mcp-pro, quick-editor\editor\scripts, gateway -Recurse -Filter *.ps1) {
+            $e = $null; [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e) | Out-Null
+            if ($e) { $bad += "$($f.Name): $($e[0].Message) (line $($e[0].Extent.StartLineNumber))" }
+          }
+          Write-Output ("::notice title=PowerShell 5.1 parse::" + $(if ($bad) { $bad -join ' | ' } else { 'all scripts parse' }))
       - name: Billet MCP Suite - silent install on a clean Windows machine
         shell: pwsh
         run: |

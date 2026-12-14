@@ -91,6 +91,12 @@ param([switch]$NoDesktop, [switch]$NoStartMenu, [switch]$NoStartup, [switch]$NoS
     # -NonInteractive. Setup.exe /S passes both. No pop-ups; failed
     # steps log + auto-continue. Opt-in only.
     [switch]$NonInteractive, [switch]$Silent)
+# v1.3.14 / v1.0.27: run on Windows PowerShell 5.1's OWN modules. If PowerShell 7 is installed, its module
+# folders can sit on PSModulePath and 5.1 then loads the wrong Archive / Utility / Security modules
+# (seen on a clean test machine: Expand-Archive "ExtractToDirectory overload", Get-FileHash "not recognized").
+if ($PSVersionTable.PSEdition -ne 'Core') {
+    $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Program Files\\PowerShell\\Modules' -and $_ -notmatch '\\Documents\\PowerShell\\Modules' }) -join ';'
+}
 # School Mode (FREE) / Low Graphics Mode - added 2026-12-09.
 # -SchoolMode: pre-enable School Mode (registry SchoolMode=1, mode-flags.json).
 # -LowGraphics: force Low Graphics Mode on (registry LowGraphics=1).

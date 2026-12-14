@@ -179,10 +179,16 @@ param(
     # summary. Opt-in only - a normal double-click install still asks.
     [switch]$Silent
 )
+# v1.3.14 / v1.0.27: run on Windows PowerShell 5.1's OWN modules. If PowerShell 7 is installed, its module
+# folders can sit on PSModulePath and 5.1 then loads the wrong Archive / Utility / Security modules
+# (seen on a clean test machine: Expand-Archive "ExtractToDirectory overload", Get-FileHash "not recognized").
+if ($PSVersionTable.PSEdition -ne 'Core') {
+    $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Program Files\\PowerShell\\Modules' -and $_ -notmatch '\\Documents\\PowerShell\\Modules' }) -join ';'
+}
 
 # Installer version - must match Billet-MCP-Pro-Setup.nsi (1.3.7) and the
 # tray status window, so Fast can tell the new build from the old one.
-$script:InstallerVersion = '1.3.13'
+$script:InstallerVersion = '1.3.14'
 
 # --- Bridge port (v1.3.5, Fast: port config setting, default 8000) --------
 $script:BridgePortDefault = 8000
@@ -696,7 +702,7 @@ function Find-BilletAppExeGeneral {
     $pfDirs = @()
     foreach ($e in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) { if ($e) { $pfDirs += $e } }
     try { foreach ($drv in (Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Where-Object { $_.Root -match '^[A-Z]:\\$' } | Select-Object -ExpandProperty Root)) { foreach ($pf in @('Program Files', 'Program Files (x86)')) { $pfDirs += (Join-Path $drv $pf) } } } catch { }
-    foreach ($d in @('C:\', 'D:\', 'E:\')) { foreach ($pf in @('Program Files', 'Program Files (x86)')) { $cand = Join-Path $d $pf; if ($pfDirs -notcontains $cand) { $pfDirs += $cand } } }
+    foreach ($d in @(@('C:\', 'D:\', 'E:\') | Where-Object { Test-Path -LiteralPath $_ })) { foreach ($pf in @('Program Files', 'Program Files (x86)')) { $cand = Join-Path $d $pf; if ($pfDirs -notcontains $cand) { $pfDirs += $cand } } }
     foreach ($base in $pfDirs) { foreach ($sub in $map.SubPaths) { $p = Join-Path $base $sub; if (Test-Path $p) { return $p } } }
     if ($AppName -eq 'ComfyUI' -and $env:LOCALAPPDATA) { $p = Join-Path $env:LOCALAPPDATA 'Comfy-Desktop\ComfyUI.exe'; if (Test-Path $p) { return $p } }
     if ($AppName -eq 'Spotify' -and $env:APPDATA) { $p = Join-Path $env:APPDATA 'Spotify\Spotify.exe'; if (Test-Path $p) { return $p } }
@@ -1537,7 +1543,7 @@ function Find-ResolveExe {
     # 2. Standard install folders on every fixed drive.
     $drives = @()
     try { $drives = (Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Where-Object { $_.Root -match '^[A-Z]:\\$' } | Select-Object -ExpandProperty Root) } catch { }
-    foreach ($d in @('C:\', 'D:\', 'E:\')) { if ($drives -notcontains $d) { $drives += $d } }
+    foreach ($d in @(@('C:\', 'D:\', 'E:\') | Where-Object { Test-Path -LiteralPath $_ })) { if ($drives -notcontains $d) { $drives += $d } }
     foreach ($drive in $drives) {
         foreach ($pf in @('Program Files', 'Program Files (x86)')) {
             $found = Test-Candidate -Path (Join-Path $drive "$pf\Blackmagic Design\DaVinci Resolve\Resolve.exe") -Source 'Standard folder'

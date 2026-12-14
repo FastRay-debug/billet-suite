@@ -881,7 +881,7 @@ function Find-ResolveExe {
     } catch { }
     $drives = @()
     try { $drives = (Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Where-Object { $_.Root -match '^[A-Z]:\\$' } | Select-Object -ExpandProperty Root) } catch { }
-    foreach ($d in @('C:\', 'D:\', 'E:\')) { if ($drives -notcontains $d) { $drives += $d } }
+    foreach ($d in @(@('C:\', 'D:\', 'E:\') | Where-Object { Test-Path -LiteralPath $_ })) { if ($drives -notcontains $d) { $drives += $d } }
     foreach ($drive in $drives) {
         foreach ($pf in @('Program Files', 'Program Files (x86)')) {
             $p = Join-Path $drive "$pf\Blackmagic Design\DaVinci Resolve\Resolve.exe"
@@ -1659,7 +1659,7 @@ function Find-BilletAppExe {
     $pfDirs = @()
     foreach ($e in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) { if ($e) { $pfDirs += $e } }
     try { foreach ($drv in (Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Where-Object { $_.Root -match '^[A-Z]:\\$' } | Select-Object -ExpandProperty Root)) { foreach ($pf in @('Program Files', 'Program Files (x86)')) { $pfDirs += (Join-Path $drv $pf) } } } catch { }
-    foreach ($d in @('C:\', 'D:\', 'E:\')) { foreach ($pf in @('Program Files', 'Program Files (x86)')) { $cand = Join-Path $d $pf; if ($pfDirs -notcontains $cand) { $pfDirs += $cand } } }
+    foreach ($d in @(@('C:\', 'D:\', 'E:\') | Where-Object { Test-Path -LiteralPath $_ })) { foreach ($pf in @('Program Files', 'Program Files (x86)')) { $cand = Join-Path $d $pf; if ($pfDirs -notcontains $cand) { $pfDirs += $cand } } }
     foreach ($base in $pfDirs) {
         foreach ($sub in $Def.SubPaths) { $p = Join-Path $base $sub; if (Test-Path $p) { return $p } }
     }
