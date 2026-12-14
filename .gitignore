@@ -27,3 +27,6 @@ Thumbs.db
 # Bundled parts are downloaded and checksum-checked by the Windows build (never committed)
 /mcp-pro/bundled/
 /quick-editor/editor/bundled/
+/footage-finder/bundled/
+/footage-finder/dist/
+/footage-finder/build/

@@ -1,0 +1,6 @@
+Footage Finder - Copyright (c) 2026 Billet Audio Works. All rights reserved.
+Personal use by the owner and people he shares it with.
+
+Includes:
+- FFmpeg (LGPL/GPL, gyan.dev Windows build, unmodified) - see ffmpeg\FFMPEG-LICENSE.txt. Source: https://ffmpeg.org
+- pywebview (BSD-3-Clause), Python (PSF License), pythonnet (MIT), bundled by PyInstaller (GPL with bootloader exception).

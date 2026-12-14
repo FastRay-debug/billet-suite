@@ -1,0 +1,134 @@
+name: Footage Finder (Windows)
+# Builds Footage Finder.exe (PyInstaller) + Footage-Finder-Setup.exe (NSIS, FFmpeg included), then on the same clean
+# Windows machine: silent install, checks the app's server, saving, playing + converting a camera-format clip, opens
+# the real window and screenshots it, Clean Up and uninstall, and checks nothing is left. Publishes a pre-release zip.
+on:
+  push:
+    branches: [footage-finder]
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  FF_VERSION: 1.0.0
+jobs:
+  build-test:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: FFmpeg (checked by sha256)
+        shell: bash
+        run: |
+          set -e
+          mkdir -p dl footage-finder/bundled && cd dl
+          ok=0
+          for i in 1 2 3; do
+            if curl -fsSL --retry 3 --retry-delay 10 -o ff.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip &&
+               curl -fsSL --retry 3 -o ff.sha256 https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256; then
+              want=$(tr -d ' \r\n' < ff.sha256 | cut -c1-64); ok=1; break; fi
+            sleep 20
+          done
+          if [ $ok = 0 ]; then
+            rel=$(curl -fsSL https://api.github.com/repos/GyanD/codexffmpeg/releases/latest)
+            url=$(echo "$rel" | python -c "import json,sys; d=json.load(sys.stdin); a=[x for x in d['assets'] if x['name'].endswith('-essentials_build.zip')][0]; print(a['browser_download_url'])")
+            want=$(echo "$rel" | python -c "import json,sys; d=json.load(sys.stdin); a=[x for x in d['assets'] if x['name'].endswith('-essentials_build.zip')][0]; print((a.get('digest') or '').replace('sha256:',''))")
+            curl -fsSL --retry 3 -o ff.zip "$url"; [ -n "$want" ] || exit 1
+          fi
+          [ "$(sha256sum ff.zip | cut -c1-64)" = "$want" ] || { echo "FFmpeg checksum mismatch"; exit 1; }
+          unzip -q ff.zip; d=$(ls -d ffmpeg-*essentials_build | head -1)
+          cp "$d/bin/ffmpeg.exe" "$d/bin/ffprobe.exe" ../footage-finder/bundled/
+          cp "$d/LICENSE" ../footage-finder/bundled/FFMPEG-LICENSE.txt
+          echo "::notice title=FFmpeg::$d sha256 OK"
+      - name: Build Footage Finder.exe
+        shell: pwsh
+        working-directory: footage-finder/app
+        run: |
+          python -m pip install -q -r requirements.txt
+          pyinstaller --noconfirm --distpath ..\dist --workpath ..\build footage_finder.spec
+          if (-not (Test-Path "..\dist\Footage Finder\Footage Finder.exe")) { throw "exe not built" }
+      - name: Build Setup.exe
+        shell: pwsh
+        working-directory: footage-finder/installer
+        run: |
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /V2 /DVERSION=$env:FF_VERSION Footage-Finder-Setup.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+      - name: Test on this clean machine
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $notes = @(); $fail = $false
+          function N($m) { $script:notes += $m; Write-Host $m }
+          # a tiny fake scan folder with one MP4 and one camera-format AVI
+          $scan = "C:\ffscan"; New-Item -ItemType Directory -Force $scan | Out-Null
+          $ff = "footage-finder\bundled\ffmpeg.exe"
+          & $ff -v error -f lavfi -i testsrc=size=640x360:rate=25 -t 3 -pix_fmt yuv420p "$scan\clip.mp4"
+          & $ff -v error -f lavfi -i testsrc=size=640x360:rate=25 -t 3 -c:v mpeg4 "$scan\cam.avi"
+          $idx = @{ "$scan\clip.mp4" = @{root=$scan;folder="2018 Media";file="clip.mp4";bytes=1;modified="2018-05-01";seconds=3;thumb="";duplicate_of=$null};
+                    "$scan\cam.avi" = @{root=$scan;folder="MiniDV";file="cam.avi";bytes=1;modified="2009-05-01";seconds=3;thumb="";duplicate_of=$null};
+                    "$scan\youcut\x.mp4" = @{root=$scan;folder="youcut";file="x.mp4";bytes=1;modified="2020-01-01";seconds=3;thumb="";duplicate_of=$null} }
+          $idx | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 "$scan\footage_index.json"
+          $data = Join-Path $env:APPDATA "Billet Audio Works\Footage Finder"; New-Item -ItemType Directory -Force $data | Out-Null
+          '{"scan": "C:\\ffscan"}' | Set-Content -Encoding ASCII "$data\settings.json"
+          # install
+          $p = Start-Process "footage-finder\installer\Footage-Finder-Setup.exe" -ArgumentList "/S" -Wait -PassThru
+          $inst = Join-Path $env:LOCALAPPDATA "Billet Audio Works\Footage Finder"
+          $exe = Join-Path $inst "Footage Finder.exe"
+          N "Setup exit $($p.ExitCode); exe: $(Test-Path $exe); ffmpeg: $(Test-Path "$inst\ffmpeg\ffmpeg.exe")"
+          N "Start Menu: $((Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Footage Finder" -EA SilentlyContinue | % Name) -join ', ')"
+          N "Apps & Features: $((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletFootageFinder' -EA SilentlyContinue).DisplayName)"
+          # rebuild catalogue with the installed app
+          Start-Process $exe -ArgumentList "--rebuild" -Wait
+          N "catalogue built: $(Test-Path "$scan\finder_data.js"); hidden folder left out: $(-not ((Get-Content "$scan\finder_data.js" -Raw) -match 'youcut'))"
+          # server mode
+          $srv = Start-Process $exe -ArgumentList "--serve" -PassThru; Start-Sleep 6
+          $port = Get-Content "$data\test_port.txt" -EA SilentlyContinue; $u = "http://127.0.0.1:$port"
+          try {
+            $r = Invoke-WebRequest "$u/" -UseBasicParsing; N "page: $($r.StatusCode) $($r.Content.Length) bytes"
+            $r = Invoke-WebRequest "$u/app.js" -UseBasicParsing; N "app.js: $($r.Content)"
+            $enc = [uri]::EscapeDataString("$scan\clip.mp4")
+            $r = Invoke-WebRequest "$u/video?p=$enc" -Headers @{Range="bytes=0-99"} -UseBasicParsing; N "video range: $($r.StatusCode) $($r.Headers['Content-Range'])"
+            try { Invoke-WebRequest "$u/video?p=$([uri]::EscapeDataString('C:\Windows\win.ini'))" -UseBasicParsing | Out-Null; N "BAD: file outside the catalogue was served"; $fail = $true } catch { N "file outside catalogue blocked: $($_.Exception.Response.StatusCode.value__)" }
+            Invoke-WebRequest "$u/convert?p=$([uri]::EscapeDataString("$scan\cam.avi"))" -OutFile C:\conv.mp4 -UseBasicParsing
+            $probe = & "$inst\ffmpeg\ffprobe.exe" -v error -show_entries stream=codec_name -of csv=p=0 C:\conv.mp4
+            N "camera clip converted while playing: $($probe -join ',')"; if (-not ($probe -contains 'h264')) { $fail = $true }
+            $body = '{"picks":{"' + ("$scan\clip.mp4" -replace '\\','\\') + '":"Life story"},"notes":{},"names":{"0":"Fast"}}'
+            Invoke-WebRequest "$u/api/save" -Method POST -Body $body -UseBasicParsing | Out-Null
+            N "saved.json: $(Get-Content "$data\saved.json" -Raw)"
+            $r = Invoke-WebRequest "$u/api/share" -Method POST -Body '{}' -UseBasicParsing; N "share: $($r.Content); my_picks.js: $(Test-Path "$scan\my_picks.js")"
+          } catch { N "SERVER TEST FAILED: $_"; $fail = $true }
+          Stop-Process -Id $srv.Id -Force -EA SilentlyContinue
+          # the real window
+          $gui = Start-Process $exe -PassThru; Start-Sleep 15
+          $alive = -not $gui.HasExited; N "window still open after 15 s: $alive"; if (-not $alive) { $fail = $true }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
+          [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); New-Item -ItemType Directory -Force results | Out-Null
+          $bmp.Save("results\window.png")
+          # Clean Up (keeps saved picks), then reinstall + uninstall
+          Start-Process "$inst\Uninstall Footage Finder.exe" -ArgumentList "/S /CLEANUP" -Wait; Start-Sleep 4
+          $left = Get-ChildItem $inst -Recurse -EA SilentlyContinue
+          N "after Clean Up: files left $(@($left).Count); app running $([bool](Get-Process 'Footage Finder' -EA SilentlyContinue)); Start Menu left $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Footage Finder"); saved picks kept $(Test-Path "$data\saved.json")"
+          if (@($left).Count -gt 0) { $fail = $true; N "left: $(($left | % FullName) -join '; ')" }
+          Start-Process "footage-finder\installer\Footage-Finder-Setup.exe" -ArgumentList "/S" -Wait
+          Start-Process "$inst\Uninstall Footage Finder.exe" -ArgumentList "/S" -Wait; Start-Sleep 4
+          $left = Get-ChildItem $inst -Recurse -EA SilentlyContinue
+          N "after uninstall: files left $(@($left).Count); Apps & Features entry $(Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletFootageFinder'); desktop shortcut $(Test-Path "$env:USERPROFILE\Desktop\Footage Finder.lnk")"
+          if (@($left).Count -gt 0 -or (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletFootageFinder')) { $fail = $true }
+          $notes -join "`n" | Set-Content results\results.txt
+          Write-Host "::notice title=Footage Finder test::$($notes -join ' | ')"
+          if ($fail) { throw "Footage Finder test failed" }
+      - name: Package zip + pre-release
+        if: always()
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          New-Item -ItemType Directory -Force pkg, results | Out-Null
+          if (Test-Path footage-finder\installer\Footage-Finder-Setup.exe) {
+            Copy-Item footage-finder\installer\Footage-Finder-Setup.exe, footage-finder\README.md, footage-finder\LICENSE.txt, footage-finder\CHANGELOG.md pkg\
+            Compress-Archive pkg\* "Footage-Finder-$env:FF_VERSION-Windows.zip" -Force }
+          Compress-Archive results\* results.zip -Force
+          $tag = "footage-finder-run$env:GITHUB_RUN_NUMBER"
+          $files = @("results.zip"); if (Test-Path "Footage-Finder-$env:FF_VERSION-Windows.zip") { $files += "Footage-Finder-$env:FF_VERSION-Windows.zip" }
+          gh release create $tag @files --prerelease --title "Footage Finder test run $env:GITHUB_RUN_NUMBER" --notes "CI build + clean-machine test" --target $env:GITHUB_SHA

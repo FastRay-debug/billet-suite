@@ -1,0 +1,5 @@
+# Folders left out of Footage Finder (adult / private). One folder name per line, any drive.
+# After editing, click Rebuild in Footage Finder.
+youcut
+vidtrim
+video trimmer

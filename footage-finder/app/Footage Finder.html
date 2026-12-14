@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footage Finder - Fast Ray</title>
+<style>
+  :root { --bg:#0e0f12; --panel:#171920; --line:#272a33; --text:#e9e9ee; --dim:#9a9caa; --accent:#ff7a1a; --gold:#ffc94a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:rgba(14,15,18,.96); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); padding:12px 16px; }
+  .top { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  h1 { margin:0 12px 0 0; font-size:18px; letter-spacing:.5px; white-space:nowrap; }
+  h1 b { color:var(--accent); }
+  input[type=search] { flex:1 1 260px; min-width:200px; background:var(--panel); border:1px solid var(--line); color:var(--text); padding:9px 12px; border-radius:8px; font-size:15px; }
+  input[type=search]:focus { outline:2px solid var(--accent); border-color:transparent; }
+  select, button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px; cursor:pointer; }
+  button:hover, select:hover { border-color:var(--accent); }
+  button.on { background:var(--accent); color:#111; border-color:var(--accent); font-weight:600; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .chip { padding:4px 10px; border-radius:999px; font-size:12px; }
+  .stat { color:var(--dim); font-size:12px; margin-top:8px; }
+  main { padding:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:pointer; position:relative; transition:transform .12s, border-color .12s; }
+  .card:hover { transform:translateY(-2px); border-color:var(--accent); }
+  .card img, .card .noimg { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#000; }
+  .card .noimg { display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:12px; }
+  .card .len { position:absolute; top:8px; right:8px; background:rgba(0,0,0,.75); padding:2px 6px; border-radius:5px; font-size:11px; }
+  .card .star { position:absolute; top:6px; left:8px; font-size:18px; color:var(--gold); text-shadow:0 1px 3px #000; }
+  .card .meta { padding:8px 10px; }
+  .card .name { font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card .sub { color:var(--dim); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+  .folders { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
+  .fold { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:pointer; }
+  .fold:hover { border-color:var(--accent); }
+  .fold .mosaic { display:grid; grid-template-columns:1fr 1fr; gap:2px; background:#000; aspect-ratio:16/9; }
+  .fold .mosaic img { width:100%; height:100%; object-fit:cover; display:block; }
+  .fold .meta { padding:9px 11px; }
+  .fold .name { font-weight:600; }
+  .fold .sub { color:var(--dim); font-size:12px; }
+  #more { text-align:center; color:var(--dim); padding:24px; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.82); display:none; align-items:center; justify-content:center; z-index:10; padding:20px; }
+  .modal.open { display:flex; }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:12px; width:min(980px, 100%); max-height:94vh; overflow:auto; }
+  .box .media { background:#000; display:flex; justify-content:center; }
+  .box video, .box .media img { max-width:100%; max-height:62vh; display:block; }
+  .box .info { padding:14px 16px; }
+  .box .title { font-size:16px; font-weight:700; word-break:break-all; }
+  .box .path { color:var(--dim); font-size:12px; word-break:break-all; margin:6px 0 10px; font-family:Consolas, monospace; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .kv { color:var(--dim); font-size:12.5px; margin:8px 0; }
+  .kv b { color:var(--text); font-weight:600; }
+  .note { color:var(--dim); font-size:11.5px; margin-top:8px; }
+  textarea { width:100%; min-height:54px; background:#101117; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px; font:13px "Segoe UI", sans-serif; margin-top:8px; }
+  .face { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px; }
+  .face .crops { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; cursor:pointer; }
+  .face .crops img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:4px; background:#000; }
+  .face input { width:100%; margin-top:6px; background:#101117; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; font-size:13px; }
+  .face .sub { color:var(--dim); font-size:11.5px; margin-top:4px; }
+  .face.named { border-color:var(--accent); }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:#111; padding:8px 14px; border-radius:8px; font-weight:600; display:none; z-index:20; }
+  kbd { background:#222; border:1px solid #444; border-radius:4px; padding:0 5px; font-size:11px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>FOOTAGE <b>FINDER</b></h1>
+    <input id="q" type="search" placeholder="Search names, folders, places, people…  e.g.  puerto rico   ezzy   2018 drone" autofocus>
+    <select id="drive"><option value="">All drives</option><option>E</option><option>C</option><option>D</option></select>
+    <select id="folder"><option value="">All folders</option></select>
+    <select id="len">
+      <option value="0">Any length</option><option value="5">Over 5 s</option><option value="30">Over 30 s</option>
+      <option value="120">Over 2 min</option><option value="600">Over 10 min</option>
+    </select>
+    <select id="sort">
+      <option value="new">Newest first</option><option value="old">Oldest first</option>
+      <option value="long">Longest first</option><option value="folder">By folder</option><option value="name">By name</option>
+    </select>
+    <button id="viewBtn" title="Switch between clips and folders (F)">Folders view</button>
+    <button id="picksBtn" title="Show only your picks (P)">★ Picks (<span id="pc">0</span>)</button>
+    <select id="person"><option value="">All people</option></select>
+    <select id="thing"><option value="">Pets &amp; rides</option></select>
+    <button id="peopleBtn" title="See and name the faces found in your footage">👤 Name people</button>
+    <button id="exportBtn" title="Download your picks as a list">Export picks</button>
+    <button id="rebuildBtn" style="display:none" title="Re-read the scan and rebuild the catalogue">⟳ Rebuild</button>
+    <button id="shareBtn" title="Save your picks, notes and people names to a file that travels with the Finder">Save for sharing</button>
+  </div>
+  <div class="chips" id="years"></div>
+  <div class="stat" id="stat"></div>
+</header>
+<main>
+  <div id="grid" class="grid"></div>
+  <div id="more"></div>
+</main>
+<div class="modal" id="modal">
+  <div class="box">
+    <div class="media" id="media"></div>
+    <div class="info">
+      <div class="title" id="mTitle"></div>
+      <div class="path" id="mPath"></div>
+      <div class="row">
+        <button id="playBtn">▶ Play here</button>
+        <a id="openLink" target="_blank"><button>Open video in new tab</button></a>
+        <button id="revealBtn" style="display:none">Show in folder</button>
+        <button id="copyBtn">Copy path</button>
+        <button id="pickBtn">☆ Pick for a book</button>
+        <select id="bookSel">
+          <option>Life story</option><option>Racing &amp; studio book</option><option>Umi &amp; Kyo storybook</option><option>Coloring book</option><option>Promo clips</option>
+        </select>
+        <button id="closeBtn">Close (Esc)</button>
+      </div>
+      <div class="kv" id="mKv"></div>
+      <textarea id="noteBox" placeholder="Notes for this clip (who's in it, the story, which chapter)… saved automatically"></textarea>
+      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>←</kbd> <kbd>→</kbd> next/previous clip, <kbd>S</kbd> pick, <kbd>Esc</kbd> close.</div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js" onerror="0"></script>
+<script src="saved.js" onerror="0"></script>
+<script src="finder_data.js"></script>
+<script src="people.js" onerror="0"></script>
+<script src="my_picks.js" onerror="0"></script>
+<script>
+(function () {
+  const C = window.CLIPS || [];
+  // row: 0 path, 1 drive, 2 folder, 3 file, 4 bytes, 5 modified, 6 seconds, 7 thumb, 8 dupes, 9 year
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const SAVED = window.SAVED || {};       // my_picks.js: picks/notes/names carried in the shared copy
+  // This browser's own saves win once it has any; a fresh browser (Lala's) starts from the shared my_picks.js.
+  const APP = window.APP || null;                 // set when running inside the Windows app
+  const AS = window.APP_SAVED || null;            // the app's saved.json
+  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names" };
+  const mine = (k, saved) => {
+    if (APP) return Object.assign({}, AS ? (AS[AKEY[k]] || {}) : (saved || {}));
+    try { if (localStorage.getItem(k) !== null) return store.get(k, {}); } catch (e) {} return Object.assign({}, saved || {}); };
+  let saveT;
+  if (APP) { const s0 = store.set; store.set = (k, v) => { if (!AKEY[k]) return s0(k, v); clearTimeout(saveT);
+    saveT = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify({ picks, notes, names }) }).catch(() => toast("Could not save – is Footage Finder still open?")), 300); }; }
+  let picks = mine("ff_picks", SAVED.picks);          // path -> book
+  let notes = mine("ff_notes", SAVED.notes);          // path -> text
+  let names = mine("ff_people_names", SAVED.names);   // face group id -> name
+  const GROUPS = window.FACE_GROUPS || [];   // [{id, clips, crops:[...]}]
+  const CF = window.CLIP_FACES || {};        // path -> [group ids]
+  const CT = window.CLIP_THINGS || {};       // path -> ["Dog", "Motorcycle", ...]
+  const who = r => [...new Set((CF[r[0]] || []).map(g => names[g]).filter(Boolean))];
+  const S = { q: "", drive: "", folder: "", len: 0, sort: "new", year: "", view: "clips", picksOnly: false, person: "", thing: "" };
+  let list = [], shown = 0, current = -1;
+  const PAGE = 120;
+
+  const top = r => r[2].split("\\")[0] || "(top level)";
+  const fmtLen = s => !s ? "–" : s < 60 ? Math.round(s) + "s" : s < 3600 ? Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0") : (s / 3600).toFixed(1) + " h";
+  const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(0) + " MB";
+  const fileUrl = p => window.APP ? "/video?p=" + encodeURIComponent(p) : "file:///" + p.replace(/\\/g, "/").split("/").map((x, i) => i === 0 ? x : encodeURIComponent(x)).join("/");
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const hayOf = r => (r[0] + " " + r[9] + " " + (notes[r[0]] || "") + " " + who(r).join(" ") + " " + (CT[r[0]] || []).join(" ")).toLowerCase();
+  let hay = C.map(hayOf);
+  function fillPeople() {
+    const n = {}; C.forEach(r => who(r).forEach(x => n[x] = (n[x] || 0) + 1));
+    $("person").innerHTML = '<option value="">All people</option>' + Object.keys(n).sort((a, b) => n[b] - n[a]).map(x => `<option value="${esc(x)}">${esc(x)} – ${n[x]}</option>`).join("");
+    $("person").value = S.person; $("peopleBtn").style.display = GROUPS.length ? "" : "none"; $("person").style.display = GROUPS.length ? "" : "none";
+  }
+
+  // folder + year pickers
+  const fc = {}; const yc = {};
+  C.forEach(r => { fc[r[1] + ":" + top(r)] = (fc[r[1] + ":" + top(r)] || 0) + 1; yc[r[9]] = (yc[r[9]] || 0) + 1; });
+  Object.keys(fc).sort((a, b) => fc[b] - fc[a]).forEach(k => {
+    const o = document.createElement("option"); o.value = k; o.textContent = k.slice(2) + " (" + k[0] + ":) – " + fc[k]; $("folder").appendChild(o);
+  });
+  const yrs = Object.keys(yc).sort();
+  $("years").innerHTML = '<button class="chip on" data-y="">All years</button>' + yrs.map(y => `<button class="chip" data-y="${y}">${y} <span style="opacity:.6">${yc[y]}</span></button>`).join("");
+  $("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.year = b.dataset.y; [...$("years").children].forEach(x => x.classList.toggle("on", x === b)); apply(); };
+
+  function apply() {
+    const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+    list = [];
+    for (let i = 0; i < C.length; i++) {
+      const r = C[i];
+      if (S.drive && r[1] !== S.drive) continue;
+      if (S.folder && (r[1] + ":" + top(r)) !== S.folder) continue;
+      if (S.year && r[9] !== S.year) continue;
+      if (S.len && r[6] < S.len) continue;
+      if (S.picksOnly && !picks[r[0]]) continue;
+      if (S.person && !who(r).includes(S.person)) continue;
+      if (S.thing && !(CT[r[0]] || []).includes(S.thing)) continue;
+      if (words.length && !words.every(w => hay[i].includes(w))) continue;
+      list.push(i);
+    }
+    const by = { new: (a, b) => C[b][5].localeCompare(C[a][5]), old: (a, b) => C[a][5].localeCompare(C[b][5]), long: (a, b) => C[b][6] - C[a][6],
+                 folder: (a, b) => (C[a][2] + C[a][3]).localeCompare(C[b][2] + C[b][3]), name: (a, b) => C[a][3].localeCompare(C[b][3]) };
+    list.sort(by[S.sort]);
+    const hrs = list.reduce((t, i) => t + C[i][6], 0) / 3600;
+    $("stat").textContent = `${list.length.toLocaleString()} of ${C.length.toLocaleString()} clips · ${hrs.toFixed(0)} hours of footage · index built ${window.BUILT || "?"} · duplicates folded in`;
+    $("grid").innerHTML = ""; shown = 0;
+    if (S.view === "people") renderPeople(); else if (S.view === "folders") renderFolders(); else { $("grid").className = "grid"; more(); }
+  }
+
+  function card(i) {
+    const r = C[i];
+    const img = r[7] ? `<img loading="lazy" src="thumbs/${r[7]}" alt="" onerror="this.outerHTML='<div class=noimg>no picture</div>'">` : `<div class="noimg">no picture</div>`;
+    return `<div class="card" data-i="${i}">${img}<span class="len">${fmtLen(r[6])}</span>${picks[r[0]] ? '<span class="star">★</span>' : ""}
+      <div class="meta"><div class="name" title="${esc(r[3])}">${esc(r[3])}</div><div class="sub" title="${esc(r[2])}">${who(r).length ? "👤 " + esc(who(r).join(", ")) + " · " : ""}${esc(r[1] + ": " + r[2])} · ${r[5]}</div></div></div>`;
+  }
+  function more() {
+    if (shown >= list.length) { $("more").textContent = list.length ? "That's everything." : "No clips match. Try fewer words."; return; }
+    $("grid").insertAdjacentHTML("beforeend", list.slice(shown, shown + PAGE).map(card).join(""));
+    shown = Math.min(list.length, shown + PAGE);
+    $("more").textContent = `Showing ${shown.toLocaleString()} of ${list.length.toLocaleString()} – scroll for more`;
+  }
+  new IntersectionObserver(es => { if (es[0].isIntersecting && S.view === "clips") more(); }, { rootMargin: "800px" }).observe($("more"));
+
+  function renderFolders() {
+    $("grid").className = "folders";
+    const g = {};
+    list.forEach(i => { const k = C[i][1] + ":" + top(C[i]); (g[k] = g[k] || []).push(i); });
+    $("grid").innerHTML = Object.keys(g).sort((a, b) => g[b].length - g[a].length).map(k => {
+      const ids = g[k]; const th = ids.filter(i => C[i][7]);
+      const pics = [0, 1, 2, 3].map(n => th[Math.floor(n * th.length / 4)]).filter(x => x !== undefined).map(i => `<img loading="lazy" src="thumbs/${C[i][7]}">`).join("");
+      const yrs = [...new Set(ids.map(i => C[i][9]))].sort(); const hrs = ids.reduce((t, i) => t + C[i][6], 0) / 3600;
+      return `<div class="fold" data-f="${esc(k)}"><div class="mosaic">${pics}</div><div class="meta"><div class="name">${esc(k.slice(2))}</div>
+        <div class="sub">${k[0]}: drive · ${ids.length} clips · ${hrs.toFixed(1)} h · ${yrs[0]}${yrs.length > 1 ? "–" + yrs[yrs.length - 1] : ""}</div></div></div>`;
+    }).join("");
+    $("more").textContent = "Click a folder to see its clips.";
+  }
+
+  function renderPeople() {
+    $("grid").className = "folders";
+    const named = GROUPS.filter(g => names[g.id]).length;
+    $("grid").innerHTML = GROUPS.map(g => `<div class="face${names[g.id] ? " named" : ""}"><div class="crops" data-g="${g.id}">${g.crops.slice(0, 6).map(c => `<img loading="lazy" src="faces/${c}">`).join("")}</div>
+      <input data-g="${g.id}" placeholder="Who is this? (type a name)" value="${esc(names[g.id] || "")}"><div class="sub">in ${g.clips} clips · group ${g.id}</div></div>`).join("");
+    $("more").textContent = `${GROUPS.length} face groups found, ${named} named. Same name on two groups = same person. Leave blank to skip. Click the faces to see their clips.`;
+  }
+  $("grid").addEventListener("change", e => { const g = e.target.dataset && e.target.dataset.g; if (!g || e.target.tagName !== "INPUT") return;
+    const v = e.target.value.trim(); if (v) names[g] = v; else delete names[g]; store.set("ff_people_names", names);
+    e.target.closest(".face").classList.toggle("named", !!v); hay = C.map(hayOf); fillPeople(); toast(v ? "Named: " + v : "Name removed"); });
+  $("grid").onclick = e => {
+    const fg = e.target.closest(".crops");
+    if (fg) { const g = +fg.dataset.g; const ids = new Set(); C.forEach((r, i) => { if ((CF[r[0]] || []).includes(g)) ids.add(i); });
+      S.view = "clips"; $("viewBtn").textContent = "Folders view"; $("peopleBtn").classList.remove("on");
+      list = [...ids]; $("grid").className = "grid"; $("grid").innerHTML = ""; shown = 0; $("stat").textContent = `${list.length} clips with face group ${g}${names[g] ? " (" + names[g] + ")" : ""}`; more(); return; }
+    const f = e.target.closest(".fold");
+    if (f) { S.folder = f.dataset.f; $("folder").value = S.folder; setView("clips"); return; }
+    const c = e.target.closest(".card"); if (c) open(list.indexOf(+c.dataset.i));
+  };
+
+  function open(pos) {
+    if (pos < 0 || pos >= list.length) return;
+    current = pos; const r = C[list[pos]];
+    $("media").innerHTML = r[7] ? `<img src="thumbs/${r[7]}" style="width:100%;max-width:960px">` : "";
+    $("mTitle").textContent = r[3]; $("mPath").textContent = r[0];
+    $("openLink").href = fileUrl(r[0]);
+        $("mKv").innerHTML = (who(r).length ? `👤 <b>${esc(who(r).join(", "))}</b> · ` : "") + `<b>${fmtLen(r[6])}</b> long · <b>${fmtSize(r[4])}</b> · file date <b>${r[5]}</b> · year <b>${r[9]}</b> · ${r[1]}: drive` + (r[8] ? ` · <b>${r[8]}</b> duplicate cop${r[8] > 1 ? "ies" : "y"} elsewhere` : "");
+    $("pickBtn").textContent = picks[r[0]] ? "★ Picked: " + picks[r[0]] + " (click to remove)" : "☆ Pick for a book";
+    $("noteBox").value = notes[r[0]] || "";
+    $("modal").classList.add("open");
+  }
+  function close() { $("media").innerHTML = ""; $("modal").classList.remove("open"); }
+  $("closeBtn").onclick = close;
+  $("modal").onclick = e => { if (e.target === $("modal")) close(); };
+  $("playBtn").onclick = () => { const r = C[list[current]]; $("media").innerHTML = `<video controls autoplay src="${fileUrl(r[0])}"></video>`;
+    const v = $("media").querySelector("video");
+    v.onerror = () => {
+      if (APP && APP.ffmpeg && !v.dataset.conv) { v.dataset.conv = 1; toast("Camera format – converting as it plays"); v.src = "/convert?p=" + encodeURIComponent(r[0]); v.play().catch(() => {}); return; }
+      toast("This file type won't play here – use Copy path and open it in VLC or Resolve"); }; };
+  $("revealBtn").onclick = () => fetch("/api/reveal", { method: "POST", body: JSON.stringify({ p: C[list[current]][0] }) });
+  $("copyBtn").onclick = () => { const p = C[list[current]][0]; (navigator.clipboard ? navigator.clipboard.writeText(p) : Promise.reject()).then(() => toast("Path copied"), () => { prompt("Copy this path:", p); }); };
+  $("pickBtn").onclick = () => togglePick();
+  function togglePick() {
+    const r = C[list[current]];
+    if (picks[r[0]]) delete picks[r[0]]; else picks[r[0]] = $("bookSel").value;
+    store.set("ff_picks", picks); $("pc").textContent = Object.keys(picks).length; open(current);
+    const el = $("grid").querySelector(`.card[data-i="${list[current]}"]`); if (el) el.outerHTML = card(list[current]);
+  }
+  $("noteBox").oninput = () => { const p = C[list[current]][0]; const v = $("noteBox").value.trim(); if (v) notes[p] = v; else delete notes[p];
+    store.set("ff_notes", notes); hay[list[current]] = hayOf(C[list[current]]); };
+
+  document.addEventListener("keydown", e => {
+    const typing = e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT";
+    if ($("modal").classList.contains("open")) {
+      if (e.key === "Escape") close();
+      else if (!typing && e.key === "ArrowRight") open(current + 1);
+      else if (!typing && e.key === "ArrowLeft") open(current - 1);
+      else if (!typing && (e.key === "s" || e.key === "S")) togglePick();
+      return;
+    }
+    if (typing) return;
+    if (e.key === "/") { e.preventDefault(); $("q").focus(); }
+    if (e.key === "f" || e.key === "F") setView(S.view === "clips" ? "folders" : "clips");
+    if (e.key === "p" || e.key === "P") $("picksBtn").click();
+  });
+
+  function setView(v) { S.view = v; $("viewBtn").textContent = v === "folders" ? "Clips view" : "Folders view"; $("viewBtn").classList.toggle("on", v === "folders"); $("peopleBtn").classList.toggle("on", v === "people"); apply(); }
+  $("peopleBtn").onclick = () => setView(S.view === "people" ? "clips" : "people");
+  (() => { const n = {}; Object.values(CT).forEach(v => v.forEach(x => n[x] = (n[x] || 0) + 1));
+    const icon = { Dog: "🐶", Cat: "🐱", Bird: "🐦", Horse: "🐴", Motorcycle: "🏍️", Bicycle: "🚲", Skateboard: "🛹", Car: "🚗", Truck: "🚚", Boat: "🚤", Airplane: "✈️" };
+    $("thing").innerHTML = '<option value="">Pets &amp; rides</option>' + Object.keys(n).sort((a, b) => n[b] - n[a]).map(x => `<option value="${x}">${icon[x] || ""} ${x} – ${n[x]}</option>`).join("");
+    $("thing").style.display = Object.keys(n).length ? "" : "none"; })();
+  $("thing").onchange = e => { S.thing = e.target.value; apply(); };
+  $("person").onchange = e => { S.person = e.target.value; if (S.view === "people") S.view = "clips"; setView(S.view); };
+  if (APP) {
+    $("openLink").style.display = "none"; $("revealBtn").style.display = ""; $("rebuildBtn").style.display = "";
+    $("shareBtn").title = "Write your picks, notes and people names into the scan folder (my_picks.js) so a zip of it carries them";
+    $("rebuildBtn").onclick = () => { toast("Rebuilding the catalogue…"); fetch("/api/rebuild", { method: "POST", body: "{}" }).then(r => r.json()).then(j => { alert(j.log || "Done"); location.reload(); }); };
+  }
+  $("shareBtn").onclick = () => {
+    if (APP) { fetch("/api/share", { method: "POST", body: "{}" }).then(r => r.json()).then(j => toast(j.ok ? "Saved my_picks.js in the scan folder" : "Could not save: " + j.error)); return; }
+    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
+    a.download = "my_picks.js"; a.click(); toast("Saved my_picks.js to Downloads – put it next to Footage Finder.html");
+  };
+  $("viewBtn").onclick = () => setView(S.view === "clips" ? "folders" : "clips");
+  $("picksBtn").onclick = () => { S.picksOnly = !S.picksOnly; $("picksBtn").classList.toggle("on", S.picksOnly); apply(); };
+  $("exportBtn").onclick = () => {
+    const ks = Object.keys(picks); if (!ks.length) { toast("No picks yet – open a clip and press ☆ Pick"); return; }
+    const lines = ["Book,File,Length,Date,Path,Notes"].concat(ks.map(p => { const r = C.find(x => x[0] === p) || [p, "", "", p, 0, "", 0];
+      return [picks[p], r[3], fmtLen(r[6]), r[5], p, notes[p] || ""].map(x => '"' + String(x).replace(/"/g, '""') + '"').join(","); }));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv" }));
+    a.download = "Footage picks for the books.csv"; a.click(); toast("Saved to your Downloads folder");
+  };
+  let t; $("q").oninput = () => { clearTimeout(t); t = setTimeout(() => { S.q = $("q").value; apply(); }, 150); };
+  $("drive").onchange = e => { S.drive = e.target.value; apply(); };
+  $("folder").onchange = e => { S.folder = e.target.value; apply(); };
+  $("len").onchange = e => { S.len = +e.target.value; apply(); };
+  $("sort").onchange = e => { S.sort = e.target.value; apply(); };
+  function toast(m) { const x = $("toast"); x.textContent = m; x.style.display = "block"; clearTimeout(x._t); x._t = setTimeout(() => x.style.display = "none", 2600); }
+
+  $("pc").textContent = Object.keys(picks).length; fillPeople();
+  if (!C.length) {
+    $("stat").textContent = APP ? "No catalogue found in " + APP.scan + " – " : "No clip data found – run the Footage Finder launcher again.";
+    if (APP) { const b = document.createElement("button"); b.textContent = "Choose the scan folder"; $("stat").appendChild(b);
+      b.onclick = async () => { const f = window.pywebview ? await window.pywebview.api.pick_folder() : prompt("Scan folder (has finder_data.js):", APP.scan);
+        if (!f) return; const j = await (await fetch("/api/folder", { method: "POST", body: JSON.stringify({ scan: f }) })).json();
+        if (j.ok) location.reload(); else toast("That folder has no Footage Finder catalogue"); }; }
+  }
+  apply();
+})();
+</script>
+</body>
+</html>
