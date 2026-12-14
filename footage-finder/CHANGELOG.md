@@ -1,5 +1,10 @@
 # Footage Finder changelog
 
+## 1.1.1 - 2026-12-14
+- Phone: player has a ← Back bar that stays on top, the phone's Back button closes the player (and leaves full screen),
+  the player scrolls, controls wrap to fit (full-screen button always visible), ✕ Exit full screen button,
+  one-finger swipes on the video scroll the page (pinch still zooms).
+
 ## 1.1.0 - 2026-12-14 (test build: face scan not run yet)
 - Player: starts by itself, full-length bar (works while converting), zoom + pinch, in/out points (I/O), Space/J/L.
 - Name people in the player (synced name list), places (GPS + typed, whole folder), 9 flag types (keys 1-9), story boards.

@@ -151,6 +151,20 @@
     .row button, .flags .fl { font-size:13px; padding:8px 10px; } #rail { width:38px; } #bubble { right:42px; }
     .chap { width:80vw; } .hist { width:92vw; right:4vw; }
   }
+  .mtop { display:none; }
+  .player:fullscreen .xfs, .player:-webkit-full-screen .xfs { display:block; }
+  .xfs { display:none; position:absolute; top:12px; right:12px; z-index:5; background:#000a; color:#fff; border:1px solid #fff5; border-radius:20px; padding:8px 14px; font-size:15px; }
+  .player { position:relative; } .player:fullscreen { background:#000; } .player:fullscreen .vz { height:calc(100% - 56px); } .player:fullscreen video { max-height:100%; height:100%; }
+  @media (max-width: 760px) {
+    .modal { align-items:stretch; } .modal .box { -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+    .mtop { display:flex; position:sticky; top:0; z-index:4; background:var(--panel); border-bottom:1px solid var(--line); padding:8px; gap:10px; align-items:center; }
+    .mtop button { font-size:15px; padding:8px 14px; } .mtop span { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .vz { touch-action:pan-y; } .vz.zoomed { touch-action:none; }
+    .box .media video { max-height:34vh; }
+    .bar { flex-wrap:wrap; row-gap:6px; } .bar .seek { order:-1; flex:1 1 100%; height:10px; }
+    .bar button { min-width:44px; min-height:40px; font-size:15px; } .bar .zl { min-width:34px; }
+    #inBtn, #outBtn, #clrBtn { min-width:40px; }
+  }
   .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:#111; padding:8px 14px; border-radius:8px; font-weight:600; display:none; z-index:20; }
   kbd { background:#222; border:1px solid #444; border-radius:4px; padding:0 5px; font-size:11px; }
 </style>
@@ -208,6 +222,7 @@
 </main>
 <div class="modal" id="modal">
   <div class="box">
+    <div class="mtop"><button id="backBtn">← Back</button><span id="mTop"></span></div>
     <div class="media" id="media"></div>
     <div class="info">
       <div class="title" id="mTitle"></div>
@@ -496,7 +511,8 @@
     if (pos < 0 || pos >= list.length) return;
     current = pos; const r = C[list[pos]];
     $("media").innerHTML = r[7] ? `<img src="thumbs/${r[7]}" style="width:100%;max-width:960px">` : "";
-    $("mTitle").textContent = r[3]; $("mPath").textContent = r[0];
+    $("mTitle").textContent = r[3]; $("mPath").textContent = r[0]; $("mTop").textContent = r[3];
+    if (!$("modal").classList.contains("open")) try { history.pushState({ ffPlayer: 1 }, ""); } catch (e) {}
     $("openLink").href = fileUrl(r[0]);
         $("mKv").innerHTML = (who(r).length ? `👤 <b>${esc(who(r).join(", "))}</b> · ` : "") + `<b>${fmtLen(r[6])}</b> long · <b>${fmtSize(r[4])}</b> · file date <b>${r[5]}</b> · year <b>${r[9]}</b> · ${r[1]}: drive` + (r[8] ? ` · <b>${r[8]}</b> duplicate cop${r[8] > 1 ? "ies" : "y"} elsewhere` : "");
     $("pickBtn").textContent = picks[r[0]] ? "★ Picked: " + picks[r[0]] + " (click to remove)" : "☆ Pick for a book";
@@ -525,7 +541,9 @@
   });
   $("mWho").addEventListener("click", e => { const x = e.target.dataset && e.target.dataset.x; if (!x) return; const r = C[list[current]];
     nextLabel = `Untagged ${x} from ${r[3]}`; tags[r[0]] = (tags[r[0]] || []).filter(n => n !== x); if (!tags[r[0]].length) delete tags[r[0]]; store.set("ff_tags", tags); refreshNames(); drawWho(r); });
-  function close() { stopPlayer(); $("media").innerHTML = ""; $("modal").classList.remove("open"); }
+  $("backBtn").onclick = () => close();
+  addEventListener("popstate", () => { if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; } if ($("modal").classList.contains("open")) close(true); });
+  function close(fromBack) { if (fromBack !== true && $("modal").classList.contains("open") && history.state && history.state.ffPlayer) { history.back(); return; } stopPlayer(); $("media").innerHTML = ""; $("modal").classList.remove("open"); }
   $("closeBtn").onclick = close;
   $("modal").onclick = e => { if (e.target === $("modal")) close(); };
   // ---- player: starts by itself, and its bar always covers the whole clip ----
@@ -544,7 +562,7 @@
       <button id="mute" title="Mute">🔊</button><input class="vol" id="vol" type="range" min="0" max="1" step="0.05" value="${store.get("ff_vol", 1)}">
       <button id="inBtn" title="Mark in (I)">[ I</button><button id="outBtn" title="Mark out (O)">O ]</button><button id="clrBtn" title="Clear in/out (X)">✕</button>
       <span class="zl" id="zl" title="Zoom – mouse wheel or pinch on the picture, drag to move around, click here or press 0 to reset">1.0×</span>
-      <button id="fs" title="Full screen">⛶</button></div><div class="spin" id="spin">Loading…</div></div>`;
+      <button id="fs" title="Full screen">⛶</button></div><button class="xfs" id="xfs">✕ Exit full screen</button><div class="spin" id="spin">Loading…</div></div>`;
     const v = $("media").querySelector("video"); v.volume = +$("vol").value;
     P = { r, v, conv: false, off: 0, len: r[6] || 0, drag: false };
     const me = P;
@@ -579,7 +597,8 @@
     $("seek").onchange = () => { me.drag = false; seekTo(+$("seek").value); };
     $("vol").oninput = () => { v.volume = +$("vol").value; v.muted = false; store.set("ff_vol", v.volume); $("mute").textContent = v.volume ? "🔊" : "🔇"; };
     $("mute").onclick = () => { v.muted = !v.muted; $("mute").textContent = v.muted ? "🔇" : "🔊"; };
-    $("fs").onclick = () => { const el = $("media").querySelector(".player"); document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen && el.requestFullscreen(); };
+    $("fs").onclick = () => { const el = $("media").querySelector(".player"); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => { if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }); };
+    $("xfs").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); };
     me.seekBy = d => seekTo(pos() + d);
     me.pos = pos;
     const setMark = (k, v) => { const m = Object.assign({}, marks[r[0]] || {}); if (v == null) delete m[k]; else m[k] = Math.round(v * 100) / 100;
@@ -594,7 +613,7 @@
     const applyZ = () => { const bw = box.clientWidth, bh = box.clientHeight;
       Z.x = Math.min(0, Math.max(bw - bw * Z.s, Z.x)); Z.y = Math.min(0, Math.max(bh - bh * Z.s, Z.y));
       v.style.transform = Z.s === 1 ? "" : `translate(${Z.x}px, ${Z.y}px) scale(${Z.s})`; $("zl").textContent = Z.s.toFixed(1) + "×";
-      box.style.cursor = Z.s > 1 ? "grab" : ""; };
+      box.style.cursor = Z.s > 1 ? "grab" : ""; box.classList.toggle("zoomed", Z.s > 1); };
     const zoomAt = (f, cx, cy) => { const n = Math.min(8, Math.max(1, Z.s * f)); if (n === Z.s) return;
       const r = box.getBoundingClientRect(); const px = cx - r.left, py = cy - r.top;
       Z.x = px - (px - Z.x) * n / Z.s; Z.y = py - (py - Z.y) * n / Z.s; Z.s = n; if (n === 1) { Z.x = 0; Z.y = 0; } applyZ(); };
@@ -602,7 +621,8 @@
     me.zoomReset = () => { Z.s = 1; Z.x = 0; Z.y = 0; applyZ(); };
     box.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY); }, { passive: false });
     const pts = new Map(); let pinch = 0, dragged = false;
-    box.addEventListener("pointerdown", e => { pts.set(e.pointerId, e); box.setPointerCapture(e.pointerId); dragged = false;
+    box.addEventListener("pointerdown", e => { if (e.pointerType === "touch" && Z.s === 1 && pts.size === 0) { pts.set(e.pointerId, e); dragged = false; return; }
+      pts.set(e.pointerId, e); box.setPointerCapture(e.pointerId); dragged = false;
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); } });
     box.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, e);
       if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);

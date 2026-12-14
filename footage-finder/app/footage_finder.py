@@ -8,7 +8,7 @@
 import json, os, re, subprocess, sys, threading, time, urllib.parse, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 APP = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 RES = getattr(sys, "_MEIPASS", APP)
 DATA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Billet Audio Works", "Footage Finder")
