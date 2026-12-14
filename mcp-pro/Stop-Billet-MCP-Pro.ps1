@@ -41,3 +41,13 @@ try {
 } catch { }
 
 Start-Sleep -Seconds 1
+
+# 3. v1.3.14: the Billet MCP Gateway (8001) and Remote Control (8002) too - an uninstall left them running
+#    (seen on a clean test machine: Remote Control still answering on 8002 after uninstall). The tray is
+#    already stopped above, so nothing restarts them.
+try {
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and ($_.CommandLine -match 'billet_mcp_server\.py' -or $_.CommandLine -match 'billet_remote_server\.py' -or $_.CommandLine -match 'Start-Billet-MCP(-Remote)?\.ps1') -and $_.ProcessId -ne $PID } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+} catch { }
+Start-Sleep -Seconds 1

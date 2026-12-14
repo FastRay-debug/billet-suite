@@ -2351,7 +2351,7 @@ Function StartRemoteControlAfterInstall
     ${IfNot} ${FileExists} $R2
       StrCpy $R2 "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
     ${EndIf}
-    Exec '"$R2" -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Start-After-Install.ps1" -StartRemote -NonInteractive'
+    ExecWait '"$R2" -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Start-After-Install.ps1" -StartRemote -NonInteractive'
   ${EndIf}
 FunctionEnd
 Function StartServerAfterInstall
@@ -2398,7 +2398,7 @@ Function StartAfterInstallSilent
   ${If} $R7 == "1"
     ${If} ${SectionIsSelected} ${SecRemoteControl}
       DetailPrint "Silent mode: starting Billet MCP Suite Remote Control after install (default ON - /NoStart to skip)."
-      Exec '"$R2" -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Start-After-Install.ps1" -StartRemote -NonInteractive -Silent'
+      ExecWait '"$R2" -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Start-After-Install.ps1" -StartRemote -NonInteractive -Silent'
     ${Else}
       DetailPrint "Silent mode: Remote Control not ticked - not started."
     ${EndIf}
@@ -2554,6 +2554,7 @@ Section "un.System Tray App" unSecTray
   Delete "$SMPROGRAMS\Billet Audio Works\Billet Pro\Billet Pro Installer.lnk"
   Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Uninstall Billet MCP Suite.lnk"
   Delete "$SMPROGRAMS\Billet Audio Works\Billet Pro\Uninstall Billet Pro.lnk"  ; legacy name (pre-rename)
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\*.lnk"
   RMDir "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite"
   RMDir "$SMPROGRAMS\Billet Audio Works\Billet Pro"  ; legacy folder (pre-rename)
   RMDir "$SMPROGRAMS\Billet Audio Works"
@@ -2781,6 +2782,26 @@ Section "un.Ableton Live bridge" unSecAbleton
   RMDir "$DOCUMENTS\Ableton\User Library\Remote Scripts\BilletMCPPro" ; legacy name (pre-rename)
   RMDir "$DOCUMENTS\Ableton\User Library\Remote Scripts\BilletMCPGateway"
   DeleteRegValue HKCU "Software\Billet Audio Works\Billet Pro" "Ableton"
+SectionEnd
+
+Section "-un.Final sweep" unSecFinalSweep
+  ; v1.3.14: an uninstall on a clean test machine left the Start Menu folder and ~10 files. Clear the program's own
+  ; folders; the bridge folder (davinci-resolve-mcp) and your token follow the question asked above.
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\*.lnk"
+  RMDir "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite"
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite Remote Control.lnk"
+  RMDir "$SMPROGRAMS\Billet Audio Works"
+  RMDir /r "$INSTDIR\bundled"
+  RMDir /r "$INSTDIR\branding"
+  RMDir /r "$INSTDIR\overlay"
+  Delete "$INSTDIR\*.ps1"
+  Delete "$INSTDIR\*.bat"
+  Delete "$INSTDIR\*.vbs"
+  Delete "$INSTDIR\*.py"
+  Delete "$INSTDIR\*.md"
+  Delete "$INSTDIR\*.txt"
+  RMDir "$INSTDIR\mcp"
+  RMDir "$INSTDIR"
 SectionEnd
 
 !insertmacro MUI_UNFUNCTION_DESCRIPTION_BEGIN

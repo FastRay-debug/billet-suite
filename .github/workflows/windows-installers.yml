@@ -109,6 +109,7 @@ jobs:
           New-Item -ItemType Directory -Force out | Out-Null
           $r | Set-Content out\suite-install.txt
           Copy-Item (Join-Path $inst 'logs') out\suite-logs -Recurse -ErrorAction SilentlyContinue
+          Copy-Item (Join-Path $env:LOCALAPPDATA 'Billet Audio Works\MCP\logs') out\gateway-logs -Recurse -ErrorAction SilentlyContinue
           Write-Output ("::notice title=Suite install::" + ($r -join ' | '))
       - name: Billet MCP Suite - uninstall leaves nothing behind
         if: always()
@@ -119,7 +120,8 @@ jobs:
           $un = Join-Path $inst 'uninstall.exe'
           if (Test-Path $un) { $p = Start-Process $un -ArgumentList '/S', "_?=$inst" -PassThru; $p.WaitForExit(600000) | Out-Null; Start-Sleep 15; $r.Add("uninstall exit $($p.ExitCode)") } else { $r.Add('no uninstall.exe') }
           $cl = Join-Path $inst 'Billet-Cleanup.ps1'
-          $r.Add("left in install folder: $(@(Get-ChildItem $inst -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'uninstall.exe' -and $_.FullName -notmatch '\\logs\\' }).Count) files")
+          $left = @(Get-ChildItem $inst -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'uninstall.exe' -and $_.FullName -notmatch '\\logs\\' })
+          $r.Add("left in install folder: $($left.Count) files $(($left | Select-Object -First 12 | ForEach-Object { $_.FullName.Substring($inst.Length) }) -join ',')")
           foreach ($port in 8000, 8001, 8002) { $r.Add("port $port listening: $([bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue))") }
           $r.Add("Start Menu left: $(@(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Billet Audio Works" -Recurse -Filter '*MCP*' -ErrorAction SilentlyContinue).Name -join ', ')")
           $r.Add("Apps & Features entry left: $(Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ResolveMCPBridge')")
@@ -160,7 +162,7 @@ jobs:
           $un = Join-Path $inst 'uninstall.exe'
           if (Test-Path $un) { $p = Start-Process $un -ArgumentList '/S', "_?=$inst" -PassThru; $p.WaitForExit(600000) | Out-Null; Start-Sleep 10; $r.Add("uninstall exit $($p.ExitCode)") } else { $r.Add('no uninstall.exe') }
           $left = @(Get-ChildItem $inst -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'uninstall.exe' -and $_.FullName -notmatch '\\logs\\' })
-          $r.Add("left in Editor folder: $($left.Count) files $(($left | Select-Object -First 8).Name -join ',')")
+          $r.Add("left in Editor folder: $($left.Count) files $(($left | Select-Object -First 8 | ForEach-Object { $_.FullName.Substring($inst.Length) }) -join ',')")
           $r.Add("Apps & Features entry left: $(Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor')")
           $r.Add("Start Menu left: $(@(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Billet Audio Works" -Recurse -Filter '*Editor*' -ErrorAction SilentlyContinue).Name -join ', ')")
           $r | Set-Content out\editor-uninstall.txt
