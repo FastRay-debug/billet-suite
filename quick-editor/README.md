@@ -19,6 +19,15 @@ Drop footage in, get a cut back — standalone, or inside Studio with the
 same editor, effects and grades. Send the installer to a friend or family member
 and the editor shows up in their Studio too.
 
+## NEW in v1.0.26 — Clean Up built into the installer
+
+- **Clean Up...** is now the third button on the Setup start page, plus a Start Menu shortcut
+  "Clean Up Billet Quick Editor". It lists leftovers from earlier or failed installs first, then
+  **Remove leftovers** or **Remove everything** (stops the Editor, runs the uninstaller, sweeps what is
+  left, including Billet Fusion templates, scripts and LUTs in Studio). Only Editor files are touched.
+- Stale version stamps fixed (bootstrap log, silent-install helper).
+- Source only. Needs a tower build and test before release.
+
 ## NEW in v1.0.21 — Audit fixes (pitfall audit before build)
 
 - **Undefined `Write-Warn` call fixed** — the installer called a function that

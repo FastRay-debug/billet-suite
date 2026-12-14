@@ -1,6 +1,7 @@
 ; Billet-Quick-Editor-Setup.nsi
 ; ============================================================
 ; Billet Audio Works - Professional Video Editor for Studio
+; Version 1.0.26 (2026-12-14, T-006 pitfall audit on the Muse-Claude bridge): CLEAN UP built into the installer - third Start-page button "Clean Up..." plus a Start Menu shortcut run Billet-Editor-Cleanup.ps1 (ported from MCP Pro v1.3.12): lists leftovers from earlier or failed installs (temp logs, cancelled-install markers, stale install-pid, old install logs, old backups, broken Editor shortcuts, orphaned uninstall entries, Billet Fusion templates / scripts / LUTs left in Studio after the Editor is gone), then "Remove leftovers" or "Remove everything" (stop the Editor, run uninstall.exe, sweep what is left). Only Editor files - MCP Pro / Suite / AI Stems untouched. Stale version stamps fixed (bootstrap log said v1.0.24, Run-Billet-Silent-Install expected 1.0.21). Source only - no EXE built.
 ; Version 1.0.25 (2026-12-10, Fast hard correction: build the look OUT OF the 3D parts, Skin 1 only):
 ;   GUI frames are assembled from real library parts in Blender (Billet-GUI-Frames-Build.py) and
 ;   rendered at exact GUI size - Panel plates as frame bars, Bolt heads in corners, Meter bars as
@@ -128,11 +129,11 @@ InstallDir "$LOCALAPPDATA\Billet Audio Works\Editor"
 RequestExecutionLevel user
 
 ; Version 1.0.18 (2026-12-10): CLOBBERED-REGISTER ABORT (see header).
-VIProductVersion "1.0.25.0"
+VIProductVersion "1.0.26.0"
 VIAddVersionKey "CompanyName" "Billet Audio Works"
 VIAddVersionKey "ProductName" "Billet Audio Works Quick Editor for Studio"
-VIAddVersionKey "ProductVersion" "1.0.25"
-VIAddVersionKey "FileVersion" "1.0.25"
+VIAddVersionKey "ProductVersion" "1.0.26"
+VIAddVersionKey "FileVersion" "1.0.26"
 VIAddVersionKey "FileDescription" "Billet Audio Works Quick Editor for Studio"
 VIAddVersionKey "LegalCopyright" "Billet Audio Works"
 
@@ -151,7 +152,7 @@ VIAddVersionKey "LegalCopyright" "Billet Audio Works"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "branding\welcome.bmp"
 !define MUI_ABORTWARNING
 !define MUI_CUSTOMFUNCTION_ABORT "WriteCancelMarker"
-!define MUI_WELCOMEPAGE_TITLE "Billet Audio Works Quick Editor v1.0.25"
+!define MUI_WELCOMEPAGE_TITLE "Billet Audio Works Quick Editor v1.0.26"
 !define MUI_WELCOMEPAGE_TEXT "Welcome to setup by Billet Audio Works.$\r$\n$\r$\nThis installs the Billet Quick Editor for Studio: auto-edit on the beat, TikTok-style anime cuts, clean professional cuts, power grades and effects you can reuse - and send to your son, who installs this same Setup.exe on his machine.$\r$\n$\r$\nOn the next page, CHOOSE WHAT TO INSTALL: tick only what you want - Editor, Effects + Grades, Character Styles, Shortcuts, Skins, School Edition (free), 3D Parts, Billet MCP Gateway, and the shortcuts. Unticked parts are simply not installed, and the uninstaller later shows the same menu so you can remove one part without removing everything.$\r$\n$\r$\nYou pick how many clips you want (1 to 50, default 10) - it is not fixed at 10. Safe mode never touches Timeline 1.$\r$\n$\r$\nYou need Studio 18.5 or newer already installed. This installer does not download Studio, and it never touches your Studio projects. It DOES download whatever else is missing on your machine - Python, FFmpeg, Blender, ComfyUI and the runtimes - from their official sources, only if they are missing. Already installed = skipped."
 !define MUI_FINISHPAGE_TEXT "Billet Audio Works Quick Editor is installed.$\r$\n$\r$\nOpen Billet Quick Editor from the Desktop or Start Menu, pick a bin, a mode, and how many clips (1-50), then Build. Dry run is on by default - it writes the cut plan first, before touching Studio.$\r$\n$\r$\nVerified live on Studio 21.2.1.7: speed, fades, transitions, Fusion comps and animated Fusion zoom all work through the bridge; Inspector keyframes are still closed by the Studio scripting API, so animated zoom uses the Fusion path.$\r$\n$\r$\nOn the finish page below, the start box is CHECKED by default: Open Billet Quick Editor now after install. Untick it if you do not want the editor opened yet. Silent install (Setup.exe /S): the editor starts by default too - pass /NoStart to skip it, or /StartEditor to force it. See logs\finish-start.log for what was started.$\r$\n$\r$\nTo change what is installed later, run this Setup.exe again, or use Settings > Apps > Billet Audio Works Quick Editor > Uninstall and pick the parts on the menu."
 
@@ -171,6 +172,7 @@ VIAddVersionKey "LegalCopyright" "Billet Audio Works"
 Var LatestLogPath
 Var StartBtnInstall
 Var StartBtnUninstall
+Var StartBtnCleanup
 Var PreLaunchLogPath
 Var PreLaunchLogName
 ; v1.0.18: named var for the installer exit code. The old code kept it in
@@ -208,7 +210,7 @@ Function WritePreLaunchLog
   StrCpy $PreLaunchLogPath "$PreLaunchLogPath\$PreLaunchLogName"
   FileOpen $0 "$PreLaunchLogPath" w
   ${IfNot} ${Errors}
-    FileWrite $0 "Billet Quick Editor installer v1.0.25 - NSIS pre-launch log (built ${__DATE__} ${__TIME__})$\r$\n"
+    FileWrite $0 "Billet Quick Editor installer v1.0.26 - NSIS pre-launch log (built ${__DATE__} ${__TIME__})$\r$\n"
     FileWrite $0 "Install folder: $INSTDIR$\r$\n"
     FileWrite $0 "Log file: $PreLaunchLogPath$\r$\n"
     FileWrite $0 "If PowerShell never starts, or dies before its own log setup, THIS file is the record. It is written by Setup.exe itself, before PowerShell is launched.$\r$\n"
@@ -432,20 +434,35 @@ Function StartPage
   ; (Themed buttons keep their Windows look - NSIS cannot recolour them
   ; with XPStyle on - but the dialog around them is Billet dark now.)
   ; v1.0.22: dialog background back to NSIS default (light) - no dark SetCtlColors.
-  ${NSD_CreateLabel} 0 0 100% 24u "Billet Audio Works Quick Editor v1.0.25 - Billet Audio Works$\r$\nInstall the Editor, or uninstall it if it is already on this machine."
+  ${NSD_CreateLabel} 0 0 100% 24u "Billet Audio Works Quick Editor v1.0.26 - Billet Audio Works$\r$\nInstall the Editor, or uninstall it if it is already on this machine."
   Pop $R1
-  ${NSD_CreateButton} 0 40u 45% 14u "Install Editor"
+  ${NSD_CreateButton} 0 40u 31% 14u "Install Editor"
   Pop $StartBtnInstall
   ${NSD_OnClick} $StartBtnInstall OnClickStartInstall
-  ${NSD_CreateButton} 50% 40u 45% 14u "Uninstall Editor"
+  ${NSD_CreateButton} 34% 40u 31% 14u "Uninstall Editor"
   Pop $StartBtnUninstall
   ${NSD_OnClick} $StartBtnUninstall OnClickStartUninstall
+  ; v1.0.26: Clean Up built into the installer (Fast's rule for every installer, same as MCP Pro v1.3.12).
+  ${NSD_CreateButton} 68% 40u 31% 14u "Clean Up..."
+  Pop $StartBtnCleanup
+  ${NSD_OnClick} $StartBtnCleanup OnClickStartCleanup
+  ${NSD_CreateLabel} 0 90u 100% 24u "Clean Up finds and removes leftovers from earlier or failed Billet Quick Editor installs (it shows the list first), or removes the Editor completely. Your other Billet apps are not touched."
+  Pop $R1
   ${NSD_CreateLabel} 0 62u 100% 24u "Install continues with Welcome, License, Components and Folder. Uninstall uses the same component menu - only installed parts are pre-ticked."
   Pop $R1
   nsDialogs::Show
 FunctionEnd
 Function OnClickStartInstall
   SendMessage $HWNDPARENT 0x408 1 0
+FunctionEnd
+Function OnClickStartCleanup
+  ; v1.0.26: runs from $PLUGINSDIR so it works even when nothing is installed
+  ; (leftovers of a failed install) - stays on the start page afterwards.
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "scripts\Billet-Editor-Cleanup.ps1"
+  File "branding\billet-quick-editor-b.ico"
+  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$PLUGINSDIR\Billet-Editor-Cleanup.ps1"'
 FunctionEnd
 Function OnClickStartUninstall
   IfFileExists "$INSTDIR\uninstall.exe" uninstallFound 0
@@ -576,6 +593,7 @@ Section "Billet Quick Editor (required)" SecEditor
   File "scripts\Billet-Dependencies.ps1"
   File "scripts\Billet-Antivirus-Exclusions.ps1"
   File "scripts\Billet-Remove-Exclusions.ps1"
+  File "scripts\Billet-Editor-Cleanup.ps1"  ; v1.0.26 Clean Up (also on the Setup start page)
   File "BilletAudioWorks-License.txt"
   File "README-Billet-Quick-Editor.md"
   File "school-mode-spec.md"
@@ -621,7 +639,7 @@ Section "Billet Quick Editor (required)" SecEditor
   ; all sections - SecEditor cannot reference later sections here).
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "DisplayName" "Billet Audio Works Quick Editor for Studio"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "Publisher" "Billet Audio Works"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "DisplayVersion" "1.0.25"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "DisplayVersion" "1.0.26"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "DisplayIcon" "$INSTDIR\branding\billet-quick-editor-b.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "UninstallString" '"$INSTDIR\uninstall.exe"'
@@ -629,7 +647,7 @@ Section "Billet Quick Editor (required)" SecEditor
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "NoModify" "1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BilletEditor" "NoRepair" "1"
   WriteRegStr HKCU "Software\Billet Audio Works\Editor" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Billet Audio Works\Editor" "Version" "1.0.25"
+  WriteRegStr HKCU "Software\Billet Audio Works\Editor" "Version" "1.0.26"
   WriteRegStr HKCU "Software\Billet Audio Works\Editor" "3DPartsLibrary" "C:\Rap Tyght\AI\3D Library"
   DetailPrint "3D Parts Library (permanent): C:\Rap Tyght\AI\3D Library - exploded parts check it first, branding assets are the fallback."
   DetailPrint "Instruction Manual + Tooltips (standing rule, all Billet software): docs\INSTRUCTIONS.md - full manual with real screenshots, very simple, shortcuts right in it (Help > Instruction Manual, F1 / Ctrl+H). Tooltips ON by default, toggle in Help, saved to editor-settings.json."
@@ -943,6 +961,9 @@ Section "Start Menu Shortcut - Billet Quick Editor" SecStartMenu
       Goto ksDone
     DetailPrint "WARNING: kill-switch script missing - Billet Kill Switch shortcut NOT created."
     ksDone:
+    ; v1.0.26: Clean Up shortcut (finds leftovers / removes the Editor completely).
+    IfFileExists "$INSTDIR\Billet-Editor-Cleanup.ps1" 0 +2
+      CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet Quick Editor\Clean Up Billet Quick Editor.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\Billet-Editor-Cleanup.ps1$\"' "$INSTDIR\branding\billet-quick-editor-b.ico" 0
   ${EndIf}
 SectionEnd
 Section "Start Billet Quick Editor with Windows" SecStartup
@@ -1297,6 +1318,7 @@ Section "un.Billet Quick Editor (required)" unSecEditor
     Pop $0
   Delete "$INSTDIR\Billet-Remove-Exclusions.ps1"
   Delete "$INSTDIR\Billet-Antivirus-Exclusions.ps1"
+  Delete "$INSTDIR\Billet-Editor-Cleanup.ps1"
   Delete "$INSTDIR\Run-Billet-Silent-Install.ps1"
   Delete "$INSTDIR\Billet-Dependencies.ps1"
   Delete "$INSTDIR\Start-Editor-After-Install.ps1"
@@ -1443,6 +1465,7 @@ SectionEnd
 Section "un.Start Menu Shortcuts" unSecStartMenu
   Delete "$SMPROGRAMS\Billet Audio Works\Billet Quick Editor\Billet Quick Editor.lnk"
   Delete "$SMPROGRAMS\Billet Audio Works\Billet Quick Editor\Billet Kill Switch.lnk"
+  Delete "$SMPROGRAMS\Billet Audio Works\Billet Quick Editor\Clean Up Billet Quick Editor.lnk"
   Delete "$SMPROGRAMS\Billet Audio Works\Billet Quick Editor\Uninstall Billet Quick Editor.lnk"
   RMDir "$SMPROGRAMS\Billet Audio Works\Billet Quick Editor"
 SectionEnd
