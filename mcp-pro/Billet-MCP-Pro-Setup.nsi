@@ -1057,6 +1057,7 @@ Section "Billet Overlay - floating 3D tachometer" SecOverlay
   CreateDirectory "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite"
   CreateShortcut "$SMPROGRAMS\Billet Audio Works\Billet MCP Suite\Billet Overlay (floating tachometer).lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\overlay\Start-Billet-Overlay.ps1$\"' "$INSTDIR\branding\billet.ico" 0
   DetailPrint "Billet Overlay v1.0.0 installed: a small draggable floating tachometer (GPU / CPU / RAM + background activity). Start it from the tray menu (Floating tachometer) or the Start Menu. The gauge face is the real Billet Dial part from the 3D Library - on this machine it is found at run time; otherwise the shipped Billet Knob face is used."
+  Call VerifyOverlay  ; v1.3.14: check the overlay files after they are copied
 SectionEnd
 
 
@@ -2281,27 +2282,9 @@ Function VerifyInstall
   ; $INSTDIR\overlay. Same Ask pattern as the tray files above - a
   ; genuinely missing overlay asks Abort / Retry / Ignore instead of
   ; passing silently to Finish.
-  ${If} ${SectionIsSelected} ${SecOverlay}
-    IfFileExists "$INSTDIR\overlay\billet_overlay.py" verifyOverlayOk 0
-    verifyOverlayMissing:
-      Call GetLatestLogPath
-      ${IfNot} ${Silent}
-        MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the Billet Overlay files are missing from $INSTDIR\overlay (Billet Overlay section was ticked).$\r$\n$\r$\nAbort = stop the install now. Retry = check for the files again. Ignore = continue anyway (the tray 'Floating tachometer' entry will say it is not installed).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." /SD IDIGNORE IDABORT verifyOverlayAbort IDRETRY verifyOverlayMissing
-        DetailPrint "WARNING: continuing without the Billet Overlay files in $INSTDIR\overlay (you chose Ignore) - the tray Floating tachometer entry will say it is not installed."
-        Goto verifyOverlayOk
-        verifyOverlayAbort:
-          Push "SETUP STOPPED (NSIS line 2249, verifyOverlayAbort) - see the lines above in this log."
-          Call AppendPreLaunchLog
-          Abort
-      ${Else}
-        DetailPrint "Silent mode: Billet Overlay files missing from $INSTDIR\overlay - see $LatestLogPath."
-        Push "SETUP STOPPED (NSIS line 2252, verifyOverlayAbort) - see the lines above in this log."
-        Call AppendPreLaunchLog
-        Abort
-      ${EndIf}
-    verifyOverlayOk:
-    DetailPrint "Verified: Billet Overlay files are in $INSTDIR\overlay."
-  ${EndIf}
+  ; v1.3.14: the overlay check moved to Function VerifyOverlay, called at the END of SecOverlay - VerifyInstall runs
+  ; inside the FIRST section, before SecOverlay has copied anything, so it always found the overlay 'missing' (a silent
+  ; install stopped with exit 2 on a clean machine; interactive installs showed a false 'Install failed' box).
   DetailPrint "Verified: installer + tray + starter files are in $INSTDIR."
   ; Fixed token file (only expected when the Fixed token option is on).
   ${If} ${SectionIsSelected} ${SecFixedToken}
@@ -2325,6 +2308,31 @@ Function VerifyInstall
     ${EndIf}
   ${Else}
     DetailPrint "Server not started yet (you unticked Start Now) - start it from the Billet MCP Suite Tray shortcut."
+  ${EndIf}
+FunctionEnd
+
+Function VerifyOverlay
+  Call GetLatestLogPath
+  ${If} ${SectionIsSelected} ${SecOverlay}
+    IfFileExists "$INSTDIR\overlay\billet_overlay.py" verifyOverlayOk 0
+    verifyOverlayMissing:
+      Call GetLatestLogPath
+      ${IfNot} ${Silent}
+        MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the Billet Overlay files are missing from $INSTDIR\overlay (Billet Overlay section was ticked).$\r$\n$\r$\nAbort = stop the install now. Retry = check for the files again. Ignore = continue anyway (the tray 'Floating tachometer' entry will say it is not installed).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." /SD IDIGNORE IDABORT verifyOverlayAbort IDRETRY verifyOverlayMissing
+        DetailPrint "WARNING: continuing without the Billet Overlay files in $INSTDIR\overlay (you chose Ignore) - the tray Floating tachometer entry will say it is not installed."
+        Goto verifyOverlayOk
+        verifyOverlayAbort:
+          Push "SETUP STOPPED (NSIS line 2249, verifyOverlayAbort) - see the lines above in this log."
+          Call AppendPreLaunchLog
+          Abort
+      ${Else}
+        DetailPrint "Silent mode: Billet Overlay files missing from $INSTDIR\overlay - see $LatestLogPath."
+        Push "SETUP STOPPED (NSIS line 2252, verifyOverlayAbort) - see the lines above in this log."
+        Call AppendPreLaunchLog
+        Abort
+      ${EndIf}
+    verifyOverlayOk:
+    DetailPrint "Verified: Billet Overlay files are in $INSTDIR\overlay."
   ${EndIf}
 FunctionEnd
 

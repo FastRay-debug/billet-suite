@@ -1452,6 +1452,28 @@ Section "un.Start with Windows" unSecStartup
   Delete "$SMSTARTUP\Billet Quick Editor.lnk"
 SectionEnd
 
+Section "-un.Final sweep" unSecFinalSweep
+  ; v1.0.27: the install script also writes copies (CDL presets into presets\, the share pack, settings) that the
+  ; per-part sections above did not list, so an uninstall left ~11 files behind (seen on a clean test machine).
+  ; Remove the Editor's own program folders; your edit jobs (jobs\) are kept.
+  ${If} ${SectionIsSelected} ${unSecPresets}
+    Delete "$INSTDIR\presets\Billet-*.json"
+  ${EndIf}
+  RMDir /r "$INSTDIR\bundled"
+  RMDir /r "$INSTDIR\mcp"
+  RMDir "$INSTDIR\presets\luts"
+  RMDir "$INSTDIR\presets\cdl"
+  RMDir "$INSTDIR\presets\fusion"
+  RMDir "$INSTDIR\presets\school"
+  RMDir "$INSTDIR\presets"
+  Delete "$INSTDIR\branding\billet-quick-editor-b.png"
+  RMDir "$INSTDIR\branding"
+  Delete "$INSTDIR\*.json"
+  Delete "$INSTDIR\*.log"
+  RMDir "$INSTDIR\logs"
+  RMDir "$INSTDIR"
+SectionEnd
+
 !insertmacro MUI_UNFUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecEditor} "Removes the editor itself (GUI + engine + Kill Switch). Required - this is the uninstall."
   !insertmacro MUI_DESCRIPTION_TEXT ${unSecPresets} "Removes the Effects + Grades files. Asks separately (default No) whether to also remove the Billet presets from Studio. Your Studio projects are never touched."
