@@ -1,5 +1,9 @@
 # Footage Finder changelog
 
+## 1.1.4 - 2026-12-14
+- Phone scrolling: the page no longer waits on the app for every finger move, no video loads when you just tap/scroll,
+  the top bar scrolls away and the filters fold behind ☰ Filters, lighter clip tiles, cheaper date bubble.
+
 ## 1.1.3 - 2026-12-14
 - ~ (tilde) = full screen; Ctrl+~ (or ⧉) = full screen on your second monitor while the main window keeps working
   (Esc or ~ there closes it; Space and ← → work there too; anamorphic and camera formats play there as well).

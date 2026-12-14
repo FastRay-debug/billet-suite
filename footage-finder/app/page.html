@@ -172,6 +172,16 @@
   .card .hfs { position:absolute; top:6px; right:44px; z-index:4; background:#000b; color:#fff; border:0; border-radius:5px; padding:2px 7px; font-size:13px; display:none; }
   .card:hover .hfs { display:block; }
   .anaB.on { background:#4aa8ff; color:#111; border-color:#4aa8ff; }
+  .phoneonly { display:none; }
+  .card { content-visibility:auto; contain-intrinsic-size:auto 220px; }
+  @media (max-width: 760px) {
+    header { position:relative; backdrop-filter:none; }
+    .phoneonly { display:inline-block; }
+    header:not(.showf) .top > :not(h1):not(#q):not(#ai):not(#filtBtn), header:not(.showf) .chips { display:none !important; }
+    header:not(.showf) .stat { font-size:11px; }
+    .card .meta { padding:6px 7px; } .card .sub { font-size:10.5px; }
+    #rail .yt { font-size:9.5px; padding:2px 3px; }
+  }
   .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:#111; padding:8px 14px; border-radius:8px; font-weight:600; display:none; z-index:20; }
   kbd { background:#222; border:1px solid #444; border-radius:4px; padding:0 5px; font-size:11px; }
 </style>
@@ -180,6 +190,7 @@
 <header>
   <div class="top">
     <h1>FOOTAGE <b>FINDER</b></h1>
+    <button id="filtBtn" class="phoneonly" title="Show or hide the filters">☰ Filters</button>
     <input id="q" type="search" placeholder="Name search: file, folder, place, person, notes, what's said…" autofocus>
     <input id="ai" type="search" style="display:none" placeholder="🔮 AI search: describe the shot… e.g. drag race at night, kids on dirt bikes, beach sunset" title="Searches what's IN the pictures, like Google Images – press Enter">
     <select id="drive"><option value="">All drives</option><option>E</option><option>C</option><option>D</option></select>
@@ -507,7 +518,8 @@
   // ---- hover a clip to play it (muted) right in the grid ----
   let hovT, hovV; const PLAYC = {};
   const stopHover = () => { clearTimeout(hovT); if (hovV) { hovV.pause(); hovV.removeAttribute("src"); hovV.load(); hovV.remove(); hovV = null; } };
-  $("grid").addEventListener("mouseover", e => {
+  const TOUCH = matchMedia("(hover: none)").matches;
+  $("grid").addEventListener("mouseover", e => { if (TOUCH) return;
     const c = e.target.closest(".card"); if (!c || (hovV && hovV.parentNode === c)) return; stopHover();
     hovT = setTimeout(() => { const r = C[+c.dataset.i]; if (!r) return; const m = marks[r[0]] || {}; const st = m.in != null ? m.in : AIH && AIH[r[0]] ? AIH[r[0]][1] : bestOf(r[0]) ? bestOf(r[0])[0] : Math.min((r[6] || 0) * 0.3, 30);
       const v = document.createElement("video"); v.className = "hov"; v.muted = true; v.playsInline = true; v.loop = true; hovV = v;
@@ -581,6 +593,7 @@
   $("mWho").addEventListener("click", e => { const x = e.target.dataset && e.target.dataset.x; if (!x) return; const r = C[list[current]];
     nextLabel = `Untagged ${x} from ${r[3]}`; tags[r[0]] = (tags[r[0]] || []).filter(n => n !== x); if (!tags[r[0]].length) delete tags[r[0]]; store.set("ff_tags", tags); refreshNames(); drawWho(r); });
   $("backBtn").onclick = () => close();
+  $("filtBtn").onclick = () => { const h = document.querySelector("header"); h.classList.toggle("showf"); $("filtBtn").textContent = h.classList.contains("showf") ? "✕ Filters" : "☰ Filters"; };
   // Ctrl+~ : full screen on the second monitor (Windows app)
   async function sendSecond() {
     const r = C[list[current]]; if (!r || !P) return;
@@ -1023,12 +1036,14 @@
     while (shown <= k && shown < list.length) more(); const el = $("grid").querySelector(`.card[data-i="${list[k]}"]`);
     if (el) window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 170, behavior: "smooth" }); };
   let bubT;
-  addEventListener("scroll", () => { if (!railOn()) return;
+  let bubRAF = 0;
+  addEventListener("scroll", () => { if (bubRAF) return; bubRAF = requestAnimationFrame(() => { bubRAF = 0; bubble(); }); }, { passive: true });
+  function bubble() { if (!railOn()) return;
     const hd = document.querySelector("header").getBoundingClientRect().bottom; const el = document.elementFromPoint(innerWidth / 2, hd + 40);
     const c = el && el.closest && el.closest(".card"); if (!c) return; const k = list.indexOf(+c.dataset.i); const r = C[+c.dataset.i]; if (!r) return;
     const R = $("rail"), H = R.clientHeight, y = R.getBoundingClientRect().top + k / list.length * H;
     const b = $("bubble"); b.textContent = labelOf(r); b.style.top = y + "px"; b.classList.add("on"); const n = $("railNow"); if (n) n.style.top = (k / list.length * H) + "px";
-    clearTimeout(bubT); bubT = setTimeout(() => b.classList.remove("on"), 1200); }, { passive: true });
+    clearTimeout(bubT); bubT = setTimeout(() => b.classList.remove("on"), 1200); }
   addEventListener("resize", drawRail);
   // ---- 📱 phone access (PC window only) ----
   if (APP && !APP.phone) { $("phoneBtn").style.display = "";
@@ -1283,8 +1298,8 @@
     if ($("modal").classList.contains("open")) return; setGZ(+$("gz").value * Math.exp(-e.deltaY * 0.01)); }, { passive: false });
   (() => { const pts = new Map(); let d0 = 0, w0 = 0; const g = document.querySelector("main");
     g.addEventListener("touchstart", e => { if (e.touches.length === 2) { d0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); w0 = +$("gz").value; } }, { passive: true });
-    g.addEventListener("touchmove", e => { if (e.touches.length === 2 && d0) { e.preventDefault();
-      setGZ(w0 * Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) / d0); } }, { passive: false });
+    g.addEventListener("touchmove", e => { if (e.touches.length === 2 && d0) {
+      setGZ(w0 * Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) / d0); } }, { passive: true });
     g.addEventListener("touchend", () => { d0 = 0; }); })();
   if (!C.length) {
     $("stat").textContent = APP ? "No catalogue found in " + APP.scan + " – " : "No clip data found – run the Footage Finder launcher again.";
