@@ -1,5 +1,34 @@
 BILLET MCP GATEWAY FOR MAC - CHANGELOG
 
+0.9.0 (2026-12-14) - security pass
+- No .npmrc (or any other credential-style file) inside the app. The 0.8.0
+  file held only "legacy-peer-deps=true" (no registry login, no token),
+  so nothing needed revoking. The build now fails if a .npmrc, .env, key,
+  token file or token-like text ever gets into the app.
+- Token in the login Keychain. Still random (256 bits) and made on each
+  Mac's first run; 0.8.0's token file is moved into the Keychain once and
+  deleted. New menu item "New Token (Locks Out the Old One)" makes a new
+  one and restarts the services, so the old token stops working at once.
+  Command line: --rotate-token, --token-info (fingerprint only).
+- Listens only on this Mac (127.0.0.1, ::1) and its Tailscale addresses,
+  never on Wi-Fi/Ethernet. Tailscale coming up later is picked up within
+  20 seconds. The Tailscale/localhost allowlist and the token are still
+  checked on every call. The DaVinci Resolve bridge listens on 127.0.0.1;
+  the app forwards only Tailscale to it.
+- Screen access is visible: a red dot and SCREEN in the menu bar while
+  the agent takes screenshots or watches the live stream, plus a
+  notification. New menu window "Screen and Remote Access Log": every
+  screenshot, stream start/end, click, key, refusal and token change.
+- Screenshots follow the same lock as clicks: unless Full Control is on,
+  only the allowed windows are visible and the rest of the screen is
+  black (same size, so click positions still line up). If the masking
+  fails, no picture is sent.
+- Kept as before: bearer-token auth, the Tailscale/localhost allowlist,
+  and script writing, launch options, code execution and whole-screen
+  control all OFF by default.
+- Still ad-hoc signed (no Apple Developer ID yet): the first open needs
+  System Settings > Privacy & Security > Open Anyway once.
+
 0.8.0 (2026-12-12) - DaVinci Resolve and Adobe on the Mac
 - DaVinci Resolve bridge built in: the app runs it on port 8000 with the
   same token (menu: DaVinci Resolve bridge On/Off). All studio_* and

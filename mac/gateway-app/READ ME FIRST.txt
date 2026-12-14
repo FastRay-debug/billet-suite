@@ -1,4 +1,4 @@
-BILLET MCP GATEWAY FOR MAC - version 0.8.0
+BILLET MCP GATEWAY FOR MAC - version 0.9.0
 One app for every Mac (Apple Silicon and Intel), macOS 11 or newer.
 
 INSTALL (2 minutes, once)
@@ -27,7 +27,11 @@ CONNECT THE AGENT
 - Install Tailscale on this Mac and sign in (free): https://tailscale.com/download
 - In the Billet menu choose "Copy Connection Details for the Agent" and paste
   them to the agent you trust. The token is the key to this Mac: do not post it.
-- Only computers on your Tailscale (and this Mac itself) can connect.
+- Only computers on your Tailscale (and this Mac itself) can connect: the
+  gateway does not even listen on your Wi-Fi or Ethernet, only on this
+  Mac and its Tailscale address, and every call still needs the token.
+- The token is made the first time the app runs, is different on every
+  Mac, and is kept in your login Keychain ("Billet MCP Gateway token").
 
 DAVINCI RESOLVE (once)
 - The app runs the DaVinci Resolve bridge by itself (menu: "DaVinci Resolve
@@ -52,8 +56,17 @@ THE MENU
 - Turn Remote Control On / Off: lets the agent see the screen and click/type.
 - Turn DaVinci Resolve Bridge On / Off.
 - Set Up Adobe Bridges: installs the Premiere panel (see above).
-- Full Control for the Agent: off = it can only click in Billet windows;
-  on = any window, plus scripts and app options.
+- Full Control for the Agent: off = it can only click in, and only SEE,
+  the Billet and DaVinci Resolve windows (everything else in its
+  screenshots is black); on = any window, plus scripts and app options.
+- Screen: shows when the agent is looking. While it takes screenshots or
+  watches a live stream, a red dot and "SCREEN" appear in the menu bar
+  and macOS shows a notification.
+- Screen and Remote Access Log: every screenshot, stream, click, key,
+  refusal and token change, newest first.
+- New Token (Locks Out the Old One): makes a new token. Every agent that
+  had the old one is locked out at once; give the new one (Copy
+  Connection Details) only to the agent you trust.
 - Apps on This Mac: which apps the agent can start (Blender, DaVinci Resolve,
   Logic Pro, FL Studio, Ableton Live, Pro Tools, OBS, Ollama, ComfyUI...).
 - Run Self-Test: checks everything and puts a report on the Desktop.
@@ -70,7 +83,8 @@ Install a newer version over this one. macOS may ask for the two
 permissions again, because it is a new build.
 
 FILES IT KEEPS
-~/Library/Application Support/Billet Audio Works/MCP  (token, logs, settings,
+Login Keychain: "Billet MCP Gateway token" (removed by Uninstall)
+~/Library/Application Support/Billet Audio Works/MCP  (logs, settings,
   Adobe job files, and the working copy of the DaVinci Resolve bridge)
 ~/Library/Application Support/Adobe/CEP/extensions/com.billetaudioworks.premiere
   (only after Set Up Adobe Bridges)

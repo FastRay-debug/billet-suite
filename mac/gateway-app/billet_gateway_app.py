@@ -27,7 +27,7 @@ from pathlib import Path
 
 APP_NAME = "Billet MCP Gateway"
 BUNDLE_ID = "com.billetaudioworks.mcpgateway"
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 GATEWAY_PORT, REMOTE_PORT, STUDIO_PORT = 8001, 8002, 8000
 STUDIO_BRIDGE_VERSION = "5.14.48"          # davinci-resolve-mcp (MIT), bundled
 
@@ -66,19 +66,96 @@ LOCAL_SETTINGS_NAME = "billet_mcp_local.json"
 LAUNCH_AGENT = Path.home() / "Library" / "LaunchAgents" / (BUNDLE_ID + ".plist")
 
 
-def token():
-    """The fixed token: made once (random, 256 bits), kept only on this Mac, readable by this user only."""
-    f = mcp_dir() / TOKEN_FILE_NAME
+KEYCHAIN_SERVICE = BUNDLE_ID + ".token"     # login Keychain item that holds this Mac's gateway token
+KEYCHAIN_ACCOUNT = "billet-mcp-gateway"
+SECURITY = "/usr/bin/security"
+_token_cache = {"value": None}
+
+
+def _keychain_read():
     try:
-        t = f.read_text().strip()
-        if len(t) >= 32:
+        r = subprocess.run([SECURITY, "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, "-w"],
+                           capture_output=True, text=True, timeout=15)
+        t = r.stdout.strip()
+        return t if r.returncode == 0 and len(t) >= 32 else None
+    except Exception:
+        return None
+
+
+def _keychain_write(value):
+    """Store the token in the login Keychain. The value goes to 'security' on its standard input,
+    never on a command line (so no other program can read it from the process list)."""
+    if not re.fullmatch(r"[0-9a-f]{32,128}", value):
+        raise ValueError("token must be hex")
+    cmd = 'add-generic-password -U -s "%s" -a "%s" -l "Billet MCP Gateway token" -w %s\n' % (
+        KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT, value)
+    r = subprocess.run([SECURITY, "-i"], input=cmd, capture_output=True, text=True, timeout=15)
+    return _keychain_read() == value
+
+
+def _keychain_delete():
+    try:
+        r = subprocess.run([SECURITY, "delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT],
+                           capture_output=True, text=True, timeout=15)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+def _token_file():
+    return mcp_dir() / TOKEN_FILE_NAME
+
+
+def token_store():
+    """Where the token lives right now: 'Keychain' or 'file' (only if the Keychain refused)."""
+    return "Keychain" if _keychain_read() else ("file" if _token_file().exists() else "none")
+
+
+def token():
+    """This Mac's own gateway token: random (256 bits), made on first run, kept in the login Keychain.
+    Each install makes its own; nothing is shared between Macs. 0.8.0 kept it in a file: that file
+    is moved into the Keychain once and deleted."""
+    if _token_cache["value"]:
+        return _token_cache["value"]
+    t = _keychain_read()
+    f = _token_file()
+    if not t:
+        old = None
+        try:
+            old = f.read_text().strip()
+        except OSError:
+            pass
+        t = old if old and re.fullmatch(r"[0-9a-f]{32,128}", old) else secrets.token_hex(32)
+        if not _keychain_write(t):
+            # Keychain locked or refused (rare: a headless session). Keep a user-only file instead.
+            f.write_text(t)
+            os.chmod(f, 0o600)
+            _token_cache["value"] = t
             return t
-    except OSError:
-        pass
-    t = secrets.token_hex(32)
-    f.write_text(t)
-    os.chmod(f, 0o600)
+    if t and f.exists():
+        try:
+            f.unlink()                       # the Keychain is the only copy now
+        except OSError:
+            pass
+    _token_cache["value"] = t
     return t
+
+
+def rotate_token():
+    """Make a new token and revoke the old one: every agent holding the old token is locked out as soon
+    as the services restart. Returns the new token's fingerprint (never the token itself)."""
+    t = secrets.token_hex(32)
+    if not _keychain_write(t):
+        f = _token_file()
+        f.write_text(t)
+        os.chmod(f, 0o600)
+    _token_cache["value"] = t
+    return token_fingerprint(t)
+
+
+def token_fingerprint(t=None):
+    import hashlib
+    return hashlib.sha256((t or token()).encode()).hexdigest()[:12]
 
 
 def read_local():
@@ -114,11 +191,14 @@ def child_argv(role, port):
         base = [sys.executable, "--run-" + role]
     else:
         base = [sys.executable, os.path.abspath(__file__), "--run-" + role]
+    # 0.9.0: never every network. "tailnet" = this Mac (127.0.0.1, ::1) + its Tailscale addresses only.
+    # The Resolve server is a third-party program that takes one address, so it listens on 127.0.0.1
+    # and the app forwards this Mac's Tailscale addresses to it (see --run-studio).
     if role == "gateway":
-        return base + ["--host", "0.0.0.0", "--port", str(port)]
+        return base + ["--host", "tailnet", "--port", str(port)]
     if role == "studio":
-        return base + ["--transport", "streamable-http", "--host", "0.0.0.0", "--port", str(port)]
-    return base + ["--host", "0.0.0.0", "--port", str(port), "--by", "Owner", "--via", "menu"]
+        return base + ["--transport", "streamable-http", "--host", "127.0.0.1", "--port", str(port)]
+    return base + ["--host", "tailnet", "--port", str(port), "--by", "Owner", "--via", "menu"]
 
 
 def health(port, timeout=2):
@@ -339,6 +419,8 @@ def uninstall_everything(app_path=None, keep_token=False):
                 list(blender.glob("*/scripts/startup/billet_mcp_startup.py")):
             f.unlink(missing_ok=True)
             done.append("removed " + str(f))
+    if not keep_token and _keychain_delete():
+        done.append("removed the gateway token from the Keychain")
     mcp = BP.mcp_dir()
     if mcp.exists():
         if keep_token and (mcp / TOKEN_FILE_NAME).exists():
@@ -433,7 +515,7 @@ def selftest(report_path=None):
         def c_gateway():
             spawn("gateway", gport)
             h = health(gport)
-            assert h.get("version") == "0.8.0", h
+            assert h.get("version") == VERSION, h
             return "answers on port %d, version %s" % (gport, h.get("version"))
         check("gateway starts", c_gateway)
 
@@ -499,7 +581,7 @@ def selftest(report_path=None):
             req = urllib.request.Request("http://127.0.0.1:%d/api/status" % rport, data=b"{}", method="POST",
                                          headers={"Content-Type": "application/json", "Authorization": "Bearer " + test_token})
             st = json.loads(urllib.request.urlopen(req, timeout=10).read().decode())
-            assert st.get("platform") == "mac" and st.get("version") == "0.8.0", st
+            assert st.get("platform") == "mac" and st.get("version") == VERSION, st
             assert str(st.get("scope_mode", "")).startswith("listed windows only"), st.get("scope_mode")
             state["perm"] = st.get("mac_permissions") or {}
             return "Remote Control %s answers, locked to Billet windows; permissions now: Screen Recording %s, Accessibility %s" % (
@@ -534,6 +616,54 @@ def selftest(report_path=None):
             assert (w, h) == (sw, sh), "picture %dx%d, screen %dx%d" % (w, h, sw, sh)
             return "screenshot %dx%d = the whole main screen in real pixels (scale %.1f)" % (w, h, M.scale())
         check("screenshot", c_screen)
+
+        def c_screen_log():
+            logs = list(tmp_support.rglob("remote-audit.log"))
+            assert logs, "no access log was written"
+            text = logs[0].read_text()
+            assert ("SCREENSHOT" in text), "the screenshot was not logged: %r" % text[-300:]
+            if "SCREENSHOT-FAILED" not in text:
+                act = list(tmp_support.rglob("screen-activity.json"))
+                assert act, "no screen indicator file"
+                a = json.loads(act[0].read_text())
+                assert a.get("scope") == "allowed windows only", a
+                return "screenshot logged, menu-bar indicator fed (%s, %s)" % (a.get("kind"), a.get("scope"))
+            return "failed screenshot logged as SCREENSHOT-FAILED (Screen Recording off)"
+        check("screen access is logged and lights the indicator", c_screen_log)
+
+        def c_listen():
+            bad = []
+            for port in (gport, rport):
+                r = subprocess.run(["/usr/sbin/lsof", "-nP", "-iTCP:%d" % port, "-sTCP:LISTEN"],
+                                   capture_output=True, text=True, timeout=10)
+                addrs = re.findall(r"TCP (\S+):%d \(LISTEN\)" % port, r.stdout)
+                assert addrs, "nothing listening on %d" % port
+                import billet_listen as BLs
+                for a in addrs:
+                    a = a.strip("[]")
+                    if not (a in ("127.0.0.1", "::1") or BLs.is_tailscale(a)):
+                        bad.append("%s:%d" % (a, port))
+            assert not bad, "listening on other networks: %s" % ", ".join(bad)
+            return "gateway and Remote Control listen only on this Mac (and Tailscale when connected)"
+        check("listeners: this Mac + Tailscale only, not every network", c_listen)
+
+        def c_keychain():
+            global KEYCHAIN_SERVICE
+            real = KEYCHAIN_SERVICE
+            KEYCHAIN_SERVICE = real + ".selftest"
+            try:
+                t1 = secrets.token_hex(32)
+                if not _keychain_write(t1):
+                    return "Keychain not available in this session (the app falls back to a user-only file)"
+                assert _keychain_read() == t1, "read back differs"
+                t2 = secrets.token_hex(32)
+                assert _keychain_write(t2) and _keychain_read() == t2, "replace failed"
+                assert _keychain_delete() and _keychain_read() is None, "delete failed"
+                return "token stored, replaced (rotate) and removed in the login Keychain"
+            finally:
+                _keychain_delete()
+                KEYCHAIN_SERVICE = real
+        check("token in the Keychain (store, rotate, revoke)", c_keychain)
 
         def c_lock():
             import billet_remote_mac as M
@@ -630,6 +760,56 @@ def selftest(report_path=None):
     return passed, total, text
 
 
+# ------------------------------------------------------------------ screen indicator + access log
+SCREEN_INDICATOR_SECONDS = 4      # a screenshot keeps the red dot on this long; a stream refreshes it
+SCREEN_NOTIFY_GAP = 60            # a new notification only after a minute with no viewing
+
+
+def log_token_event(what, detail=""):
+    try:
+        with open(logs_dir() / "remote-audit.log", "a", encoding="utf-8") as f:
+            f.write("%s this-mac TOKEN-%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), what, detail))
+    except Exception:
+        pass
+
+
+def access_log_text(limit=400):
+    """The newest lines of the Remote Control access log: every screenshot, stream, click, key,
+    refusal and token change, newest first. Never a token (the log never holds one)."""
+    f = logs_dir() / "remote-audit.log"
+    try:
+        lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    if not lines:
+        return "Nothing yet: no screenshot, stream, click, key or refusal has been logged on this Mac."
+    lines = lines[-limit:][::-1]
+    head = "Newest first. %d entries shown (file: %s)\n\n" % (len(lines), f)
+    return head + "\n".join(lines)
+
+
+def show_access_log_window():
+    from AppKit import (NSAlert, NSApp, NSScrollView, NSTextView, NSMakeRect, NSFont, NSBezelBorder)
+    alert = NSAlert.alloc().init()
+    alert.setMessageText_("Screen and Remote Access Log")
+    alert.setInformativeText_("Every time the agent looked at the screen (screenshot or live stream), "
+                              "clicked, pressed a key, or was refused, and every token change.")
+    sv = NSScrollView.alloc().initWithFrame_(NSMakeRect(0, 0, 720, 380))
+    sv.setHasVerticalScroller_(True)
+    sv.setBorderType_(NSBezelBorder)
+    tv = NSTextView.alloc().initWithFrame_(NSMakeRect(0, 0, 700, 380))
+    tv.setEditable_(False)
+    tv.setFont_(NSFont.userFixedPitchFontOfSize_(11))
+    tv.setString_(access_log_text())
+    sv.setDocumentView_(tv)
+    alert.setAccessoryView_(sv)
+    alert.addButtonWithTitle_("Close")
+    alert.addButtonWithTitle_("Open Logs Folder")
+    NSApp.activateIgnoringOtherApps_(True)
+    if alert.runModal() == 1001:
+        subprocess.run(["/usr/bin/open", str(logs_dir())])
+
+
 # ------------------------------------------------------------------ the menu-bar app
 def run_menu():
     import rumps
@@ -666,16 +846,20 @@ def run_menu():
             self.b_login = rumps.MenuItem("Start at Login", callback=self.toggle_login)
             self.b_awake = rumps.MenuItem("Keep This Mac Awake (so the agent can reach it)", callback=self.toggle_awake)
             self.awake = None
+            self.i_seen = rumps.MenuItem("Screen: not being viewed")
+            self.b_log = rumps.MenuItem("Screen and Remote Access Log...", callback=self.show_access_log)
+            self.b_rotate = rumps.MenuItem("New Token (Locks Out the Old One)...", callback=self.rotate)
+            self.seen_since = 0.0
             self.b_clean = rumps.MenuItem("Clean Up Leftovers", callback=self.clean)
             self.b_uninstall = rumps.MenuItem("Uninstall Billet MCP Gateway...", callback=self.uninstall)
-            self.menu = [self.i_gateway, self.i_remote, self.i_studio, self.i_level, None,
-                         self.b_gateway, self.b_remote, self.b_studio, self.b_copy, None,
+            self.menu = [self.i_gateway, self.i_remote, self.i_studio, self.i_level, self.i_seen, None,
+                         self.b_gateway, self.b_remote, self.b_studio, self.b_copy, self.b_rotate, self.b_log, None,
                          self.b_full, self.b_screen, self.b_access, None,
                          self.b_apps, self.b_adobe, self.b_test, self.b_logs, self.b_login, self.b_awake, None,
                          self.b_clean, self.b_uninstall, None,
                          rumps.MenuItem("Quit (stops the gateway, Remote Control and the Resolve bridge)", callback=self.quit)]
             self.i_gateway.set_callback(None); self.i_remote.set_callback(None); self.i_level.set_callback(None)
-            self.i_studio.set_callback(None)
+            self.i_studio.set_callback(None); self.i_seen.set_callback(None)
             self.b_login.state = LAUNCH_AGENT.exists()
             if read_local().get("keep_awake"):
                 self.awake = subprocess.Popen(["/usr/bin/caffeinate", "-ims", "-w", str(os.getpid())])
@@ -689,6 +873,8 @@ def run_menu():
                 threading.Thread(target=start, args=("studio",), daemon=True).start()
             self.timer = rumps.Timer(self.refresh, 3)
             self.timer.start()
+            self.seen_timer = rumps.Timer(self.screen_watch, 1)     # the screen indicator: every second
+            self.seen_timer.start()
             self.refresh(None)
             if not (mcp_dir() / ".welcomed").exists():
                 (mcp_dir() / ".welcomed").write_text(VERSION)
@@ -727,6 +913,54 @@ def run_menu():
             self.b_access.state = perm["accessibility"]
             if not ip:
                 self.i_gateway.title += "  (Tailscale not connected)"
+
+        def screen_watch(self, _):
+            """Red dot in the menu bar while the agent has taken a screenshot in the last few seconds
+            or a live screen stream is running; a notification when a new viewing starts."""
+            try:
+                a = json.loads((logs_dir() / "screen-activity.json").read_text())
+            except Exception:
+                a = {}
+            now = time.time()
+            live = bool(a) and now - float(a.get("at", 0)) < SCREEN_INDICATOR_SECONDS
+            if live:
+                self.title = "\U0001F534 SCREEN"
+                self.i_seen.title = "\U0001F534 Screen being viewed: %s from %s (%s)" % (
+                    a.get("kind", "?"), a.get("ip", "?"), a.get("scope", "?"))
+                if now - self.seen_since > SCREEN_NOTIFY_GAP:
+                    rumps.notification(APP_NAME, "The agent is viewing your screen",
+                                       "%s from %s (%s). Menu: Screen and Remote Access Log." % (
+                                           a.get("kind", "?"), a.get("ip", "?"), a.get("scope", "?")))
+                self.seen_since = now
+            else:
+                if self.title:
+                    self.title = None
+                last = a.get("at")
+                self.i_seen.title = "Screen: not being viewed" + (
+                    "  (last: %s)" % time.strftime("%H:%M:%S", time.localtime(float(last))) if last else "")
+
+        def show_access_log(self, _):
+            show_access_log_window()
+
+        def rotate(self, _):
+            r = rumps.alert("Make a new token?",
+                            "The old token stops working right away: every agent that has it is locked out. "
+                            "The gateway, Remote Control and the Resolve bridge restart with the new one. "
+                            "Then use Copy Connection Details and give the new details only to the agent you trust.",
+                            ok="New Token", cancel="Cancel")
+            if r != 1:
+                return
+            was = {"gateway": bool(health(GATEWAY_PORT, 1)), "remote": bool(health(REMOTE_PORT, 1)),
+                   "studio": answering(STUDIO_PORT, 1)}
+            fp = rotate_token()
+            stop_port(REMOTE_PORT); stop_port(STUDIO_PORT); stop_port(GATEWAY_PORT)
+            for role in ("gateway", "studio", "remote"):
+                if was[role]:
+                    start(role)
+            log_token_event("ROTATED", "new fingerprint " + fp)
+            self.refresh(None)
+            rumps.alert("New token made", "The old token no longer works. New token fingerprint: %s\n\n"
+                        "Use Copy Connection Details to give it to your agent." % fp)
 
         def toggle_gateway(self, _):
             if health(GATEWAY_PORT, 1):
@@ -919,6 +1153,13 @@ def main():
             if pth not in sys.path:
                 sys.path.insert(0, pth)
         os.chdir(root)
+        try:
+            sport = int(argv[argv.index("--port") + 1]) if "--port" in argv else STUDIO_PORT
+            if "127.0.0.1" in argv:
+                import billet_listen
+                billet_listen.forward_tailnet(sport)
+        except Exception as exc:
+            print("Tailscale forwarder for the Resolve bridge did not start: %s" % exc, flush=True)
         sys.argv = [str(root / "src" / "server.py")] + argv[1:]
         import runpy
         runpy.run_path(str(root / "src" / "server.py"), run_name="__main__")
@@ -932,6 +1173,18 @@ def main():
         sys.exit(0 if passed == total else 1)
     if argv[:1] == ["--setup-adobe"]:
         print("\n".join(setup_adobe()))
+        return
+    if argv[:1] == ["--rotate-token"]:
+        fp = rotate_token()
+        log_token_event("ROTATED", "new fingerprint %s (command line)" % fp)
+        print("New token made and stored in the %s. Fingerprint: %s. Restart the app so the services use it."
+              % (token_store(), fp))
+        return
+    if argv[:1] == ["--token-info"]:
+        print("Token store: %s. Fingerprint: %s" % (token_store(), token_fingerprint()))
+        return
+    if argv[:1] == ["--access-log"]:
+        print(access_log_text())
         return
     if argv[:1] == ["--uninstall"]:
         print("\n".join(uninstall_everything(None)))

@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$(pwd)"
 SUITE="$(cd ../.. && pwd)"
-VERSION="0.8.0"
+VERSION="0.9.0"
 STUDIO_VER="5.14.48"   # davinci-resolve-mcp (MIT): the DaVinci Resolve bridge
 STUDIO_SHA512="OTsYONd98jLsgI9vn2IFLPSClp5OqaglM+A5QpPSxeRVc2Vm+fQ4o/Z4z0651l948CgE0zrGviRAAZtlvDktzw=="
 APP="Billet MCP Gateway"
@@ -44,6 +44,7 @@ mkdir -p "$STAGE"
 rsync -a --exclude '__pycache__' --exclude 'test_*.py' --exclude '*.ps1' --exclude '*.bat' \
       --exclude 'logs' --exclude 'jobs' --exclude 'activity.json' --exclude '\\tmp*' \
       --exclude 'bridges/virtual-display' --exclude 'bridges/luna/node_modules' \
+      --exclude '.npmrc' --exclude '.env' --exclude '.billet-mcp-token' --exclude '*.token' \
       "$SUITE/gateway/" "$STAGE/"
 test -f "$STAGE/billet_mcp_server.py" && test -f "$STAGE/remote/billet_remote_mac.py" && test -f "$STAGE/billet_platform.py"
 
@@ -176,6 +177,15 @@ PLIST="$BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :NSHumanReadableCopyright string 'Billet Audio Works'" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSAppleEventsUsageDescription string 'So the agent can run its After Effects and Photoshop jobs inside those apps when you ask it to.'" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'So the agent you connected over Tailscale can reach Billet MCP Gateway on this Mac.'" "$PLIST"
+
+# Nothing that can hold a credential ships in the app (0.9.0: the 0.8.0 app carried an npm .npmrc).
+LEAKS=$(find "$BUNDLE" \( -name '.npmrc' -o -name '.env' -o -name '.billet-mcp-token' -o -name '*.token' \
+        -o -name '.mcp-token' -o -name 'id_rsa*' -o -name '*.pem' -o -name '*.p12' \) -print)
+if [ -n "$LEAKS" ]; then echo "CREDENTIAL-STYLE FILES IN THE APP:"; echo "$LEAKS"; exit 1; fi
+if grep -rIlE '(_authToken|npm_[A-Za-z0-9]{36}|ghp_[A-Za-z0-9]{36}|github_pat_|sk-[A-Za-z0-9]{20,}|tskey-)' "$BUNDLE/Contents/Resources/gateway" 2>/dev/null; then
+  echo "TOKEN-LIKE TEXT IN THE SHIPPED GATEWAY FILES (above)"; exit 1
+fi
+echo "credential scan: clean"
 
 # Ad-hoc signature (free; Apple's paid Developer ID is what removes the 'unidentified developer' step).
 codesign --force --deep --sign - "$BUNDLE"

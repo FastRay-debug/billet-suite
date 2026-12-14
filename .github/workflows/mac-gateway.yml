@@ -11,7 +11,7 @@ permissions:
   contents: write
 env:
   APP: Billet MCP Gateway
-  VERSION: 0.8.0
+  VERSION: 0.9.0
 jobs:
   build-and-test:
     runs-on: macos-15
@@ -72,11 +72,23 @@ jobs:
           set +e
           N=out/menu-app.txt
           DMG="mac/gateway-app/dist/Billet-MCP-Gateway-$VERSION-Mac.dmg"
-          MNT=$(hdiutil attach -nobrowse -readonly "$DMG" | awk -F'\t' '/\/Volumes\//{print $NF}')
-          echo "DMG holds: $(ls "$MNT" | tr '\n' ',')" > $N
+          # A FRESH DOWNLOAD: mark the DMG the way Safari/Chrome do, so everything in it is quarantined.
+          QDMG=out/downloaded.dmg; cp "$DMG" "$QDMG"
+          xattr -w com.apple.quarantine "0083;$(printf %x $(date +%s));Safari;$(uuidgen)" "$QDMG"
+          MNT=$(hdiutil attach -nobrowse -readonly "$QDMG" | awk -F'\t' '/\/Volumes\//{print $NF}')
+          echo "DMG holds: $(ls -A "$MNT" | tr '\n' ',')" > $N
           cp -R "$MNT/$APP.app" /Applications/
           hdiutil detach -quiet "$MNT"
-          echo "Gatekeeper: $(spctl -a -vv "/Applications/$APP.app" 2>&1 | tr '\n' ' ')" >> $N
+          echo "quarantine on the copied app: $(xattr -p com.apple.quarantine "/Applications/$APP.app" 2>&1 | cut -c1-20)" >> $N
+          echo "Gatekeeper (quarantined download): $(spctl -a -vv -t exec "/Applications/$APP.app" 2>&1 | tr '\n' ' ')" >> $N
+          echo "credential-style files in the installed app: $(find "/Applications/$APP.app" \( -name .npmrc -o -name .env -o -name '*.pem' -o -name '.billet-mcp-token' \) | wc -l | tr -d ' ')" >> $N
+          # what a double-click does on a fresh download (ad-hoc signed: Gatekeeper is expected to stop it)
+          OQ=$(open "/Applications/$APP.app" 2>&1); sleep 6
+          echo "double-click on the quarantined app: open said '${OQ:-nothing}', app running: $(pgrep -f "/Applications/$APP.app/Contents/MacOS" | wc -l | tr -d ' ')" >> $N
+          screencapture -x out/0-quarantined-open.png
+          pkill -f "/Applications/$APP.app/Contents/MacOS" ; sleep 2
+          # the same as System Settings > Privacy & Security > Open Anyway: clear the quarantine, open again
+          xattr -dr com.apple.quarantine "/Applications/$APP.app"
           open -a "/Applications/$APP.app"
           for i in $(seq 1 40); do curl -sf http://127.0.0.1:8001/health >/dev/null && break; sleep 0.5; done
           echo "gateway after double-click: $(curl -s http://127.0.0.1:8001/health)" >> $N
@@ -94,8 +106,11 @@ jobs:
           sleep 2
           screencapture -x out/2-menu-open.png
           osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1
-          echo "token file: $(stat -f '%Sp' "$HOME/Library/Application Support/Billet Audio Works/MCP/.billet-mcp-token" 2>&1)" >> $N
-          TOKEN=$(cat "$HOME/Library/Application Support/Billet Audio Works/MCP/.billet-mcp-token")
+          echo "token: $("/Applications/$APP.app/Contents/MacOS/$APP" --token-info 2>&1); token file left behind: $([ -e "$HOME/Library/Application Support/Billet Audio Works/MCP/.billet-mcp-token" ] && echo YES || echo no)" >> $N
+          TOKEN=$(security find-generic-password -s com.billetaudioworks.mcpgateway.token -a billet-mcp-gateway -w 2>/dev/null || cat "$HOME/Library/Application Support/Billet Audio Works/MCP/.billet-mcp-token")
+          echo "::add-mask::$TOKEN"
+          # listeners: this Mac + Tailscale only (lsof shows * for every network)
+          for p in 8000 8001; do echo "port $p listens on: $(lsof -nP -iTCP:$p -sTCP:LISTEN | awk 'NR>1{print $9}' | sort -u | tr '\n' ' ')" >> $N; done
           # DaVinci Resolve bridge: started by the app on port 8000 with the same token
           for i in $(seq 1 120); do curl -s -o /dev/null http://127.0.0.1:8000/mcp && break; sleep 0.5; done
           echo "Resolve bridge without token: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/mcp -H 'Content-Type: application/json' -d '{}')" >> $N
@@ -114,13 +129,19 @@ jobs:
             call "$name" "$args" > "out/tool-$name.json"
             echo "$name: $(python3 mac/gateway-app/ci_summary.py "out/tool-$name.json" 2>&1 | head -c 700)" >> $N
           done
+          echo "port 8002 listened on (while on): see tool-remote_status; access log: $(grep -c . "$HOME/Library/Application Support/Billet Audio Works/MCP/logs/remote-audit.log" 2>/dev/null) lines, screenshot lines: $(grep -c SCREENSHOT "$HOME/Library/Application Support/Billet Audio Works/MCP/logs/remote-audit.log" 2>/dev/null)" >> $N
+          cp "$HOME/Library/Application Support/Billet Audio Works/MCP/logs/remote-audit.log" out/remote-audit.log 2>/dev/null
+          "/Applications/$APP.app/Contents/MacOS/$APP" --rotate-token >> $N 2>&1
+          NEW=$(security find-generic-password -s com.billetaudioworks.mcpgateway.token -a billet-mcp-gateway -w 2>/dev/null)
+          echo "::add-mask::$NEW"
+          echo "rotate: token changed: $([ -n "$NEW" ] && [ "$NEW" != "$TOKEN" ] && echo yes || echo NO)" >> $N
           SHOT=$(python3 -c "import json; print(json.load(open('out/tool-remote_screenshot.json')).get('saved',''))" 2>/dev/null)
           [ -n "$SHOT" ] && cp "$SHOT" out/3-remote-screenshot.jpg
           "/Applications/$APP.app/Contents/MacOS/$APP" --uninstall > out/uninstall.txt 2>&1
           pkill -f "/Applications/$APP.app/Contents/MacOS/$APP" ; sleep 2
           {
             echo "uninstall said: $(tr '\n' ';' < out/uninstall.txt)"
-            echo "after uninstall - port 8001 listening: $(lsof -nP -iTCP:8001 -sTCP:LISTEN -t | wc -l | tr -d ' '), port 8002: $(lsof -nP -iTCP:8002 -sTCP:LISTEN -t | wc -l | tr -d ' '), port 8000: $(lsof -nP -iTCP:8000 -sTCP:LISTEN -t | wc -l | tr -d ' '), Premiere panel: $([ -e "$HOME/Library/Application Support/Adobe/CEP/extensions/com.billetaudioworks.premiere" ] && echo STILL THERE || echo gone), MCP folder: $([ -e "$HOME/Library/Application Support/Billet Audio Works/MCP" ] && echo STILL THERE || echo gone), launch agent: $([ -e "$HOME/Library/LaunchAgents/com.billetaudioworks.mcpgateway.plist" ] && echo STILL THERE || echo gone), Billet processes: $(ps -axo command | grep -c "[B]illet MCP Gateway")"
+            echo "after uninstall - port 8001 listening: $(lsof -nP -iTCP:8001 -sTCP:LISTEN -t | wc -l | tr -d ' '), port 8002: $(lsof -nP -iTCP:8002 -sTCP:LISTEN -t | wc -l | tr -d ' '), port 8000: $(lsof -nP -iTCP:8000 -sTCP:LISTEN -t | wc -l | tr -d ' '), Premiere panel: $([ -e "$HOME/Library/Application Support/Adobe/CEP/extensions/com.billetaudioworks.premiere" ] && echo STILL THERE || echo gone), MCP folder: $([ -e "$HOME/Library/Application Support/Billet Audio Works/MCP" ] && echo STILL THERE || echo gone), launch agent: $([ -e "$HOME/Library/LaunchAgents/com.billetaudioworks.mcpgateway.plist" ] && echo STILL THERE || echo gone), Billet processes: $(ps -axo command | grep -c "[B]illet MCP Gateway"), Keychain token: $(security find-generic-password -s com.billetaudioworks.mcpgateway.token -a billet-mcp-gateway >/dev/null 2>&1 && echo STILL THERE || echo gone)"
           } >> $N
           echo "::notice title=menu-bar app, tools, uninstall::$(tr '\n' '|' < $N)"
           exit 0

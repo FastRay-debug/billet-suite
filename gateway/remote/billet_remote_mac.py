@@ -116,8 +116,12 @@ def _to_points(x, y):
 
 
 # ---------------------------------------------------------------- screen
-def screenshot_jpeg():
-    """(bytes, None) or (None, plain reason). Main display, full resolution."""
+def screenshot_jpeg(keep=None):
+    """(bytes, None) or (None, plain reason). Main display, full resolution.
+    keep: None = the whole screen (the owner allowed it). Otherwise a function(label) -> bool:
+    only windows it accepts stay visible, everything else (other apps, desktop, menu bar,
+    notifications) is painted black. The picture keeps full-screen size, so click
+    coordinates still mean the same pixels."""
     if not AVAILABLE:
         return None, WHY_NOT
     if not permissions()["screen_recording"]:
@@ -130,6 +134,11 @@ def screenshot_jpeg():
         data = open(path, "rb").read() if os.path.isfile(path) else b""
         if r.returncode != 0 or len(data) < 500:
             return None, "screenshot failed: %s" % ((r.stderr or r.stdout or "no picture").strip()[:300])
+        if keep is not None:
+            masked, err = mask_to_windows(data, keep)
+            if err:
+                return None, "screenshot withheld: could not hide the windows outside the allowed list (%s)" % err
+            return masked, None
         return data, None
     except Exception as exc:
         return None, "screenshot failed: %s" % exc
@@ -138,6 +147,49 @@ def screenshot_jpeg():
             os.unlink(path)
         except OSError:
             pass
+
+
+def mask_to_windows(jpeg, keep):
+    """Black out every part of the screenshot that is not an allowed window (front-most wins).
+    Returns (jpeg_bytes, None) or (None, reason). Fails closed: no picture rather than too much."""
+    try:
+        from Foundation import NSData, NSMutableData
+        data = NSData.dataWithBytes_length_(jpeg, len(jpeg))
+        src = Quartz.CGImageSourceCreateWithData(data, None)
+        img = Quartz.CGImageSourceCreateImageAtIndex(src, 0, None)
+        w, h = Quartz.CGImageGetWidth(img), Quartz.CGImageGetHeight(img)
+        pts = Quartz.CGDisplayBounds(_main_display())
+        s = float(w) / float(pts.size.width) if pts.size.width else 1.0
+        ctx = Quartz.CGBitmapContextCreate(None, w, h, 8, 0, Quartz.CGColorSpaceCreateDeviceRGB(),
+                                           Quartz.kCGImageAlphaPremultipliedLast)
+        full = Quartz.CGRectMake(0, 0, w, h)
+        Quartz.CGContextSetRGBFillColor(ctx, 0, 0, 0, 1)
+        Quartz.CGContextFillRect(ctx, full)
+        shown = 0
+        for win in reversed(list(_window_list())):          # back to front: front windows paint last
+            if float(win.get(Quartz.kCGWindowAlpha, 1.0) or 0) <= 0.01:
+                continue
+            b = win.get(Quartz.kCGWindowBounds) or {}
+            x, y = float(b.get("X", 0)) * s, float(b.get("Y", 0)) * s
+            ww, wh = float(b.get("Width", 0)) * s, float(b.get("Height", 0)) * s
+            r = Quartz.CGRectMake(x, h - y - wh, ww, wh)        # Quartz counts y from the bottom
+            if keep(_label(win)):
+                Quartz.CGContextSaveGState(ctx)
+                Quartz.CGContextClipToRect(ctx, r)
+                Quartz.CGContextDrawImage(ctx, full, img)
+                Quartz.CGContextRestoreGState(ctx)
+                shown += 1
+            else:
+                Quartz.CGContextFillRect(ctx, r)
+        out = Quartz.CGBitmapContextCreateImage(ctx)
+        buf = NSMutableData.data()
+        dest = Quartz.CGImageDestinationCreateWithData(buf, "public.jpeg", 1, None)
+        Quartz.CGImageDestinationAddImage(dest, out, {Quartz.kCGImageDestinationLossyCompressionQuality: 0.8})
+        if not Quartz.CGImageDestinationFinalize(dest):
+            return None, "JPEG encode failed"
+        return bytes(buf), None
+    except Exception as exc:
+        return None, str(exc)[:200]
 
 
 # ---------------------------------------------------------------- windows

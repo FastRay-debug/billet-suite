@@ -564,7 +564,7 @@ check("billet_write_file refuses a .. traversal out of the allowlist",
 _res7 = srv.call_tool(_wcfg, "billet_activity", {})
 check("billet_activity returns busy/jobs/recent structure",
       _res7.get("ok") is True and "busy" in _res7 and "jobs" in _res7
-      and "recent" in _res7 and _res7.get("version") == "0.8.0",
+      and "recent" in _res7 and _res7.get("version") == "0.9.0",
       str(_res7)[:200])
 _jid = srv._activity_start("ollama_chat", "Asking local AI (test)")
 _snap = srv._activity_snapshot()

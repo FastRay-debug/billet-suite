@@ -90,7 +90,7 @@ except Exception:                 # Remote Control copied on its own, without th
 ON_MAC = bool(BP and BP.IS_MAC)
 if ON_MAC:
     import billet_remote_mac as MAC
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 DEFAULT_PORT = 8002
 DEFAULT_FPS = 2
 MAX_FPS = 5
@@ -370,6 +370,16 @@ class RemoteServer:
         except Exception:
             pass
 
+    def screen_seen(self, client_ip, kind):
+        """Tell the menu-bar app the screen is being looked at right now (it shows a red indicator
+        while this is fresh). Who, what kind, when - never a picture, never a token."""
+        try:
+            (log_dir() / "screen-activity.json").write_text(json.dumps({
+                "at": time.time(), "ip": client_ip, "kind": kind,
+                "scope": "whole screen" if remote_anywhere() else "allowed windows only"}))
+        except Exception:
+            pass
+
     def check_rate_limit(self):
         now = time.time()
         with self._lock:
@@ -389,13 +399,16 @@ class RemoteServer:
         """Return JPEG bytes, or (None, error). Windows or Mac, honest 503 elsewhere."""
         if ON_MAC:
             now = time.time()
-            if now - self._screen_cache["at"] < SCREEN_CACHE_SECONDS:
+            whole = remote_anywhere()
+            if now - self._screen_cache["at"] < SCREEN_CACHE_SECONDS and self._screen_cache.get("whole") == whole:
                 return self._screen_cache["bytes"], None
-            data, err = MAC.screenshot_jpeg()
+            # 0.9.0: the picture follows the same scope as clicks and keys. Unless the owner allowed
+            # the whole screen, only the allowed windows are visible; the rest is black.
+            data, err = MAC.screenshot_jpeg(None if whole else in_scope)
             self._screen_error = err
             if err:
                 return None, err
-            self._screen_cache = {"at": now, "bytes": data}
+            self._screen_cache = {"at": now, "bytes": data, "whole": whole}
             return data, None
         if os.name != "nt":
             return None, ("screenshot needs Windows - this server is "
@@ -577,9 +590,14 @@ class Handler(BaseHTTPRequestHandler):
             if not self._check_auth():
                 return
             data, err = self.remote.capture_screenshot()
+            ip = self._client_ip()
+            self.remote.audit(ip, "SCREENSHOT" if not err else "SCREENSHOT-FAILED",
+                              ("whole screen" if remote_anywhere() else "allowed windows only")
+                              + ("" if not err else " - " + str(err)[:120]))
             if err:
                 self._send_json(503, {"ok": False, "error": err})
                 return
+            self.remote.screen_seen(ip, "screenshot")
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")
             self.send_header("Content-Length", str(len(data)))
@@ -609,12 +627,17 @@ class Handler(BaseHTTPRequestHandler):
         if err:
             self._send_json(503, {"ok": False, "error": err})
             return
+        ip = self._client_ip()
+        self.remote.audit(ip, "STREAM-START", "fps=%g %s" % (fps, "whole screen" if remote_anywhere()
+                                                          else "allowed windows only"))
         self.send_response(200)
         self.send_header("Content-Type",
                          "multipart/x-mixed-replace; boundary=" + boundary)
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         pending = first
+        frames = 0
+        started = time.time()
         try:
             while True:
                 if pending is None:
@@ -630,11 +653,14 @@ class Handler(BaseHTTPRequestHandler):
                         ).encode() + data + b"\r\n"
                 self.wfile.write(part)
                 self.wfile.flush()
+                frames += 1
+                self.remote.screen_seen(ip, "live stream")
                 time.sleep(interval)
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception:
             pass
+        self.remote.audit(ip, "STREAM-END", "%d frames, %ds" % (frames, int(time.time() - started)))
 
     def do_POST(self):
         if not self._check_client():
@@ -673,7 +699,9 @@ class Handler(BaseHTTPRequestHandler):
                                   "scope_mode": ("WHOLE SCREEN: the owner turned on "
                                                  "allow_remote_anywhere, so clicks, keys and "
                                                  "typing work in any window") if remote_anywhere()
-                                  else "listed windows only (enforced)",
+                                  else ("listed windows only (enforced); on a Mac the screenshot shows "
+                                        "only those windows too, the rest is black" if ON_MAC
+                                        else "listed windows only (enforced)"),
                                   "remote_state": read_remote_state(),
                                   "on_off": {"default": "off",
                                              "fast": ("the Billet menu (menu bar)" if ON_MAC else
@@ -818,7 +846,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--host", default="tailnet" if ON_MAC else "0.0.0.0")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--by", default="Fast",
                     help="who turned it on: Fast or Muse")
@@ -848,7 +876,11 @@ def main():
                          else "listed windows only, enforced: " + ", ".join(WINDOW_SCOPE)), flush=True)
     print("Screen: GET /screen.jpg, stream: GET /screen.mjpeg?fps=2 "
           "(near-live stills, 1-5 fps, not true video).", flush=True)
-    ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
+    if args.host == "tailnet":
+        import billet_listen
+        billet_listen.serve(Handler, args.port, args.host)
+    else:
+        ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
 
 
 if __name__ == "__main__":

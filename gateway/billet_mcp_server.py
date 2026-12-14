@@ -87,7 +87,7 @@ DEFAULT_CONFIG = HERE / "billet_mcp_config.json"
 # Where the gateway writes (jobs, logs, activity). Next to itself on the tower;
 # in ~/Library/Application Support/Billet Audio Works/MCP on a Mac (the app is read-only).
 DATA = BP.data_dir(HERE)
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 
 # Official download links — used whenever an app is NOT found, so the
 # installer / gateway / tray can say where to get it instead of failing
@@ -3537,7 +3537,7 @@ def _remote_start_mac(cfg):
     logs = DATA / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     port = cfg.get("remote", {}).get("port", 8002)
-    argv = BP.child_command("remote") + ["--host", "0.0.0.0", "--port", str(port), "--by", "Muse", "--via", "gateway"]
+    argv = BP.child_command("remote") + ["--host", "tailnet", "--port", str(port), "--by", "Muse", "--via", "gateway"]
     try:
         with open(logs / "remote-server-out.log", "ab") as out, open(logs / "remote-server-err.log", "ab") as err:
             subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
@@ -4388,13 +4388,18 @@ def main():
     print("Agent control level: " + control_summary(cfg), flush=True)
     print("Allowed networks: " + ", ".join(
         g.get("allowed_networks") or DEFAULT_ALLOWED_NETWORKS), flush=True)
-    host = args.host or g.get("host", "0.0.0.0")
+    # Mac (0.9.0): localhost + this Mac's Tailscale addresses only, never every network.
+    host = args.host or ("tailnet" if sys.platform == "darwin" else g.get("host", "0.0.0.0"))
     port = args.port or g.get("port", 8001)
     print(f"Billet MCP Gateway {VERSION} — http://{host}:{port}/mcp", flush=True)
     print(f"Token source: {source} (never printed in full)", flush=True)
     print(f"Token fingerprint: {hashlib.sha256(token.encode()).hexdigest()[:12]}",
           flush=True)
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    if host == "tailnet":
+        import billet_listen
+        billet_listen.serve(Handler, port, host)
+    else:
+        ThreadingHTTPServer((host, port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
