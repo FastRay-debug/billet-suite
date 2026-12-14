@@ -107,7 +107,13 @@ jobs:
             if (-not $sv.picks.PSObject.Properties.Count -or -not $sv.notes.PSObject.Properties.Count) { $fail = $true }
             # editing tools run as background jobs
             $enc2 = '"' + $clip + '"'
-            foreach ($j in @(@("/api/export", '{"p":' + $enc2 + ',"in":0,"out":2}'), @("/api/export", '{"p":' + $enc2 + ',"in":0,"out":2,"vertical":true}'), @("/api/still", '{"p":' + $enc2 + ',"t":1}'), @("/api/resolve", '{"name":"CI","items":[{"p":' + $enc2 + ',"in":0,"out":2,"note":"hi"}]}'), @("/api/pack", '{"name":"CI pack","paths":[' + $enc2 + '],"clips":true}'))) {
+            $calls = @(
+              [pscustomobject]@{ u = "/api/export"; b = '{"p":' + $enc2 + ',"in":0,"out":2}' },
+              [pscustomobject]@{ u = "/api/export"; b = '{"p":' + $enc2 + ',"in":0,"out":2,"vertical":true}' },
+              [pscustomobject]@{ u = "/api/still"; b = '{"p":' + $enc2 + ',"t":1}' },
+              [pscustomobject]@{ u = "/api/resolve"; b = '{"name":"CI","items":[{"p":' + $enc2 + ',"in":0,"out":2,"note":"hi"}]}' },
+              [pscustomobject]@{ u = "/api/pack"; b = '{"name":"CI pack","paths":[' + $enc2 + '],"clips":true}' })
+            foreach ($c in $calls) { try { Invoke-WebRequest "$u$($c.u)" -Method POST -Body $c.b -UseBasicParsing | Out-Null } catch { N "start $($c.u) failed: $_ body $($c.b)"; $fail = $true } }
               Invoke-WebRequest "$u$($j[0])" -Method POST -Body $j[1] -UseBasicParsing | Out-Null }
             Start-Sleep 25
             $jobs = (Invoke-WebRequest "$u/api/jobs" -Method POST -Body '{}' -UseBasicParsing).Content | ConvertFrom-Json
