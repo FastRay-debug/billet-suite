@@ -22,6 +22,19 @@ if ! xcode-select -p >/dev/null 2>&1; then
   read -r -p "Press Return to close." _; exit 1
 fi
 
+# 1b. python.org Python 3.12 (universal) - installed here, in the open, so the password prompt shows
+PY="/Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12"
+if [ ! -x "$PY" ]; then
+  say "Installing python.org Python 3.12.10 (signed by the Python Software Foundation)..."
+  PKG="$KIT/python-3.12.10-macos11.pkg"
+  curl -fsSL -o "$PKG" "https://www.python.org/ftp/python/3.12.10/python-3.12.10-macos11.pkg" || { say "Download failed - check the internet."; read -r -p "Press Return." _; exit 1; }
+  if ! pkgutil --check-signature "$PKG" | grep -q "Developer ID Installer: Python Software Foundation"; then
+    say "The Python installer is NOT signed by the Python Software Foundation - stopping."; read -r -p "Press Return." _; exit 1
+  fi
+  say "Your Mac password is needed once to install it (nothing shows while you type):"
+  sudo installer -pkg "$PKG" -target / || { say "Python install failed."; read -r -p "Press Return." _; exit 1; }
+fi
+
 # 2. Build (the same script the GitHub Mac machines run)
 say "STEP 1 of 4 - building (10-15 min)..."
 if ! bash "$KIT/mac/gateway-app/build_mac.sh" > "$KIT/build.log" 2>&1; then
