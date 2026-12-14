@@ -21,7 +21,11 @@
   .chip { padding:4px 10px; border-radius:999px; font-size:12px; }
   .stat { color:var(--dim); font-size:12px; margin-top:8px; }
   main { padding:16px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(var(--cw, 220px), 1fr)); gap:12px; }
+  .zoomer { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:12px; } .zoomer input { width:110px; accent-color:var(--accent); }
+  .vz { width:100%; overflow:hidden; display:flex; justify-content:center; touch-action:none; position:relative; }
+  .vz video { transform-origin:0 0; will-change:transform; }
+  .zl { font:12px Consolas, monospace; color:var(--dim); min-width:40px; text-align:center; cursor:pointer; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:pointer; position:relative; transition:transform .12s, border-color .12s; }
   .card:hover { transform:translateY(-2px); border-color:var(--accent); }
   .card img, .card .noimg { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#000; }
@@ -76,6 +80,16 @@
   .who .tag { background:var(--accent); color:#111; border-radius:999px; padding:3px 10px; font-size:12.5px; font-weight:600; }
   .who .tag b { cursor:pointer; margin-left:6px; }
   .who .lbl { color:var(--dim); font-size:12px; }
+  .hist { position:fixed; right:16px; top:70px; width:420px; max-height:70vh; overflow:auto; background:var(--panel); border:1px solid var(--accent); border-radius:10px; z-index:30; display:none; box-shadow:0 10px 40px #000a; }
+  .hist.open { display:block; }
+  .hist .hhead { position:sticky; top:0; background:var(--panel); padding:10px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .hist .hhead span { flex-basis:100%; color:var(--dim); font-size:11.5px; order:9; }
+  .hist .hhead b { flex:1; }
+  .hist .hl { padding:8px 12px; border-bottom:1px solid var(--line); cursor:pointer; font-size:12.5px; display:flex; gap:8px; }
+  .hist .hl:hover { background:#20232c; } .hist .hl i { color:var(--dim); font-style:normal; white-space:nowrap; }
+  .hist .hl.redo { opacity:.45; }
+  .card.gone { opacity:.55; } .card .restore { position:absolute; bottom:52px; left:8px; }
+  .toast a { color:#111; font-weight:800; text-decoration:underline; cursor:pointer; margin-left:8px; }
   .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:#111; padding:8px 14px; border-radius:8px; font-weight:600; display:none; z-index:20; }
   kbd { background:#222; border:1px solid #444; border-radius:4px; padding:0 5px; font-size:11px; }
 </style>
@@ -93,14 +107,19 @@
     </select>
     <select id="sort">
       <option value="new">Newest first</option><option value="old">Oldest first</option>
-      <option value="long">Longest first</option><option value="folder">By folder</option><option value="name">By name</option>
+      <option value="long">Longest first</option><option value="folder">By folder</option><option value="place">By place</option><option value="name">By name</option>
     </select>
+    <span class="zoomer" title="Picture size (Ctrl + mouse wheel or pinch over the clips)">🔍<input id="gz" type="range" min="120" max="520" step="10"></span>
     <button id="viewBtn" title="Switch between clips and folders (F)">Folders view</button>
     <button id="picksBtn" title="Show only your picks (P)">★ Picks (<span id="pc">0</span>)</button>
     <select id="person"><option value="">All people</option></select>
+    <select id="place"><option value="">All places</option></select>
     <select id="thing"><option value="">Pets &amp; rides</option></select>
     <button id="peopleBtn" title="See and name the faces found in your footage">👤 Name people</button>
     <button id="exportBtn" title="Download your picks as a list">Export picks</button>
+    <button id="removedBtn" title="Clips you removed from the library – nothing is ever deleted from your drives">🗑 Removed (<span id="rc">0</span>)</button>
+    <button id="adultBtn" title="Adult clips: hidden from the library and from shared copies">🔞 Hidden (<span id="ac">0</span>)</button>
+    <button id="histBtn" title="Every change you made – undo any of them (Ctrl+Z / Ctrl+Y)">↶ History</button>
     <button id="rebuildBtn" style="display:none" title="Re-read the scan and rebuild the catalogue">⟳ Rebuild</button>
     <button id="shareBtn" title="Save your picks, notes and people names to a file that travels with the Finder">Save for sharing</button>
   </div>
@@ -126,21 +145,28 @@
         <select id="bookSel">
           <option>Life story</option><option>Racing &amp; studio book</option><option>Umi &amp; Kyo storybook</option><option>Coloring book</option><option>Promo clips</option>
         </select>
+        <button id="adultMark" title="Hide as adult content (H). Undo any time.">🔞 Mark as adult</button>
+        <button id="removeBtn" title="Hide this clip from the library. The file stays on your drive; undo any time.">🗑 Remove from library</button>
         <button id="closeBtn">Close (Esc)</button>
       </div>
       <div class="kv" id="mKv"></div>
       <div class="who" id="mWho"></div>
+      <div class="who" id="mPlace"></div>
+      <datalist id="placeList"></datalist>
       <datalist id="nameList"></datalist>
       <textarea id="noteBox" placeholder="Notes for this clip (who's in it, the story, which chapter)… saved automatically"></textarea>
-      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>Space</kbd> play/pause, <kbd>J</kbd> <kbd>L</kbd> back/forward 10 s, <kbd>←</kbd> <kbd>→</kbd> previous/next clip, <kbd>S</kbd> pick, <kbd>Esc</kbd> close.</div>
+      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>Space</kbd> play/pause, <kbd>J</kbd> <kbd>L</kbd> back/forward 10 s, <kbd>←</kbd> <kbd>→</kbd> previous/next clip, <kbd>S</kbd> pick, <kbd>Del</kbd> remove from library (file kept), <kbd>H</kbd> hide as adult, <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom (or wheel / pinch on the picture, drag to move), <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Esc</kbd> close.</div>
     </div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="hist" id="hist"><div class="hhead"><b>History</b><span>Click a line to undo back to just before it. Files on your drives are never deleted.</span>
+  <button id="undoBtn">↶ Undo</button><button id="redoBtn">↷ Redo</button><button id="histClose">✕</button></div><div id="histList"></div></div>
 <script src="app.js" onerror="0"></script>
 <script src="saved.js" onerror="0"></script>
 <script src="finder_data.js"></script>
 <script src="people.js" onerror="0"></script>
+<script src="places.js" onerror="0"></script>
 <script src="my_picks.js" onerror="0"></script>
 <script>
 (function () {
@@ -155,23 +181,31 @@
   // This browser's own saves win once it has any; a fresh browser (Lala's) starts from the shared my_picks.js.
   const APP = window.APP || null;                 // set when running inside the Windows app
   const AS = window.APP_SAVED || null;            // the app's saved.json
-  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names", ff_tags: "tags" };
+  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names", ff_tags: "tags", ff_removed: "removed", ff_adult: "adult", ff_places: "places" };
   const mine = (k, saved) => {
     if (APP) return Object.assign({}, AS ? (AS[AKEY[k]] || {}) : (saved || {}));
     try { if (localStorage.getItem(k) !== null) return store.get(k, {}); } catch (e) {} return Object.assign({}, saved || {}); };
   let saveT;
   if (APP) { const s0 = store.set; store.set = (k, v) => { if (!AKEY[k]) return s0(k, v); clearTimeout(saveT);
-    saveT = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify({ picks, notes, names, tags }) }).catch(() => toast("Could not save – is Footage Finder still open?")), 300); }; }
+    saveT = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM }) }).catch(() => toast("Could not save – is Footage Finder still open?")), 300); }; }
   let picks = mine("ff_picks", SAVED.picks);          // path -> book
   let notes = mine("ff_notes", SAVED.notes);          // path -> text
   let names = mine("ff_people_names", SAVED.names);   // face group id -> name
+  let adultM = mine("ff_adult", SAVED.adult);         // path -> true (you marked adult) / false (you said it's fine)
+  const AUTO_ADULT = window.CLIP_ADULT || {};          // path -> score, from the Footage Faces scan
+  const isAdult = p => p in adultM ? !!adultM[p] : !!AUTO_ADULT[p];
+  let moved = {};                                      // path -> new path (files moved to the hidden folder, app only)
+  let removed = mine("ff_removed", SAVED.removed);
+  const GPS = window.CLIP_PLACES || {};                // path -> {place, lat, lon} from the clip's own GPS
+  let placesM = mine("ff_places", SAVED.places);      // path -> place you typed (wins over GPS)
+  const placeOf = p => placesM[p] || (GPS[p] && GPS[p].place) || "";    // path -> {at} : hidden from the library, file untouched
   let tags = mine("ff_tags", SAVED.tags);             // path -> [names] added by hand (no face found, back of the head, pets...)
   const GROUPS = window.FACE_GROUPS || [];   // [{id, clips, crops:[...]}]
   const CF = window.CLIP_FACES || {};        // path -> [group ids]
   const CT = window.CLIP_THINGS || {};       // path -> ["Dog", "Motorcycle", ...]
   const who = r => [...new Set((CF[r[0]] || []).map(g => names[g]).filter(Boolean).concat(tags[r[0]] || []))];
   const allNames = () => [...new Set(Object.values(names).concat(...Object.values(tags)))].filter(Boolean).sort((a, b) => a.localeCompare(b));
-  const S = { q: "", drive: "", folder: "", len: 0, sort: "new", year: "", view: "clips", picksOnly: false, person: "", thing: "" };
+  const S = { q: "", drive: "", folder: "", len: 0, sort: "new", year: "", view: "clips", picksOnly: false, person: "", thing: "", place: "" };
   let list = [], shown = 0, current = -1;
   const PAGE = 120;
 
@@ -180,7 +214,7 @@
   const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(0) + " MB";
   const fileUrl = p => window.APP ? "/video?p=" + encodeURIComponent(p) : "file:///" + p.replace(/\\/g, "/").split("/").map((x, i) => i === 0 ? x : encodeURIComponent(x)).join("/");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const hayOf = r => (r[0] + " " + r[9] + " " + (notes[r[0]] || "") + " " + who(r).join(" ") + " " + (CT[r[0]] || []).join(" ")).toLowerCase();
+  const hayOf = r => (r[0] + " " + r[9] + " " + (notes[r[0]] || "") + " " + who(r).join(" ") + " " + (CT[r[0]] || []).join(" ") + " " + placeOf(r[0])).toLowerCase();
   let hay = C.map(hayOf);
   function fillPeople() {
     const n = {}; C.forEach(r => who(r).forEach(x => n[x] = (n[x] || 0) + 1));
@@ -207,26 +241,37 @@
       if (S.folder && (r[1] + ":" + top(r)) !== S.folder) continue;
       if (S.year && r[9] !== S.year) continue;
       if (S.len && r[6] < S.len) continue;
+      if (S.view === "adult") { if (!isAdult(r[0])) continue; }
+      else if (isAdult(r[0])) continue;
+      else if (S.view === "removed" ? !removed[r[0]] : removed[r[0]]) continue;
       if (S.picksOnly && !picks[r[0]]) continue;
       if (S.person && !who(r).includes(S.person)) continue;
       if (S.thing && !(CT[r[0]] || []).includes(S.thing)) continue;
+      if (S.place && placeOf(r[0]) !== S.place) continue;
       if (words.length && !words.every(w => hay[i].includes(w))) continue;
       list.push(i);
     }
     const by = { new: (a, b) => C[b][5].localeCompare(C[a][5]), old: (a, b) => C[a][5].localeCompare(C[b][5]), long: (a, b) => C[b][6] - C[a][6],
-                 folder: (a, b) => (C[a][2] + C[a][3]).localeCompare(C[b][2] + C[b][3]), name: (a, b) => C[a][3].localeCompare(C[b][3]) };
+                 folder: (a, b) => (C[a][2] + C[a][3]).localeCompare(C[b][2] + C[b][3]),
+                 place: (a, b) => (placeOf(C[a][0]) || "~").localeCompare(placeOf(C[b][0]) || "~") || C[a][5].localeCompare(C[b][5]), name: (a, b) => C[a][3].localeCompare(C[b][3]) };
     list.sort(by[S.sort]);
     const hrs = list.reduce((t, i) => t + C[i][6], 0) / 3600;
     $("stat").textContent = `${list.length.toLocaleString()} of ${C.length.toLocaleString()} clips · ${hrs.toFixed(0)} hours of footage · index built ${window.BUILT || "?"} · duplicates folded in`;
     $("grid").innerHTML = ""; shown = 0;
+    $("rc").textContent = Object.keys(removed).length; $("ac").textContent = C.filter(r => isAdult(r[0])).length;
+    if (S.view === "adult") { const nm = list.filter(i => moved[C[i][0]]).length;
+      $("stat").innerHTML = `${list.length} adult clip${list.length === 1 ? "" : "s"} hidden from the library and from shared copies${nm ? ` · ${nm} moved to the hidden folder` : ""}. ` +
+        (APP ? `<button id="moveBtn">Move these files to the hidden folder</button> <button id="unmoveBtn">↶ Undo last move</button>` : "") + ` Open a clip and click "Not adult" to bring it back.`;
+      if (APP) { $("moveBtn").onclick = moveFiles; $("unmoveBtn").onclick = unmoveFiles; } }
+    if (S.view === "removed") $("stat").textContent = `${list.length} removed clip${list.length === 1 ? "" : "s"} – still on your drives. Open one and click Restore, or use History to undo.`;
     if (S.view === "people") renderPeople(); else if (S.view === "folders") renderFolders(); else { $("grid").className = "grid"; more(); }
   }
 
   function card(i) {
     const r = C[i];
     const img = r[7] ? `<img loading="lazy" src="thumbs/${r[7]}" alt="" onerror="this.outerHTML='<div class=noimg>no picture</div>'">` : `<div class="noimg">no picture</div>`;
-    return `<div class="card" data-i="${i}">${img}<span class="len">${fmtLen(r[6])}</span>${picks[r[0]] ? '<span class="star">★</span>' : ""}
-      <div class="meta"><div class="name" title="${esc(r[3])}">${esc(r[3])}</div><div class="sub" title="${esc(r[2])}">${who(r).length ? "👤 " + esc(who(r).join(", ")) + " · " : ""}${esc(r[1] + ": " + r[2])} · ${r[5]}</div></div></div>`;
+    return `<div class="card${removed[r[0]] ? " gone" : ""}" data-i="${i}">${img}<span class="len">${fmtLen(r[6])}</span>${picks[r[0]] ? '<span class="star">★</span>' : ""}
+      <div class="meta"><div class="name" title="${esc(r[3])}">${esc(r[3])}</div><div class="sub" title="${esc(r[2])}">${who(r).length ? "👤 " + esc(who(r).join(", ")) + " · " : ""}${placeOf(r[0]) ? "📍 " + esc(placeOf(r[0])) + " · " : ""}${esc(r[1] + ": " + r[2])} · ${r[5]}</div></div></div>`;
   }
   function more() {
     if (shown >= list.length) { $("more").textContent = list.length ? "That's everything." : "No clips match. Try fewer words."; return; }
@@ -258,7 +303,7 @@
     $("more").textContent = `${GROUPS.length} face groups found, ${named} named. Same name on two groups = same person. Leave blank to skip. Click the faces to see their clips.`;
   }
   $("grid").addEventListener("change", e => { const g = e.target.dataset && e.target.dataset.g; if (!g || e.target.tagName !== "INPUT") return;
-    const v = e.target.value.trim(); if (v) names[g] = v; else delete names[g]; store.set("ff_people_names", names);
+    const v = e.target.value.trim(); nextLabel = v ? `Named face group ${g}: ${v}` : `Cleared name of face group ${g}`; if (v) names[g] = v; else delete names[g]; store.set("ff_people_names", names);
     e.target.closest(".face").classList.toggle("named", !!v); hay = C.map(hayOf); fillPeople(); toast(v ? "Named: " + v : "Name removed"); });
   $("grid").onclick = e => {
     const fg = e.target.closest(".crops");
@@ -279,7 +324,7 @@
         $("mKv").innerHTML = (who(r).length ? `👤 <b>${esc(who(r).join(", "))}</b> · ` : "") + `<b>${fmtLen(r[6])}</b> long · <b>${fmtSize(r[4])}</b> · file date <b>${r[5]}</b> · year <b>${r[9]}</b> · ${r[1]}: drive` + (r[8] ? ` · <b>${r[8]}</b> duplicate cop${r[8] > 1 ? "ies" : "y"} elsewhere` : "");
     $("pickBtn").textContent = picks[r[0]] ? "★ Picked: " + picks[r[0]] + " (click to remove)" : "☆ Pick for a book";
     $("noteBox").value = notes[r[0]] || "";
-    drawWho(r);
+    drawWho(r); drawPlace(r); setRemoveBtn(r); setAdultBtn(r);
     $("modal").classList.add("open");
     play(r);
   }
@@ -296,13 +341,13 @@
   const refreshNames = () => { hay = C.map(hayOf); fillPeople(); const r = C[list[current]]; const el = $("grid").querySelector(`.card[data-i="${list[current]}"]`); if (el) el.outerHTML = card(list[current]); };
   $("mWho").addEventListener("change", e => {
     const r = C[list[current]]; const t = e.target;
-    if (t.dataset.g !== undefined) { const v = t.value.trim(); if (v) names[t.dataset.g] = v; else delete names[t.dataset.g];
+    if (t.dataset.g !== undefined) { const v = t.value.trim(); nextLabel = v ? `Named face group ${t.dataset.g}: ${v}` : `Cleared name of face group ${t.dataset.g}`; if (v) names[t.dataset.g] = v; else delete names[t.dataset.g];
       store.set("ff_people_names", names); toast(v ? `Named everywhere: ${v}` : "Name removed"); refreshNames(); drawWho(r); }
-    else if (t.id === "addWho") { const v = t.value.trim(); if (!v) return; const L = tags[r[0]] = tags[r[0]] || [];
+    else if (t.id === "addWho") { const v = t.value.trim(); if (!v) return; nextLabel = `Tagged ${v} in ${r[3]}`; const L = tags[r[0]] = tags[r[0]] || [];
       if (!L.includes(v)) L.push(v); store.set("ff_tags", tags); toast("Added: " + v); refreshNames(); drawWho(r); setTimeout(() => $("addWho") && $("addWho").focus(), 0); }
   });
   $("mWho").addEventListener("click", e => { const x = e.target.dataset && e.target.dataset.x; if (!x) return; const r = C[list[current]];
-    tags[r[0]] = (tags[r[0]] || []).filter(n => n !== x); if (!tags[r[0]].length) delete tags[r[0]]; store.set("ff_tags", tags); refreshNames(); drawWho(r); });
+    nextLabel = `Untagged ${x} from ${r[3]}`; tags[r[0]] = (tags[r[0]] || []).filter(n => n !== x); if (!tags[r[0]].length) delete tags[r[0]]; store.set("ff_tags", tags); refreshNames(); drawWho(r); });
   function close() { stopPlayer(); $("media").innerHTML = ""; $("modal").classList.remove("open"); }
   $("closeBtn").onclick = close;
   $("modal").onclick = e => { if (e.target === $("modal")) close(); };
@@ -316,10 +361,11 @@
   function play(r) {
     stopPlayer();
     const poster = r[7] ? `thumbs/${r[7]}` : "";
-    $("media").innerHTML = `<div class="player"><video autoplay playsinline ${poster ? `poster="${poster}"` : ""}></video>
+    $("media").innerHTML = `<div class="player"><div class="vz" id="vz"><video autoplay playsinline ${poster ? `poster="${poster}"` : ""}></video></div>
       <div class="bar"><button id="pp" title="Play / pause (space)">❚❚</button><span class="time" id="tNow">0:00</span>
       <input class="seek" id="seek" type="range" min="0" max="1000" step="0.1" value="0"><span class="time" id="tLen">${fmtT(r[6])}</span>
       <button id="mute" title="Mute">🔊</button><input class="vol" id="vol" type="range" min="0" max="1" step="0.05" value="${store.get("ff_vol", 1)}">
+      <span class="zl" id="zl" title="Zoom – mouse wheel or pinch on the picture, drag to move around, click here or press 0 to reset">1.0×</span>
       <button id="fs" title="Full screen">⛶</button></div><div class="spin" id="spin">Loading…</div></div>`;
     const v = $("media").querySelector("video"); v.volume = +$("vol").value;
     P = { r, v, conv: false, off: 0, len: r[6] || 0, drag: false };
@@ -347,7 +393,6 @@
         startConv(0); return; }
       $("spin").style.display = "none"; toast("This file type won't play here – use Copy path and open it in VLC or Resolve"); };
     $("pp").onclick = () => v.paused ? v.play().catch(() => {}) : v.pause();
-    v.onclick = () => $("pp").click();
     v.ondblclick = () => $("fs").click();
     $("seek").oninput = () => { me.drag = true; $("tNow").textContent = fmtT(+$("seek").value); };
     $("seek").onchange = () => { me.drag = false; seekTo(+$("seek").value); };
@@ -355,19 +400,157 @@
     $("mute").onclick = () => { v.muted = !v.muted; $("mute").textContent = v.muted ? "🔇" : "🔊"; };
     $("fs").onclick = () => { const el = $("media").querySelector(".player"); document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen && el.requestFullscreen(); };
     me.seekBy = d => seekTo(pos() + d);
+    // ---- zoom: mouse wheel / trackpad pinch / touch pinch on the picture, drag to pan ----
+    const Z = me.z = { s: 1, x: 0, y: 0 }; const box = $("vz");
+    const applyZ = () => { const bw = box.clientWidth, bh = box.clientHeight;
+      Z.x = Math.min(0, Math.max(bw - bw * Z.s, Z.x)); Z.y = Math.min(0, Math.max(bh - bh * Z.s, Z.y));
+      v.style.transform = Z.s === 1 ? "" : `translate(${Z.x}px, ${Z.y}px) scale(${Z.s})`; $("zl").textContent = Z.s.toFixed(1) + "×";
+      box.style.cursor = Z.s > 1 ? "grab" : ""; };
+    const zoomAt = (f, cx, cy) => { const n = Math.min(8, Math.max(1, Z.s * f)); if (n === Z.s) return;
+      const r = box.getBoundingClientRect(); const px = cx - r.left, py = cy - r.top;
+      Z.x = px - (px - Z.x) * n / Z.s; Z.y = py - (py - Z.y) * n / Z.s; Z.s = n; if (n === 1) { Z.x = 0; Z.y = 0; } applyZ(); };
+    me.zoomBy = f => { const r = box.getBoundingClientRect(); zoomAt(f, r.left + r.width / 2, r.top + r.height / 2); };
+    me.zoomReset = () => { Z.s = 1; Z.x = 0; Z.y = 0; applyZ(); };
+    box.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY); }, { passive: false });
+    const pts = new Map(); let pinch = 0, dragged = false;
+    box.addEventListener("pointerdown", e => { pts.set(e.pointerId, e); box.setPointerCapture(e.pointerId); dragged = false;
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); } });
+    box.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, e);
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        if (pinch) zoomAt(d / pinch, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); pinch = d; dragged = true; }
+      else if (Z.s > 1) { const dx = e.clientX - prev.clientX, dy = e.clientY - prev.clientY; if (Math.abs(dx) + Math.abs(dy) > 2) dragged = true;
+        Z.x += dx; Z.y += dy; applyZ(); box.style.cursor = "grabbing"; } });
+    const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (Z.s > 1) box.style.cursor = "grab"; };
+    box.addEventListener("pointerup", up); box.addEventListener("pointercancel", up);
+    v.onclick = e => { if (dragged) { dragged = false; return; } $("pp").click(); };
+    $("zl").onclick = me.zoomReset;
     $("spin").style.display = "block"; v.src = fileUrl(r[0]); v.play().catch(() => {});
   }
   $("playBtn").onclick = () => { if (P && P.r === C[list[current]]) $("pp").click(); else play(C[list[current]]); };
   $("revealBtn").onclick = () => fetch("/api/reveal", { method: "POST", body: JSON.stringify({ p: C[list[current]][0] }) });
   $("copyBtn").onclick = () => { const p = C[list[current]][0]; (navigator.clipboard ? navigator.clipboard.writeText(p) : Promise.reject()).then(() => toast("Path copied"), () => { prompt("Copy this path:", p); }); };
+  // ---- History (undo matrix): every change is recorded; undo/redo any number of steps ----
+  const snap = () => JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM });
+  let committed = snap(), undoS = [], redoS = [], nextLabel = "";
+  const DATA_KEYS = ["ff_picks", "ff_notes", "ff_people_names", "ff_tags", "ff_removed", "ff_adult", "ff_places"];
+  const rawSet = store.set;
+  store.set = (k, v) => {
+    if (DATA_KEYS.includes(k) && !store._restoring) {
+      const now = snap();
+      if (now !== committed) {
+        const label = nextLabel || ({ ff_picks: "Pick changed", ff_notes: "Note edited", ff_people_names: "Person named", ff_tags: "Name tag changed", ff_removed: "Removed / restored", ff_adult: "Adult mark changed", ff_places: "Place changed" })[k];
+        const top = undoS[undoS.length - 1];
+        const np = k === "ff_notes" ? C[list[current]][0] : "";
+        if (np && top && top.note === np && Date.now() - top.ts < 4000) top.ts = Date.now();   // one typing burst = one undo step
+        else undoS.push({ label, at: new Date().toLocaleTimeString(), state: committed, note: np, ts: Date.now() });
+        if (undoS.length > 300) undoS.shift();
+        committed = now; redoS = []; nextLabel = ""; drawHist();
+      }
+    }
+    return rawSet(k, v);
+  };
+  function restoreState(st) {
+    const o = JSON.parse(st); picks = o.picks; notes = o.notes; names = o.names; tags = o.tags || {}; removed = o.removed || {};
+    store._restoring = true; store.set("ff_adult", o.adult || {}); store.set("ff_places", o.places || {});
+    store.set("ff_picks", picks); store.set("ff_notes", notes); store.set("ff_people_names", names); store.set("ff_tags", tags); store.set("ff_removed", removed);
+    store._restoring = false; committed = snap();
+    hay = C.map(hayOf); fillPeople(); fillPlaces(); $("pc").textContent = Object.keys(picks).length;
+    adultM = o.adult || {}; placesM = o.places || {};
+    const keepOpen = $("modal").classList.contains("open") ? C[list[current]] : null;
+    apply(); if (keepOpen) { const k = list.indexOf(C.indexOf(keepOpen)); if (k >= 0) { current = k; drawWho(keepOpen); drawPlace(keepOpen); setAdultBtn(keepOpen); $("pickBtn").textContent = picks[keepOpen[0]] ? "★ Picked: " + picks[keepOpen[0]] + " (click to remove)" : "☆ Pick for a book"; $("noteBox").value = notes[keepOpen[0]] || ""; setRemoveBtn(keepOpen); } else close(); }
+    drawHist();
+  }
+  function undo() { const s0 = undoS.pop(); if (!s0) return toast("Nothing to undo"); redoS.push({ ...s0, state: snap() }); restoreState(s0.state); toast("Undone: " + s0.label); }
+  function redo() { const s0 = redoS.pop(); if (!s0) return toast("Nothing to redo"); undoS.push({ ...s0, state: snap() }); restoreState(s0.state); toast("Redone: " + s0.label); }
+  function drawHist() {
+    if (!$("hist").classList.contains("open")) return;
+    const rows = undoS.map((h, i) => `<div class="hl" data-u="${i}"><i>${h.at}</i>${esc(h.label)}</div>`).reverse()
+      .concat(redoS.map((h, i) => `<div class="hl redo" data-r="${i}"><i>undone</i>${esc(h.label)}</div>`).reverse());
+    $("histList").innerHTML = rows.length ? rows.join("") : `<div class="hl"><i>–</i>No changes yet this session. Removed clips can always be restored from 🗑 Removed.</div>`;
+  }
+  $("histList").onclick = e => { const l = e.target.closest(".hl"); if (!l) return;
+    if (l.dataset.u !== undefined) { const n = undoS.length - +l.dataset.u; for (let k = 0; k < n; k++) undo(); }
+    else if (l.dataset.r !== undefined) { const n = redoS.length - +l.dataset.r; for (let k = 0; k < n; k++) redo(); } };
+  $("histBtn").onclick = () => { $("hist").classList.toggle("open"); drawHist(); };
+  $("histClose").onclick = () => $("hist").classList.remove("open");
+  $("undoBtn").onclick = undo; $("redoBtn").onclick = redo;
+  document.addEventListener("keydown", e => {
+    if (!(e.ctrlKey || e.metaKey) || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+    if (e.key === "z" || e.key === "Z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if (e.key === "y" || e.key === "Y") { e.preventDefault(); redo(); } }, true);
+
+  // ---- Remove from library (never deletes the file) ----
+  function setAdultBtn(r) { $("adultMark").textContent = isAdult(r[0]) ? "✓ Not adult – show it again" : "🔞 Mark as adult"; }
+  function toggleAdult() {
+    const r = C[list[current]]; const was = isAdult(r[0]);
+    nextLabel = (was ? "Not adult: " : "Marked adult: ") + r[3];
+    adultM[r[0]] = !was; if (!was === !!AUTO_ADULT[r[0]]) delete adultM[r[0]];   // back to what the scan said = no override needed
+    store.set("ff_adult", adultM);
+    const t = $("toast"); t.innerHTML = `${was ? "Back in the library" : "Hidden as adult (file kept)"}: ${esc(r[3])} <a id="tUndo">Undo</a>`; t.style.display = "block";
+    clearTimeout(t._t); t._t = setTimeout(() => t.style.display = "none", 6000); $("tUndo").onclick = () => { undo(); t.style.display = "none"; };
+    const pos = current; apply(); if (list.length) open(Math.min(pos, list.length - 1)); else close();
+  }
+  $("adultMark").onclick = toggleAdult;
+  $("adultBtn").onclick = () => setView(S.view === "adult" ? "clips" : "adult");
+  async function moveFiles() {
+    const paths = list.map(i => C[i][0]).filter(p => !moved[p]);
+    if (!paths.length) return toast("Nothing left to move");
+    if (!confirm(`Move ${paths.length} adult clip file(s) into a "Hidden Footage" folder on the same drive?\n\nNothing is deleted, and "Undo last move" puts every file back where it was.`)) return;
+    const j = await (await fetch("/api/move", { method: "POST", body: JSON.stringify({ paths }) })).json();
+    Object.assign(moved, j.moved || {}); toast(`Moved ${Object.keys(j.moved || {}).length} file(s)` + (j.skipped && j.skipped.length ? `, ${j.skipped.length} skipped` : "")); apply();
+  }
+  async function unmoveFiles() {
+    const j = await (await fetch("/api/unmove", { method: "POST", body: "{}" })).json();
+    (j.back || []).forEach(p => delete moved[p]); toast(`Put back ${(j.back || []).length} file(s)`); apply();
+  }
+  if (APP) fetch("/api/moves", { method: "POST", body: "{}" }).then(x => x.json()).then(j => { moved = j.moved || {}; }).catch(() => {});
+  // ---- places: from the clip's GPS, or typed by you (one clip or the whole folder) ----
+  function fillPlaces() {
+    const n = {}; C.forEach(r => { const p = placeOf(r[0]); if (p && !isAdult(r[0])) n[p] = (n[p] || 0) + 1; });
+    const ks = Object.keys(n).sort((a, b) => n[b] - n[a]);
+    $("place").innerHTML = '<option value="">📍 All places</option>' + ks.map(x => `<option value="${esc(x)}">${esc(x)} – ${n[x]}</option>`).join("");
+    $("place").value = S.place; $("placeList").innerHTML = ks.map(x => `<option value="${esc(x)}">`).join("");
+  }
+  function drawPlace(r) {
+    const g = GPS[r[0]], mine_ = placesM[r[0]];
+    $("mPlace").innerHTML = `<span class="lbl">Place:</span><input class="add" id="placeIn" list="placeList" style="width:220px" placeholder="Where was this? (type or pick)" value="${esc(placeOf(r[0]))}">` +
+      (g ? `<span class="lbl">from the camera's GPS${mine_ ? " (you changed it)" : ""} · <a href="https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=13/${g.lat}/${g.lon}" target="_blank" style="color:var(--accent)">map</a></span>` : "") +
+      `<button id="placeFolder" title="Give every clip in this folder the same place">Use for whole folder</button>`;
+  }
+  $("mPlace").addEventListener("change", e => { if (e.target.id !== "placeIn") return; const r = C[list[current]]; const v = e.target.value.trim();
+    nextLabel = v ? `Place for ${r[3]}: ${v}` : `Cleared place of ${r[3]}`;
+    if (v && v !== (GPS[r[0]] && GPS[r[0]].place)) placesM[r[0]] = v; else delete placesM[r[0]];
+    store.set("ff_places", placesM); hay = C.map(hayOf); fillPlaces(); drawPlace(r); toast(v ? "📍 " + v : "Place cleared"); });
+  $("mPlace").addEventListener("click", e => { if (e.target.id !== "placeFolder") return; const r = C[list[current]]; const v = $("placeIn").value.trim();
+    if (!v) return toast("Type a place first"); const same = C.filter(x => x[1] === r[1] && x[2] === r[2]);
+    if (!confirm(`Set "${v}" as the place for all ${same.length} clips in ${r[2]}? (Undo any time.)`)) return;
+    nextLabel = `Place "${v}" for folder ${r[2]} (${same.length} clips)`; same.forEach(x => { placesM[x[0]] = v; });
+    store.set("ff_places", placesM); hay = C.map(hayOf); fillPlaces(); apply(); toast(`📍 ${v} → ${same.length} clips`); });
+  $("place").onchange = e => { S.place = e.target.value; apply(); };
+  function setRemoveBtn(r) { $("removeBtn").textContent = removed[r[0]] ? "↩ Restore to library" : "🗑 Remove from library"; }
+  function toggleRemove() {
+    const r = C[list[current]]; const wasGone = !!removed[r[0]];
+    nextLabel = (wasGone ? "Restored " : "Removed ") + r[3];
+    if (wasGone) delete removed[r[0]]; else removed[r[0]] = { at: new Date().toISOString().slice(0, 16) };
+    store.set("ff_removed", removed);
+    const t = $("toast"); t.innerHTML = `${wasGone ? "Restored" : "Removed from library (file kept)"}: ${esc(r[3])} <a id="tUndo">Undo</a>`; t.style.display = "block";
+    clearTimeout(t._t); t._t = setTimeout(() => t.style.display = "none", 6000); $("tUndo").onclick = () => { undo(); t.style.display = "none"; };
+    const pos = current; apply();
+    if (list.length) open(Math.min(pos, list.length - 1)); else close();
+  }
+  $("removeBtn").onclick = toggleRemove;
+  $("removedBtn").onclick = () => setView(S.view === "removed" ? "clips" : "removed");
+
   $("pickBtn").onclick = () => togglePick();
   function togglePick() {
     const r = C[list[current]];
+    nextLabel = (picks[r[0]] ? "Unpicked " : "Picked ") + r[3];
     if (picks[r[0]]) delete picks[r[0]]; else picks[r[0]] = $("bookSel").value;
     store.set("ff_picks", picks); $("pc").textContent = Object.keys(picks).length; open(current);
     const el = $("grid").querySelector(`.card[data-i="${list[current]}"]`); if (el) el.outerHTML = card(list[current]);
   }
-  $("noteBox").oninput = () => { const p = C[list[current]][0]; const v = $("noteBox").value.trim(); if (v) notes[p] = v; else delete notes[p];
+  $("noteBox").oninput = () => { const p = C[list[current]][0]; nextLabel = "Note on " + C[list[current]][3];
+ const v = $("noteBox").value.trim(); if (v) notes[p] = v; else delete notes[p];
     store.set("ff_notes", notes); hay[list[current]] = hayOf(C[list[current]]); };
 
   document.addEventListener("keydown", e => {
@@ -377,6 +560,11 @@
       else if (!typing && e.key === "ArrowRight") open(current + 1);
       else if (!typing && e.key === "ArrowLeft") open(current - 1);
       else if (!typing && (e.key === "s" || e.key === "S")) togglePick();
+      else if (!typing && e.key === "Delete") toggleRemove();
+      else if (!typing && (e.key === "h" || e.key === "H")) toggleAdult();
+      else if (!typing && (e.key === "+" || e.key === "=") && P) P.zoomBy(1.25);
+      else if (!typing && (e.key === "-" || e.key === "_") && P) P.zoomBy(0.8);
+      else if (!typing && e.key === "0" && P) P.zoomReset();
       else if (!typing && e.key === " " && P) { e.preventDefault(); $("pp").click(); }
       else if (!typing && (e.key === "l" || e.key === "L") && P) P.seekBy(10);
       else if (!typing && (e.key === "j" || e.key === "J") && P) P.seekBy(-10);
@@ -388,7 +576,7 @@
     if (e.key === "p" || e.key === "P") $("picksBtn").click();
   });
 
-  function setView(v) { S.view = v; $("viewBtn").textContent = v === "folders" ? "Clips view" : "Folders view"; $("viewBtn").classList.toggle("on", v === "folders"); $("peopleBtn").classList.toggle("on", v === "people"); apply(); }
+  function setView(v) { S.view = v; $("viewBtn").textContent = v === "folders" ? "Clips view" : "Folders view"; $("viewBtn").classList.toggle("on", v === "folders"); $("peopleBtn").classList.toggle("on", v === "people"); $("removedBtn").classList.toggle("on", v === "removed"); $("adultBtn").classList.toggle("on", v === "adult"); apply(); }
   $("peopleBtn").onclick = () => setView(S.view === "people" ? "clips" : "people");
   (() => { const n = {}; Object.values(CT).forEach(v => v.forEach(x => n[x] = (n[x] || 0) + 1));
     const icon = { Dog: "🐶", Cat: "🐱", Bird: "🐦", Horse: "🐴", Motorcycle: "🏍️", Bicycle: "🚲", Skateboard: "🛹", Car: "🚗", Truck: "🚚", Boat: "🚤", Airplane: "✈️" };
@@ -403,7 +591,7 @@
   }
   $("shareBtn").onclick = () => {
     if (APP) { fetch("/api/share", { method: "POST", body: "{}" }).then(r => r.json()).then(j => toast(j.ok ? "Saved my_picks.js in the scan folder" : "Could not save: " + j.error)); return; }
-    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, tags, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
+    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
     a.download = "my_picks.js"; a.click(); toast("Saved my_picks.js to Downloads – put it next to Footage Finder.html");
   };
@@ -423,7 +611,18 @@
   $("sort").onchange = e => { S.sort = e.target.value; apply(); };
   function toast(m) { const x = $("toast"); x.textContent = m; x.style.display = "block"; clearTimeout(x._t); x._t = setTimeout(() => x.style.display = "none", 2600); }
 
-  $("pc").textContent = Object.keys(picks).length; fillPeople();
+  $("pc").textContent = Object.keys(picks).length; fillPeople(); fillPlaces();
+  // ---- picture size for the clip grid: slider, Ctrl + wheel, trackpad pinch, touch pinch ----
+  const setGZ = w => { w = Math.max(120, Math.min(520, Math.round(w))); document.documentElement.style.setProperty("--cw", w + "px"); $("gz").value = w; store.set("ff_gridzoom", w); };
+  setGZ(store.get("ff_gridzoom", 220));
+  $("gz").oninput = () => setGZ(+$("gz").value);
+  document.addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault();   // stops the whole window zooming
+    if ($("modal").classList.contains("open")) return; setGZ(+$("gz").value * Math.exp(-e.deltaY * 0.01)); }, { passive: false });
+  (() => { const pts = new Map(); let d0 = 0, w0 = 0; const g = document.querySelector("main");
+    g.addEventListener("touchstart", e => { if (e.touches.length === 2) { d0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); w0 = +$("gz").value; } }, { passive: true });
+    g.addEventListener("touchmove", e => { if (e.touches.length === 2 && d0) { e.preventDefault();
+      setGZ(w0 * Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) / d0); } }, { passive: false });
+    g.addEventListener("touchend", () => { d0 = 0; }); })();
   if (!C.length) {
     $("stat").textContent = APP ? "No catalogue found in " + APP.scan + " – " : "No clip data found – run the Footage Finder launcher again.";
     if (APP) { const b = document.createElement("button"); b.textContent = "Choose the scan folder"; $("stat").appendChild(b);

@@ -85,7 +85,7 @@ class H(BaseHTTPRequestHandler):
             try: d = json.load(open(SAVED, encoding="utf-8"))
             except Exception: d = None
             return self._send(200, ("window.APP_SAVED=" + json.dumps(d) + ";").encode(), "text/javascript")
-        if p in ("/finder_data.js", "/people.js", "/my_picks.js"):
+        if p in ("/finder_data.js", "/people.js", "/places.js", "/my_picks.js"):
             f = os.path.join(scan, p[1:])
             return self._file(f, "text/javascript") if os.path.exists(f) else self._send(200, b"", "text/javascript")
         if p.startswith("/thumbs/") or p.startswith("/faces/"):
@@ -129,8 +129,10 @@ class H(BaseHTTPRequestHandler):
         try: d = json.loads(body or b"{}")
         except Exception: return self._send(400, b"bad json")
         if self.path == "/api/save":
-            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names", "tags")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names", "tags", "removed", "adult", "places")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
             os.replace(tmp, SAVED); return self._send(200, b"{}", "application/json")
+        if self.path in ("/api/move", "/api/unmove", "/api/moves"):
+            return self._send(200, json.dumps(moves_api(self.path, d)).encode(), "application/json")
         if self.path == "/api/reveal":
             path = d.get("p", "")
             if path.lower() in known_paths(): subprocess.Popen(["explorer", "/select,", path], creationflags=NOWIN)
@@ -153,6 +155,49 @@ class H(BaseHTTPRequestHandler):
                 s = settings(); s["scan"] = new; save_settings(s); _known.clear(); return self._send(200, b'{"ok":true}', "application/json")
             return self._send(200, b'{"ok":false}', "application/json")
         return self._send(404)
+
+# ---- moving adult clips into a hidden folder (same drive = instant rename; nothing is ever deleted) ----
+MOVES = os.path.join(DATA, "moves.json")
+def _moves():
+    try: return json.load(open(MOVES, encoding="utf-8"))
+    except Exception: return []
+def moves_api(path, d):
+    log = _moves()
+    if path == "/api/moves":
+        return {"moved": {m["from"]: m["to"] for b in log for m in b["files"] if not b.get("undone")}}
+    if path == "/api/move":
+        batch = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "files": []}; skipped = []
+        for src in d.get("paths", []):
+            if src.lower() not in known_paths() or not os.path.isfile(src): skipped.append(src); continue
+            drive, rest = os.path.splitdrive(src)
+            dst = os.path.join(drive + os.sep, "Hidden Footage", rest.lstrip("\\/"))
+            base, ext = os.path.splitext(dst); k = 1
+            while os.path.exists(dst): dst = f"{base} ({k}){ext}"; k += 1
+            try:
+                os.makedirs(os.path.dirname(dst), exist_ok=True); os.rename(src, dst)   # same drive only: no copying, no risk
+                batch["files"].append({"from": src, "to": dst})
+            except Exception as e: skipped.append(src)
+        if batch["files"]:
+            log.append(batch); json.dump(log, open(MOVES, "w", encoding="utf-8"), indent=1)
+            hid = os.path.join(DATA, "hidden folders.txt")
+            try:
+                t = open(hid, encoding="utf-8").read() if os.path.exists(hid) else open(os.path.join(RES, "hidden folders.txt"), encoding="utf-8").read()
+                if "hidden footage" not in t.lower(): open(hid, "w", encoding="utf-8").write(t.rstrip() + "\nHidden Footage\n")
+            except Exception: pass
+        return {"moved": {m["from"]: m["to"] for m in batch["files"]}, "skipped": skipped}
+    if path == "/api/unmove":
+        back = []
+        for b in reversed(log):
+            if b.get("undone"): continue
+            for m in b["files"]:
+                try:
+                    if os.path.exists(m["to"]) and not os.path.exists(m["from"]):
+                        os.makedirs(os.path.dirname(m["from"]), exist_ok=True); os.rename(m["to"], m["from"]); back.append(m["from"])
+                except Exception: pass
+            b["undone"] = time.strftime("%Y-%m-%d %H:%M:%S"); break
+        json.dump(log, open(MOVES, "w", encoding="utf-8"), indent=1)
+        return {"back": back}
+    return {}
 
 def rebuild():
     hid = os.path.join(DATA, "hidden folders.txt")
