@@ -1,5 +1,14 @@
 # Footage Finder changelog
 
+## 1.1.2 - 2026-12-14
+- Plays every camera format: each file is checked first; FX30 XAVC HS / S-I (10-bit 4:2:2 HEVC/H.264), MTS, MXF, ProRes, AVI
+  are converted as they play (on the NVIDIA video chip when there), with a full-length bar and seeking.
+- Anamorphic: ↔ button steps 1.33× / 1.5× / 1.6× / 1.8× / 2× / off; automatic for the rest of the folder once you set one clip
+  (and for file names with "anamorphic"); blue ANA badge on clips (A = automatic); exports and stills are desqueezed.
+- Hover: move the mouse across a clip to scrub through it; ⛶ on the clip opens it full screen.
+- Full screen fills the whole screen (F key, Esc to leave); player size slider ⤢ and drag-the-corner resizing.
+- 👤 People button always there: everyone named so far, and the faces once the face scan has run.
+
 ## 1.1.1 - 2026-12-14
 - Phone: player has a ← Back bar that stays on top, the phone's Back button closes the player (and leaves full screen),
   the player scrolls, controls wrap to fit (full-screen button always visible), ✕ Exit full screen button,

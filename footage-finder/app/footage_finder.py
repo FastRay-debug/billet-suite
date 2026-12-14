@@ -8,7 +8,7 @@
 import json, os, re, subprocess, sys, threading, time, urllib.parse, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 APP = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 RES = getattr(sys, "_MEIPASS", APP)
 DATA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Billet Audio Works", "Footage Finder")
@@ -100,6 +100,10 @@ class H(BaseHTTPRequestHandler):
                                      capture_output=True, text=True, timeout=20, creationflags=NOWIN).stdout.strip()
                 return self._send(200, json.dumps({"seconds": float(out)}).encode(), "application/json")
             except Exception: return self._send(200, b'{"seconds":0}', "application/json")
+        if p == "/playable":
+            path = (q.get("p") or [""])[0]
+            if path.lower() not in known_paths(): return self._send(403)
+            return self._send(200, json.dumps(playable(path)).encode(), "application/json")
         if p in ("/video", "/convert"):
             path = (q.get("p") or [""])[0]
             if path.lower() not in known_paths(): return self._send(403, b"not in the catalogue")
@@ -109,8 +113,10 @@ class H(BaseHTTPRequestHandler):
     def _convert(self, path, t, phone=False):
         ff = ffmpeg()
         if not ff: return self._send(500, b"FFmpeg is missing - reinstall Footage Finder")
-        cmd = [ff, "-v", "error", "-ss", str(t), "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale=-2:'min(720,ih)'" if phone else "scale=-2:'min(1080,ih)'",
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", "26" if phone else "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+        enc = h264_encoder()
+        vq = (["-c:v", "h264_nvenc", "-preset", "p4", "-cq", "26" if phone else "23"] if enc == "h264_nvenc" else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "26" if phone else "22"])
+        cmd = [ff, "-v", "error", "-threads", "0", "-ss", str(t), "-i", path, "-map", "0:v:0", "-map", "0:a:0?",
+               "-vf", ("scale=-2:'min(720,ih)'" if phone else "scale=-2:'min(1080,ih)'") + ":flags=fast_bilinear,format=yuv420p"] + vq + ["-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
                "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
         pr = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NOWIN)
         self.send_response(200); self.send_header("Content-Type", "video/mp4"); self.send_header("Cache-Control", "no-store"); self.end_headers()
@@ -279,11 +285,12 @@ def probe(path):
             "fps": fps if 1 < fps < 241 else 25.0, "audio": any(x.get("codec_type") == "audio" for x in d.get("streams", []))}
 def do_export(j, d):
     p = d["p"]; a = float(d.get("in") or 0); b = float(d.get("out") or 0); vert = bool(d.get("vertical")); tag = d.get("tag")
+    an = float(d.get("ana") or 1); desq = f"scale=trunc(iw*{an}/2)*2:ih,setsar=1," if an != 1 else ""
     pr = probe(p); b = b if b > a else pr["dur"]
     sub = "Vertical 9x16" if vert else "Clips"; os.makedirs(os.path.join(exports_dir(), sub), exist_ok=True)
     out = os.path.join(exports_dir(), sub, f"{safe_name(os.path.splitext(os.path.basename(p))[0])} {int(a)}-{int(b)}s{' 9x16' if vert else ''}.mp4")
     args = ["-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", p]
-    vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1" if vert else "scale='min(3840,iw)':-2"
+    vf = desq + ("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1" if vert else "scale='min(3840,iw)':-2")
     if tag and os.path.exists(tag):
         args += ["-i", tag]
         if pr["audio"]:
@@ -300,7 +307,8 @@ def do_still(j, d):
     from PIL import Image, ImageFilter, ImageStat
     import tempfile, glob
     tmp = tempfile.mkdtemp(); best = (None, -1)
-    ff(["-ss", f"{max(0, t - 0.5):.3f}", "-i", p, "-t", "1", "-vf", "fps=10", os.path.join(tmp, "f%03d.png")])
+    an = float(d.get("ana") or 1)
+    ff(["-ss", f"{max(0, t - 0.5):.3f}", "-i", p, "-t", "1", "-vf", (f"scale=trunc(iw*{an}/2)*2:ih,setsar=1," if an != 1 else "") + "fps=10", os.path.join(tmp, "f%03d.png")])
     for f in sorted(glob.glob(os.path.join(tmp, "*.png"))):
         im = Image.open(f).convert("L"); im.thumbnail((960, 960))
         sharp = ImageStat.Stat(im.filter(ImageFilter.FIND_EDGES)).var[0]
@@ -431,7 +439,7 @@ def write_srt(path):
     open(out, "w", encoding="utf-8").write("\n".join(f"{i}\n{f(a)} --> {f(b)}\n{tx}\n" for i, (a, b, tx) in enumerate(segs, 1))); return out
 
 # ---- saving with sync: the PC window and the phone both save here; changes are merged key by key ----
-KEYS = ("picks", "notes", "names", "tags", "removed", "adult", "places", "flags", "flagdefs", "marks", "boards")
+KEYS = ("picks", "notes", "names", "tags", "removed", "adult", "places", "flags", "flagdefs", "marks", "boards", "anam")
 _save_lock = threading.Lock()
 def load_saved():
     try: d = json.load(open(SAVED, encoding="utf-8")); ver = os.stat(SAVED).st_mtime_ns
@@ -524,6 +532,39 @@ def start_phone():
     except OSError as e:
         PHONE["err"] = "port 8765 is busy (the background Footage Finder phone server may already be running - that's fine)" if "in use" in str(e).lower() or getattr(e, "winerror", 0) == 10048 else str(e)
 
+# ---- can the built-in player show this file as it is? (FX30 XAVC HS/S-I = 10-bit 4:2:2 HEVC/H.264: no -> convert) ----
+_PLAY = {}
+def playable(path):
+    if path in _PLAY: return _PLAY[path]
+    ff = ffmpeg(); fp = os.path.join(os.path.dirname(ff), "ffprobe.exe" if os.name == "nt" else "ffprobe") if ff else "ffprobe"
+    if not os.path.exists(fp): import shutil as _sh; fp = _sh.which("ffprobe") or fp
+    info = {"direct": False, "dur": 0, "why": ""}
+    try:
+        out = subprocess.run([fp, "-v", "error", "-show_entries", "format=duration,format_name:stream=codec_type,codec_name,pix_fmt,profile", "-of", "json", path],
+                             capture_output=True, text=True, timeout=30, creationflags=NOWIN).stdout
+        d = json.loads(out or "{}"); v = next((x for x in d.get("streams", []) if x.get("codec_type") == "video"), {})
+        a = next((x for x in d.get("streams", []) if x.get("codec_type") == "audio"), None)
+        fmt = d.get("format", {}).get("format_name", ""); info["dur"] = float(d.get("format", {}).get("duration") or 0)
+        vc, pf = v.get("codec_name", ""), v.get("pix_fmt", "")
+        ok_v = (vc == "h264" and pf in ("yuv420p", "yuvj420p")) or (vc in ("vp8", "vp9", "av1") and pf == "yuv420p")
+        ok_a = a is None or a.get("codec_name") in ("aac", "mp3", "opus", "vorbis")
+        ok_c = any(x in fmt for x in ("mp4", "mov", "webm", "matroska"))
+        info["direct"] = bool(ok_v and ok_a and ok_c)
+        info["why"] = "" if info["direct"] else f"{vc} {pf} {a.get('codec_name') if a else ''}".strip()
+    except Exception as e: info["why"] = "probe failed"
+    _PLAY[path] = info; return info
+_ENC = {}
+def h264_encoder():
+    # NVIDIA's video encoder chip (if there) keeps converting smooth even for 4K 10-bit; falls back to x264
+    if "e" not in _ENC:
+        _ENC["e"] = "libx264"
+        try:
+            ff = ffmpeg(); r = subprocess.run([ff, "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=256x144:d=0.2", "-c:v", "h264_nvenc", "-f", "null", "-"],
+                                              capture_output=True, timeout=20, creationflags=NOWIN)
+            if r.returncode == 0: _ENC["e"] = "h264_nvenc"
+        except Exception: pass
+    return _ENC["e"]
+
 def rebuild():
     hid = os.path.join(DATA, "hidden folders.txt")
     if not os.path.exists(hid):
@@ -538,6 +579,11 @@ def rebuild():
         print(f"App saves carried into my_picks.js: {len(s.get('picks', {}))} picks, {len(s.get('names', {}))} people names, {len(s.get('tags', {}))} clips tagged by hand")
 
 class Api:   # functions the page can call through pywebview
+    def fullscreen(self, on=True):
+        import webview
+        w = webview.windows[0]
+        if bool(on) != bool(getattr(self, "_fs", False)): w.toggle_fullscreen(); self._fs = bool(on)
+        return self._fs
     def pick_file(self):
         import webview
         r = webview.windows[0].create_file_dialog(webview.OPEN_DIALOG, file_types=("Audio (*.wav;*.mp3;*.m4a;*.aif;*.aiff;*.flac)", "All files (*.*)"))

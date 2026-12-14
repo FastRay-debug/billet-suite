@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
 env:
-  FF_VERSION: 1.1.1
+  FF_VERSION: 1.1.2
 jobs:
   build-test:
     runs-on: windows-2022

@@ -57,7 +57,9 @@
   .seek::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:var(--accent); border:0; }
   .vol { width:80px; accent-color:var(--accent); }
   .spin { position:absolute; top:40%; left:50%; transform:translate(-50%,-50%); color:var(--dim); font-size:13px; background:rgba(0,0,0,.6); padding:6px 10px; border-radius:6px; display:none; }
-  .box video, .box .media img { max-width:100%; max-height:62vh; display:block; }
+  .box video, .box .media img { max-width:100%; max-height:var(--pv, 62vh); display:block; }
+  @media (min-width: 761px) { .modal .box { resize:both; min-width:520px; min-height:300px; width:var(--pw, min(980px, 100%)); max-width:98vw; } }
+  .psz { width:80px; accent-color:var(--accent); }
   .box .info { padding:14px 16px; }
   .box .title { font-size:16px; font-weight:700; word-break:break-all; }
   .box .path { color:var(--dim); font-size:12px; word-break:break-all; margin:6px 0 10px; font-family:Consolas, monospace; }
@@ -154,7 +156,7 @@
   .mtop { display:none; }
   .player:fullscreen .xfs, .player:-webkit-full-screen .xfs { display:block; }
   .xfs { display:none; position:absolute; top:12px; right:12px; z-index:5; background:#000a; color:#fff; border:1px solid #fff5; border-radius:20px; padding:8px 14px; font-size:15px; }
-  .player { position:relative; } .player:fullscreen { background:#000; } .player:fullscreen .vz { height:calc(100% - 56px); } .player:fullscreen video { max-height:100%; height:100%; }
+  .player { position:relative; } .player:fullscreen { background:#000; } .player:fullscreen .vz { height:calc(100% - 56px); align-items:center; } .player:fullscreen video { max-height:100%; height:100%; }
   @media (max-width: 760px) {
     .modal { align-items:stretch; } .modal .box { -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
     .mtop { display:flex; position:sticky; top:0; z-index:4; background:var(--panel); border-bottom:1px solid var(--line); padding:8px; gap:10px; align-items:center; }
@@ -165,6 +167,11 @@
     .bar button { min-width:44px; min-height:40px; font-size:15px; } .bar .zl { min-width:34px; }
     #inBtn, #outBtn, #clrBtn { min-width:40px; }
   }
+  .ana { position:absolute; bottom:52px; left:8px; background:#4aa8ffdd; color:#111; font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:5px; }
+  .card .scrub { position:absolute; left:0; height:3px; background:var(--accent); z-index:3; pointer-events:none; top:calc(100% * 0); }
+  .card .hfs { position:absolute; top:6px; right:44px; z-index:4; background:#000b; color:#fff; border:0; border-radius:5px; padding:2px 7px; font-size:13px; display:none; }
+  .card:hover .hfs { display:block; }
+  .anaB.on { background:#4aa8ff; color:#111; border-color:#4aa8ff; }
   .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:#111; padding:8px 14px; border-radius:8px; font-weight:600; display:none; z-index:20; }
   kbd { background:#222; border:1px solid #444; border-radius:4px; padding:0 5px; font-size:11px; }
 </style>
@@ -202,7 +209,7 @@
     <select id="place"><option value="">All places</option></select>
     <select id="flagF"><option value="">🚩 All flags</option></select>
     <select id="thing"><option value="">Pets &amp; rides</option></select>
-    <button id="peopleBtn" title="See and name the faces found in your footage">👤 Name people</button>
+    <button id="peopleBtn" title="See and name the faces found in your footage (and everyone you've tagged)">👤 People</button>
     <button id="exportBtn" title="Download your picks as a list">Export picks</button>
     <button id="removedBtn" title="Clips you removed from the library – nothing is ever deleted from your drives">🗑 Removed (<span id="rc">0</span>)</button>
     <button id="adultBtn" title="Adult clips: hidden from the library and from shared copies">🔞 Hidden (<span id="ac">0</span>)</button>
@@ -259,7 +266,7 @@
       <datalist id="placeList"></datalist>
       <datalist id="nameList"></datalist>
       <textarea id="noteBox" placeholder="Notes for this clip (who's in it, the story, which chapter)… saved automatically"></textarea>
-      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>Space</kbd> play/pause, <kbd>J</kbd> <kbd>L</kbd> back/forward 10 s, <kbd>←</kbd> <kbd>→</kbd> previous/next clip, <kbd>S</kbd> pick, <kbd>Del</kbd> remove from library (file kept), <kbd>H</kbd> hide as adult, <kbd>1</kbd>–<kbd>9</kbd> flags, <kbd>I</kbd> <kbd>O</kbd> in/out (<kbd>X</kbd> clears), <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom (or wheel / pinch on the picture, drag to move), <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Esc</kbd> close.</div>
+      <div class="note">Videos play straight from your drives in Chrome or Edge (MP4 works best; some camera files like .MTS or .MXF may only open in VLC or Resolve, so use Copy path). <kbd>Space</kbd> play/pause, <kbd>J</kbd> <kbd>L</kbd> back/forward 10 s, <kbd>←</kbd> <kbd>→</kbd> previous/next clip, <kbd>S</kbd> pick, <kbd>Del</kbd> remove from library (file kept), <kbd>H</kbd> hide as adult, <kbd>F</kbd> full screen, <kbd>1</kbd>–<kbd>9</kbd> flags, <kbd>I</kbd> <kbd>O</kbd> in/out (<kbd>X</kbd> clears), <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom (or wheel / pinch on the picture, drag to move), <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Esc</kbd> close.</div>
     </div>
   </div>
 </div>
@@ -290,14 +297,14 @@
   // This browser's own saves win once it has any; a fresh browser (Lala's) starts from the shared my_picks.js.
   const APP = window.APP || null;                 // set when running inside the Windows app
   const AS = window.APP_SAVED || null;            // the app's saved.json
-  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names", ff_tags: "tags", ff_removed: "removed", ff_adult: "adult", ff_places: "places", ff_flags: "flags", ff_flagdefs: "flagdefs", ff_marks: "marks", ff_boards: "boards" };
+  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names", ff_tags: "tags", ff_removed: "removed", ff_adult: "adult", ff_places: "places", ff_flags: "flags", ff_flagdefs: "flagdefs", ff_marks: "marks", ff_boards: "boards", ff_anam: "anam" };
   const mine = (k, saved) => {
     if (APP) return Object.assign({}, AS ? (AS[AKEY[k]] || {}) : (saved || {}));
     try { if (localStorage.getItem(k) !== null) return store.get(k, {}); } catch (e) {} return Object.assign({}, saved || {}); };
   let saveT;
   // sync: every save says which version it started from; the server merges this device's changes with the other device's
   let syncVer = window.APP_SAVED_VER || 0, syncBase = AS ? JSON.parse(JSON.stringify(AS)) : null, saving = false;
-  const stateNow = () => ({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards } });
+  const stateNow = () => ({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards }, anam });
   async function syncSave() {
     saving = true; const mineS = stateNow();
     try { const j = await (await fetch("/api/save", { method: "POST", body: JSON.stringify(Object.assign({ _base: syncBase, _ver: syncVer }, mineS)) })).json();
@@ -321,6 +328,14 @@
   let AIH = null, aiQ = "";                            // AI search hits: path -> [score, t]
   const bestOf = p => (HEALTH[p] && HEALTH[p].best) || null;
   let marks = mine("ff_marks", SAVED.marks);          // path -> {in, out} seconds
+  let anam = mine("ff_anam", SAVED.anam);              // path -> squeeze factor you set (1 = off)
+  const ANA_STEPS = [1, 1.33, 1.5, 1.6, 1.8, 2];
+  // automatic: your setting for this clip, else what you set on other clips in the same folder, else a name hint
+  const anaOf = r => { const p = r[0]; if (p in anam) return { f: anam[p], auto: false };
+    const sib = C.find(x => x !== r && x[1] === r[1] && x[2] === r[2] && anam[x[0]] && anam[x[0]] !== 1);
+    if (sib) return { f: anam[sib[0]], auto: "same folder" };
+    if (/anamorph|\bana[_ -]?\d/i.test(r[0])) { const m = r[0].match(/(1\.33|1\.5|1\.6|1\.8|2\.0?)x/i); return { f: m ? parseFloat(m[1]) : 1.33, auto: "name" }; }
+    return { f: 1, auto: false }; };
   let boards = (() => { const d = mine("ff_boards", SAVED.boards); return Array.isArray(d.list) ? d.list : []; })(); let curBoard = 0;
   // clip flags: several kinds, as many per clip as you like; keys 1-9 in the player
   const DEFAULT_FLAGS = [["best", "Best moment", "#ffc94a"], ["viral", "Viral clip", "#ff7a1a"], ["book", "Book still", "#4aa8ff"],
@@ -351,7 +366,7 @@
   function fillPeople() {
     const n = {}; C.forEach(r => who(r).forEach(x => n[x] = (n[x] || 0) + 1));
     $("person").innerHTML = '<option value="">All people</option>' + Object.keys(n).sort((a, b) => n[b] - n[a]).map(x => `<option value="${esc(x)}">${esc(x)} – ${n[x]}</option>`).join("");
-    $("person").value = S.person; $("peopleBtn").style.display = GROUPS.length ? "" : "none"; $("person").style.display = GROUPS.length ? "" : "none";
+    $("person").value = S.person;
   }
 
   // folder + year pickers
@@ -437,7 +452,8 @@
   function card(i) {
     const r = C[i];
     const img = r[7] ? `<img loading="lazy" src="thumbs/${r[7]}" alt="" onerror="this.outerHTML='<div class=noimg>no picture</div>'">` : `<div class="noimg">no picture</div>`;
-    return `<div class="card${removed[r[0]] ? " gone" : ""}" data-i="${i}">${img}<span class="len">${fmtLen(r[6])}</span>${AIH && AIH[r[0]] ? `<span class="ais">${Math.round(AIH[r[0]][0] * 100)} · ${fmtLen(AIH[r[0]][1])}</span>` : ""}${(flags[r[0]] || []).length ? `<span class="dots">${flags[r[0]].map(f => { const d = flagDefs.find(x => x.id === f); return d ? `<i style="background:${d.color}" title="${esc(d.name)}"></i>` : ""; }).join("")}</span>` : ""}${picks[r[0]] ? '<span class="star">★</span>' : ""}
+    const an = anaOf(r);
+    return `<div class="card${removed[r[0]] ? " gone" : ""}" data-i="${i}" data-ana="${an.f}"><button class="hfs" data-fs="${i}" title="Play full screen">⛶</button>${an.f !== 1 ? `<span class="ana" title="Anamorphic ${an.f}× ${an.auto ? "(automatic: " + an.auto + ")" : "(set by you)"}">ANA ${an.f}×${an.auto ? " A" : ""}</span>` : ""}${img}<span class="len">${fmtLen(r[6])}</span>${AIH && AIH[r[0]] ? `<span class="ais">${Math.round(AIH[r[0]][0] * 100)} · ${fmtLen(AIH[r[0]][1])}</span>` : ""}${(flags[r[0]] || []).length ? `<span class="dots">${flags[r[0]].map(f => { const d = flagDefs.find(x => x.id === f); return d ? `<i style="background:${d.color}" title="${esc(d.name)}"></i>` : ""; }).join("")}</span>` : ""}${picks[r[0]] ? '<span class="star">★</span>' : ""}
       <div class="meta"><div class="name" title="${esc(r[3])}">${esc(r[3])}</div><div class="sub" title="${esc(r[2])}">${who(r).length ? "👤 " + esc(who(r).join(", ")) + " · " : ""}${placeOf(r[0]) ? "📍 " + esc(placeOf(r[0])) + " · " : ""}${esc(r[1] + ": " + r[2])} · ${r[5]}</div></div></div>`;
   }
   // section headers when sorted by year, person, place, folder or flag
@@ -476,8 +492,12 @@
 
   function renderPeople() {
     $("grid").className = "folders";
+    const tagged = {}; C.forEach(r => who(r).forEach(x => tagged[x] = (tagged[x] || 0) + 1));
+    const tagHtml = `<div class="ghead" style="grid-column:1/-1">Named so far <span>${Object.keys(tagged).length} people · tap one to see their clips · add names in the player with “+ add a name”</span></div>` +
+      (Object.keys(tagged).length ? Object.entries(tagged).sort((a, b) => b[1] - a[1]).map(([n, c]) => `<div class="face" style="cursor:pointer" data-person="${esc(n)}"><b>👤 ${esc(n)}</b><div class="sub">${c} clips</div></div>`).join("") : `<p style="grid-column:1/-1;color:var(--dim)">Nobody named yet.</p>`);
+    if (!GROUPS.length) { $("grid").innerHTML = tagHtml + `<div class="ghead" style="grid-column:1/-1">Faces <span>the face scan hasn't run on your footage yet – it's waiting in the GPU line on the tower. When it's done, every face group shows up here to name.</span></div>`; $("more").textContent = ""; return; }
     const named = GROUPS.filter(g => names[g.id]).length;
-    $("grid").innerHTML = GROUPS.map(g => `<div class="face${names[g.id] ? " named" : ""}"><div class="crops" data-g="${g.id}">${g.crops.slice(0, 6).map(c => `<img loading="lazy" src="faces/${c}">`).join("")}</div>
+    $("grid").innerHTML = tagHtml + `<div class="ghead" style="grid-column:1/-1">Faces found <span>type a name under each face – same name on two groups = same person</span></div>` + GROUPS.map(g => `<div class="face${names[g.id] ? " named" : ""}"><div class="crops" data-g="${g.id}">${g.crops.slice(0, 6).map(c => `<img loading="lazy" src="faces/${c}">`).join("")}</div>
       <input data-g="${g.id}" placeholder="Who is this? (type a name)" value="${esc(names[g.id] || "")}"><div class="sub">in ${g.clips} clips · group ${g.id}</div></div>`).join("");
     $("more").textContent = `${GROUPS.length} face groups found, ${named} named. Same name on two groups = same person. Leave blank to skip. Click the faces to see their clips.`;
   }
@@ -485,7 +505,7 @@
     const v = e.target.value.trim(); nextLabel = v ? `Named face group ${g}: ${v}` : `Cleared name of face group ${g}`; if (v) names[g] = v; else delete names[g]; store.set("ff_people_names", names);
     e.target.closest(".face").classList.toggle("named", !!v); hay = C.map(hayOf); fillPeople(); toast(v ? "Named: " + v : "Name removed"); });
   // ---- hover a clip to play it (muted) right in the grid ----
-  let hovT, hovV;
+  let hovT, hovV; const PLAYC = {};
   const stopHover = () => { clearTimeout(hovT); if (hovV) { hovV.pause(); hovV.removeAttribute("src"); hovV.load(); hovV.remove(); hovV = null; } };
   $("grid").addEventListener("mouseover", e => {
     const c = e.target.closest(".card"); if (!c || (hovV && hovV.parentNode === c)) return; stopHover();
@@ -493,10 +513,29 @@
       const v = document.createElement("video"); v.className = "hov"; v.muted = true; v.playsInline = true; v.loop = true; hovV = v;
       v.onerror = () => { if (APP && !v.dataset.c && hovV === v) { v.dataset.c = 1; v.src = "/convert?p=" + encodeURIComponent(r[0]) + "&t=" + st; v.play().catch(() => {}); } };
       v.onloadedmetadata = () => { if (!v.dataset.c) try { v.currentTime = st; } catch (x) {} v.play().catch(() => {}); };
-      v.src = fileUrl(r[0]); c.appendChild(v); }, 350); });
+      const an = anaOf(r).f; if (an !== 1) v.style.transform = `scaleX(${an})`;
+      c.appendChild(v);
+      const startHover = info => { if (hovV !== v) return; if (info && !info.direct) { v.dataset.c = 1; v.src = "/convert?p=" + encodeURIComponent(r[0]) + "&t=" + st; v.play().catch(() => {}); } else v.src = fileUrl(r[0]); };
+      if (APP) { if (PLAYC[r[0]]) startHover(PLAYC[r[0]]); else fetch("/playable?p=" + encodeURIComponent(r[0])).then(x => x.json()).then(j => { PLAYC[r[0]] = j; startHover(j); }).catch(() => startHover(null)); }
+      else startHover(null); }, 350); });
+  // scrub: move the mouse across a clip to skim through it (the orange line shows where you are)
+  $("grid").addEventListener("mousemove", e => {
+    const c = e.target.closest(".card"); if (!c || !hovV || hovV.parentNode !== c) return; const v = hovV;
+    const img = c.querySelector("img, .noimg"); const rc = (img || c).getBoundingClientRect(); const x = Math.min(1, Math.max(0, (e.clientX - rc.left) / rc.width));
+    let ln = c.querySelector(".scrub"); if (!ln) { ln = document.createElement("div"); ln.className = "scrub"; c.appendChild(ln); }
+    ln.style.top = (rc.bottom - c.getBoundingClientRect().top - 3) + "px"; ln.style.width = (x * 100) + "%";
+    const r = C[+c.dataset.i]; const d = isFinite(v.duration) && v.duration > 0 && !v.dataset.c ? v.duration : 0;
+    if (d) { v.pause(); const t = x * d; if (!v._seeking) { v._seeking = true; v.currentTime = t; v.onseeked = () => { v._seeking = false; }; } c._scrubT = t; }
+    else if (APP && v.dataset.c && r) { clearTimeout(c._cv); c._cv = setTimeout(() => { if (hovV === v) { v.src = "/convert?p=" + encodeURIComponent(r[0]) + "&t=" + (x * (r[6] || 0)).toFixed(1); v.play().catch(() => {}); } }, 250); }
+    clearTimeout(c._resume); c._resume = setTimeout(() => { if (hovV === v && d) v.play().catch(() => {}); }, 900);
+  });
   $("grid").addEventListener("mouseleave", stopHover);
   $("grid").addEventListener("mouseout", e => { const c = e.target.closest(".card"); if (c && !c.contains(e.relatedTarget)) stopHover(); });
   $("grid").onclick = e => {
+    const hf = e.target.closest("[data-fs]");
+    if (hf) { e.stopPropagation(); open(list.indexOf(+hf.dataset.fs)); setTimeout(() => P && P.fs && P.fs(), 300); return; }
+    const pp = e.target.closest("[data-person]");
+    if (pp) { S.person = pp.dataset.person; setView("clips"); fillPeople(); return; }
     const fg = e.target.closest(".crops");
     if (fg) { const g = +fg.dataset.g; const ids = new Set(); C.forEach((r, i) => { if ((CF[r[0]] || []).includes(g)) ids.add(i); });
       S.view = "clips"; $("viewBtn").textContent = "Folders view"; $("peopleBtn").classList.remove("on");
@@ -562,7 +601,9 @@
       <button id="mute" title="Mute">🔊</button><input class="vol" id="vol" type="range" min="0" max="1" step="0.05" value="${store.get("ff_vol", 1)}">
       <button id="inBtn" title="Mark in (I)">[ I</button><button id="outBtn" title="Mark out (O)">O ]</button><button id="clrBtn" title="Clear in/out (X)">✕</button>
       <span class="zl" id="zl" title="Zoom – mouse wheel or pinch on the picture, drag to move around, click here or press 0 to reset">1.0×</span>
-      <button id="fs" title="Full screen">⛶</button></div><button class="xfs" id="xfs">✕ Exit full screen</button><div class="spin" id="spin">Loading…</div></div>`;
+      <span title="Player size (or drag the bottom-right corner of the player)">⤢</span><input class="psz" id="psz" type="range" min="25" max="92" step="1">
+      <button id="anaBtn" class="anaB" title="Anamorphic desqueeze – click to step 1.33× / 1.5× / 1.6× / 1.8× / 2× / off (A = automatic)">↔ 1×</button>
+      <button id="fs" title="Full screen (F)">⛶</button></div><button class="xfs" id="xfs">✕ Exit full screen</button><div class="spin" id="spin">Loading…</div></div>`;
     const v = $("media").querySelector("video"); v.volume = +$("vol").value;
     P = { r, v, conv: false, off: 0, len: r[6] || 0, drag: false };
     const me = P;
@@ -597,10 +638,34 @@
     $("seek").onchange = () => { me.drag = false; seekTo(+$("seek").value); };
     $("vol").oninput = () => { v.volume = +$("vol").value; v.muted = false; store.set("ff_vol", v.volume); $("mute").textContent = v.volume ? "🔊" : "🔇"; };
     $("mute").onclick = () => { v.muted = !v.muted; $("mute").textContent = v.muted ? "🔇" : "🔊"; };
-    $("fs").onclick = () => { const el = $("media").querySelector(".player"); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => { if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }); };
-    $("xfs").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); };
+    $("fs").onclick = () => { const el = $("media").querySelector(".player");
+      if (document.fullscreenElement) { document.exitFullscreen(); if (window.pywebview && window.pywebview.api.fullscreen) window.pywebview.api.fullscreen(false); }
+      else { if (window.pywebview && window.pywebview.api.fullscreen) window.pywebview.api.fullscreen(true); if (el.requestFullscreen) el.requestFullscreen().catch(() => { if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }); } };
+    me.fs = () => $("fs").click();
+    $("xfs").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); if (window.pywebview && window.pywebview.api.fullscreen) window.pywebview.api.fullscreen(false); };
     me.seekBy = d => seekTo(pos() + d);
     me.pos = pos;
+    // anamorphic: stretch the picture sideways by the squeeze factor (indicator shows ANA and A = automatic)
+    const applyAna = () => { if (P !== me) return; const a = anaOf(r); const vw = v.videoWidth, vh = v.videoHeight;
+      $("anaBtn").textContent = a.f === 1 ? "↔ 1×" : `↔ ${a.f}×${a.auto ? " A" : ""}`; $("anaBtn").classList.toggle("on", a.f !== 1);
+      $("anaBtn").title = a.f === 1 ? "Anamorphic: off – click to desqueeze" : `Anamorphic ${a.f}× ${a.auto ? "(automatic: " + a.auto + ")" : "(set by you)"} – click to change`;
+      if (!vw || !vh) return; const ar = vw / vh * a.f; const box = $("vz"); const maxW = box.clientWidth || 960;
+      const pv = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pv")) || (innerWidth <= 760 ? 34 : 62);
+      const maxH = document.fullscreenElement ? box.clientHeight : innerHeight * pv / 100;
+      let w = maxW, h = w / ar; if (h > maxH) { h = maxH; w = h * ar; }
+      v.style.objectFit = "fill"; v.style.width = Math.round(w) + "px"; v.style.height = Math.round(h) + "px"; v.style.maxHeight = "none"; };
+    me.applyAna = applyAna;
+    // player size: slider sets the picture height (and widens the window); dragging the corner also works
+    const setSize = pc => { pc = Math.max(25, Math.min(92, +pc)); document.documentElement.style.setProperty("--pv", pc + "vh");
+      document.documentElement.style.setProperty("--pw", Math.min(98, Math.round(pc * 1.6 + 8)) + "vw"); $("psz").value = pc; store.set("ff_psize", pc); setTimeout(applyAna, 30); };
+    $("psz").value = store.get("ff_psize", 62); setSize($("psz").value);
+    $("psz").oninput = () => setSize($("psz").value);
+    new ResizeObserver(() => applyAna()).observe(document.querySelector(".modal .box"));
+    v.addEventListener("loadedmetadata", applyAna); addEventListener("resize", applyAna); document.addEventListener("fullscreenchange", () => setTimeout(applyAna, 50));
+    $("anaBtn").onclick = () => { const a = anaOf(r); const k = ANA_STEPS.indexOf(a.f); const nf = ANA_STEPS[(k + 1) % ANA_STEPS.length];
+      nextLabel = nf === 1 ? `Anamorphic off: ${r[3]}` : `Anamorphic ${nf}×: ${r[3]}`; anam[r[0]] = nf; store.set("ff_anam", anam); applyAna();
+      toast(nf === 1 ? "Anamorphic off" : `Anamorphic ${nf}× – other clips in this folder follow automatically`);
+      const el = $("grid").querySelector(`.card[data-i="${list[current]}"]`); if (el) el.outerHTML = card(list[current]); };
     const setMark = (k, v) => { const m = Object.assign({}, marks[r[0]] || {}); if (v == null) delete m[k]; else m[k] = Math.round(v * 100) / 100;
       if (m.in != null && m.out != null && m.out <= m.in) { if (k === "in") delete m.out; else delete m.in; }
       nextLabel = v == null ? `Cleared ${k} on ${r[3]}` : `Marked ${k} at ${fmtT(v)} on ${r[3]}`;
@@ -633,7 +698,11 @@
     box.addEventListener("pointerup", up); box.addEventListener("pointercancel", up);
     v.onclick = e => { if (dragged) { dragged = false; return; } $("pp").click(); };
     $("zl").onclick = me.zoomReset;
-    $("spin").style.display = "block"; v.src = fileUrl(r[0]); v.play().catch(() => {});
+    $("spin").style.display = "block";
+    const go = info => { if (P !== me) return;
+      if (info && !info.direct) { if (info.dur && !me.len) me.len = info.dur; toast("Camera format (" + (info.why || "not browser-ready") + ") – converting as it plays"); startConv(0); }
+      else { v.src = fileUrl(r[0]); v.play().catch(() => {}); } };
+    if (APP) fetch("/playable?p=" + encodeURIComponent(r[0])).then(x => x.json()).then(go).catch(() => go(null)); else go(null);
     const startAt = AIH && AIH[r[0]] ? Math.max(0, AIH[r[0]][1] - 1) : null;
     if (startAt) { const once = () => { v.removeEventListener("loadedmetadata", once); seekTo(startAt); }; v.addEventListener("loadedmetadata", once); }
     me.seekTo = seekTo;
@@ -642,15 +711,15 @@
   $("revealBtn").onclick = () => fetch("/api/reveal", { method: "POST", body: JSON.stringify({ p: C[list[current]][0] }) });
   $("copyBtn").onclick = () => { const p = C[list[current]][0]; (navigator.clipboard ? navigator.clipboard.writeText(p) : Promise.reject()).then(() => toast("Path copied"), () => { prompt("Copy this path:", p); }); };
   // ---- History (undo matrix): every change is recorded; undo/redo any number of steps ----
-  const snap = () => JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards } });
+  const snap = () => JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards }, anam });
   let committed = snap(), undoS = [], redoS = [], nextLabel = "";
-  const DATA_KEYS = ["ff_picks", "ff_notes", "ff_people_names", "ff_tags", "ff_removed", "ff_adult", "ff_places", "ff_flags", "ff_flagdefs", "ff_marks", "ff_boards"];
+  const DATA_KEYS = ["ff_picks", "ff_notes", "ff_people_names", "ff_tags", "ff_removed", "ff_adult", "ff_places", "ff_flags", "ff_flagdefs", "ff_marks", "ff_boards", "ff_anam"];
   const rawSet = store.set;
   store.set = (k, v) => {
     if (DATA_KEYS.includes(k) && !store._restoring) {
       const now = snap();
       if (now !== committed) {
-        const label = nextLabel || ({ ff_picks: "Pick changed", ff_notes: "Note edited", ff_people_names: "Person named", ff_tags: "Name tag changed", ff_removed: "Removed / restored", ff_adult: "Adult mark changed", ff_places: "Place changed", ff_flags: "Flag changed", ff_flagdefs: "Flag types changed", ff_marks: "In/out changed", ff_boards: "Story board changed" })[k];
+        const label = nextLabel || ({ ff_picks: "Pick changed", ff_notes: "Note edited", ff_people_names: "Person named", ff_tags: "Name tag changed", ff_removed: "Removed / restored", ff_adult: "Adult mark changed", ff_places: "Place changed", ff_flags: "Flag changed", ff_flagdefs: "Flag types changed", ff_marks: "In/out changed", ff_boards: "Story board changed", ff_anam: "Anamorphic changed" })[k];
         const top = undoS[undoS.length - 1];
         const np = k === "ff_notes" ? C[list[current]][0] : "";
         if (np && top && top.note === np && Date.now() - top.ts < 4000) top.ts = Date.now();   // one typing burst = one undo step
@@ -663,11 +732,11 @@
   };
   function restoreState(st) {
     const o = JSON.parse(st); picks = o.picks; notes = o.notes; names = o.names; tags = o.tags || {}; removed = o.removed || {};
-    store._restoring = true; store.set("ff_adult", o.adult || {}); store.set("ff_places", o.places || {}); store.set("ff_flags", flags); store.set("ff_flagdefs", { list: flagDefs }); store.set("ff_marks", marks); store.set("ff_boards", { list: boards });
+    store._restoring = true; store.set("ff_adult", o.adult || {}); store.set("ff_places", o.places || {}); store.set("ff_flags", flags); store.set("ff_flagdefs", { list: flagDefs }); store.set("ff_marks", marks); store.set("ff_boards", { list: boards }); store.set("ff_anam", anam);
     store.set("ff_picks", picks); store.set("ff_notes", notes); store.set("ff_people_names", names); store.set("ff_tags", tags); store.set("ff_removed", removed);
     store._restoring = false; committed = snap();
     hay = C.map(hayOf); fillPeople(); fillPlaces(); fillFlags(); $("pc").textContent = Object.keys(picks).length;
-    adultM = o.adult || {}; placesM = o.places || {}; flags = o.flags || {}; marks = o.marks || {}; boards = (o.boards && o.boards.list) || []; flagDefs = (o.flagdefs && o.flagdefs.list) || DEFAULT_FLAGS;
+    adultM = o.adult || {}; placesM = o.places || {}; flags = o.flags || {}; marks = o.marks || {}; boards = (o.boards && o.boards.list) || []; anam = o.anam || {}; flagDefs = (o.flagdefs && o.flagdefs.list) || DEFAULT_FLAGS;
     const keepOpen = $("modal").classList.contains("open") ? C[list[current]] : null;
     apply(); if (keepOpen) { const k = list.indexOf(C.indexOf(keepOpen)); if (k >= 0) { current = k; drawWho(keepOpen); drawPlace(keepOpen); drawFlags(keepOpen); drawFolder(keepOpen); setAdultBtn(keepOpen); $("pickBtn").textContent = picks[keepOpen[0]] ? "★ Picked: " + picks[keepOpen[0]] + " (click to remove)" : "☆ Pick for a book"; $("noteBox").value = notes[keepOpen[0]] || ""; setRemoveBtn(keepOpen); } else close(); }
     drawHist();
@@ -1080,7 +1149,8 @@
   document.addEventListener("keydown", e => {
     const typing = e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT";
     if ($("modal").classList.contains("open")) {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") { if (document.fullscreenElement) { document.exitFullscreen(); if (window.pywebview && window.pywebview.api.fullscreen) window.pywebview.api.fullscreen(false); } else close(); }
+      else if (!typing && (e.key === "f" || e.key === "F") && P && P.fs) P.fs();
       else if (!typing && e.key === "ArrowRight") open(current + 1);
       else if (!typing && e.key === "ArrowLeft") open(current - 1);
       else if (!typing && (e.key === "s" || e.key === "S")) togglePick();
@@ -1139,12 +1209,12 @@
   async function exportClip(vertical) {
     const r = C[list[current]]; const m = marks[r[0]] || {}; const tag = $("tagChk").checked ? await tagPath() : null;
     if ($("tagChk").checked && !tag) return;
-    runJob("/api/export", { p: r[0], in: m.in || 0, out: m.out || 0, vertical, tag }, vertical ? "9:16 export" : "Export");
+    runJob("/api/export", { p: r[0], in: m.in || 0, out: m.out || 0, vertical, tag, ana: anaOf(r).f }, vertical ? "9:16 export" : "Export");
   }
   if (APP) {
     $("editTools").style.display = ""; $("resolveBtn").style.display = "";
     $("expBtn").onclick = () => exportClip(false); $("exp916Btn").onclick = () => exportClip(true);
-    $("stillBtn").onclick = () => { const r = C[list[current]]; runJob("/api/still", { p: r[0], t: P && P.r === r ? P.pos() : 0 }, "Grab still"); };
+    $("stillBtn").onclick = () => { const r = C[list[current]]; runJob("/api/still", { p: r[0], t: P && P.r === r ? P.pos() : 0, ana: anaOf(r).f }, "Grab still"); };
     $("expDirBtn").onclick = async () => {
       const cur = (await (await fetch("/api/settings", { method: "POST", body: "{}" })).json()).exports;
       const pick = confirm(`Exports go to:\n${cur}\n\nOK = choose a different folder   ·   Cancel = open this folder`);
@@ -1172,7 +1242,7 @@
   }
   $("shareBtn").onclick = () => {
     if (APP) { fetch("/api/share", { method: "POST", body: "{}" }).then(r => r.json()).then(j => toast(j.ok ? "Saved my_picks.js in the scan folder" : "Could not save: " + j.error)); return; }
-    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards }, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
+    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards }, anam, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
     a.download = "my_picks.js"; a.click(); toast("Saved my_picks.js to Downloads – put it next to Footage Finder.html");
   };
