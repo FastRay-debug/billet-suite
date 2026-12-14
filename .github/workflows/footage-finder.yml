@@ -114,7 +114,6 @@ jobs:
               [pscustomobject]@{ u = "/api/resolve"; b = '{"name":"CI","items":[{"p":' + $enc2 + ',"in":0,"out":2,"note":"hi"}]}' },
               [pscustomobject]@{ u = "/api/pack"; b = '{"name":"CI pack","paths":[' + $enc2 + '],"clips":true}' })
             foreach ($c in $calls) { try { Invoke-WebRequest "$u$($c.u)" -Method POST -Body $c.b -UseBasicParsing | Out-Null } catch { N "start $($c.u) failed: $_ body $($c.b)"; $fail = $true } }
-              Invoke-WebRequest "$u$($j[0])" -Method POST -Body $j[1] -UseBasicParsing | Out-Null }
             Start-Sleep 25
             $jobs = (Invoke-WebRequest "$u/api/jobs" -Method POST -Body '{}' -UseBasicParsing).Content | ConvertFrom-Json
             foreach ($j in $jobs) { N "job $($j.kind): $($j.state) $($j.msg) -> $(Split-Path $j.out -Leaf) exists $(if ($j.out) { Test-Path $j.out } else { $false })"; if ($j.state -ne 'done') { $fail = $true } }
