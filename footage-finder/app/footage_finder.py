@@ -92,6 +92,15 @@ class H(BaseHTTPRequestHandler):
             rel = p[1:].replace("/", os.sep)
             if ".." in rel: return self._send(403)
             return self._file(os.path.join(scan, rel))
+        if p == "/probe":
+            path = (q.get("p") or [""])[0]
+            if path.lower() not in known_paths(): return self._send(403)
+            ff = ffmpeg(); fp = ff and os.path.join(os.path.dirname(ff), "ffprobe.exe" if os.name == "nt" else "ffprobe")
+            try:
+                out = subprocess.run([fp if fp and os.path.exists(fp) else "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                                     capture_output=True, text=True, timeout=20, creationflags=NOWIN).stdout.strip()
+                return self._send(200, json.dumps({"seconds": float(out)}).encode(), "application/json")
+            except Exception: return self._send(200, b'{"seconds":0}', "application/json")
         if p in ("/video", "/convert"):
             path = (q.get("p") or [""])[0]
             if path.lower() not in known_paths(): return self._send(403, b"not in the catalogue")
@@ -120,7 +129,7 @@ class H(BaseHTTPRequestHandler):
         try: d = json.loads(body or b"{}")
         except Exception: return self._send(400, b"bad json")
         if self.path == "/api/save":
-            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names", "tags")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
             os.replace(tmp, SAVED); return self._send(200, b"{}", "application/json")
         if self.path == "/api/reveal":
             path = d.get("p", "")
@@ -156,7 +165,7 @@ def rebuild():
     if os.path.exists(SAVED):   # the app's own saves are the real ones: carry them into the shareable copy
         s = json.load(open(SAVED, encoding="utf-8")); s["saved"] = time.strftime("%Y-%m-%d %H:%M")
         open(os.path.join(settings()["scan"], "my_picks.js"), "w", encoding="utf-8").write("window.SAVED=" + json.dumps(s, ensure_ascii=False) + ";\n")
-        print(f"App saves carried into my_picks.js: {len(s.get('picks', {}))} picks, {len(s.get('names', {}))} people names")
+        print(f"App saves carried into my_picks.js: {len(s.get('picks', {}))} picks, {len(s.get('names', {}))} people names, {len(s.get('tags', {}))} clips tagged by hand")
 
 class Api:   # functions the page can call through pywebview
     def pick_folder(self):
