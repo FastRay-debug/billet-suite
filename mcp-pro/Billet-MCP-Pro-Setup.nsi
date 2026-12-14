@@ -362,7 +362,7 @@ Function ShowSkippedStepsBox
   ${If} ${Silent}
     Goto skippedDone
   ${EndIf}
-  MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The install finished, but some steps were skipped:$\r$\n$\r$\n$BilletSkippedList$\r$\nWhat to do: read the install log at $LatestLogPath - it names the real error and the official download link for each skipped step. Or run this Setup.exe again - it is safe to re-run, and the skipped steps will be tried again." 
+  MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The install finished, but some steps were skipped:$\r$\n$\r$\n$BilletSkippedList$\r$\nWhat to do: read the install log at $LatestLogPath - it names the real error and the official download link for each skipped step. Or run this Setup.exe again - it is safe to re-run, and the skipped steps will be tried again." /SD IDOK 
   skippedDone:
 FunctionEnd
 
@@ -410,7 +410,7 @@ Function AskAppBridgeFailure
     StrCpy $AppFailureChoice "Ignore"
     Return
   ${EndIf}
-  MessageBox MB_ICONEXCLAMATION|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "$AppLinkName bridge NOT fully installed.$\r$\n$\r$\n$AppFailureDetail$\r$\n$\r$\nDownload it here (official link): $AppLinkUrl$\r$\nThis link is also in $INSTDIR\logs\manual-downloads.txt.$\r$\n$\r$\nRetry = run this app's bridge install again. Continue (Ignore) = keep installing without this app. Abort = stop the whole install now." IDABORT appFailAbort IDRETRY appFailRetry
+  MessageBox MB_ICONEXCLAMATION|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "$AppLinkName bridge NOT fully installed.$\r$\n$\r$\n$AppFailureDetail$\r$\n$\r$\nDownload it here (official link): $AppLinkUrl$\r$\nThis link is also in $INSTDIR\logs\manual-downloads.txt.$\r$\n$\r$\nRetry = run this app's bridge install again. Continue (Ignore) = keep installing without this app. Abort = stop the whole install now." /SD IDIGNORE IDABORT appFailAbort IDRETRY appFailRetry
   StrCpy $AppFailureChoice "Ignore"
   Return
   appFailAbort:
@@ -652,6 +652,8 @@ Function StartPage
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
+    Push "SETUP STOPPED (NSIS line 655, StartPage) - see the lines above in this log."
+    Call AppendPreLaunchLog
     Abort
   ${EndIf}
   ; v1.3.8: dialog background back to NSIS default (light) - no dark SetCtlColors.
@@ -691,7 +693,7 @@ FunctionEnd
 Function OnClickStartUninstall
   IfFileExists "$INSTDIR\uninstall.exe" uninstallFound 0
   IfFileExists "$LOCALAPPDATA\Billet Audio Works\Billet Pro\uninstall.exe" uninstallFoundLocal 0
-  MessageBox MB_ICONINFORMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "Billet MCP Suite is not installed yet (no uninstall.exe found in $INSTDIR). Nothing to uninstall - use Install to install it."
+  MessageBox MB_ICONINFORMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "Billet MCP Suite is not installed yet (no uninstall.exe found in $INSTDIR). Nothing to uninstall - use Install to install it." /SD IDOK
   Return
   uninstallFoundLocal:
     ExecWait '"$LOCALAPPDATA\Billet Audio Works\Billet Pro\uninstall.exe"'
@@ -830,7 +832,7 @@ Section "Billet MCP Suite (required)" SecBridge
   trayPs1Missing:
     Call GetLatestLogPath
     ${IfNot} ${Silent}
-      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the tray app file is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway (the tray shortcuts will be skipped).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." IDABORT trayPs1Abort IDRETRY trayPs1Missing
+      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the tray app file is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway (the tray shortcuts will be skipped).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." /SD IDIGNORE IDABORT trayPs1Abort IDRETRY trayPs1Missing
       ; Fall-through = Ignore (this makensis build only takes TWO return
       ; checks on MessageBox, so Ignore is the fall-through path):
       ; continue with a logged warning.
@@ -839,9 +841,13 @@ Section "Billet MCP Suite (required)" SecBridge
       Call AppendPreLaunchLog
       Goto trayPs1Ok
       trayPs1Abort:
+        Push "SETUP STOPPED (NSIS line 842, trayPs1Abort) - see the lines above in this log."
+        Call AppendPreLaunchLog
         Abort
     ${Else}
       DetailPrint "Silent mode: tray app file is missing from $INSTDIR - no pop-up shown, see $LatestLogPath."
+      Push "SETUP STOPPED (NSIS line 845, trayPs1Abort) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${EndIf}
   trayPs1Ok:
@@ -849,16 +855,20 @@ Section "Billet MCP Suite (required)" SecBridge
   trayVbsMissing:
     Call GetLatestLogPath
     ${IfNot} ${Silent}
-      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the tray launcher (.vbs) is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway (the tray shortcuts will be skipped).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." IDABORT trayVbsAbort IDRETRY trayVbsMissing
+      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the tray launcher (.vbs) is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway (the tray shortcuts will be skipped).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." /SD IDIGNORE IDABORT trayVbsAbort IDRETRY trayVbsMissing
       ; Fall-through = Ignore (see trayPs1Missing note): continue logged.
       DetailPrint "WARNING: continuing without Start-Billet-MCP-Pro-Tray.vbs in $INSTDIR (you chose Ignore) - tray shortcuts will be skipped."
       Push "WARNING: tray launcher (.vbs) missing from $INSTDIR, continuing because you chose Ignore."
       Call AppendPreLaunchLog
       Goto trayVbsOk
       trayVbsAbort:
+        Push "SETUP STOPPED (NSIS line 859, trayVbsAbort) - see the lines above in this log."
+        Call AppendPreLaunchLog
         Abort
     ${Else}
       DetailPrint "Silent mode: tray launcher (.vbs) is missing from $INSTDIR - no pop-up shown, see $LatestLogPath."
+      Push "SETUP STOPPED (NSIS line 862, trayVbsAbort) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${EndIf}
   trayVbsOk:
@@ -1223,6 +1233,8 @@ Section "LUNA Bridge - session, tracks, transport, stems, bounce (LUNA 3.1.2+ Ad
     StrCpy $AppFailureDetail "LUNA Bridge files copied, but the Add On install script did not finish (exit code $R1) - the SDK was not found or the Add On folder could not be written. See the LUNA install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-luna-*.log). The bridge server still runs from the bundled SDK once LUNA is open; double-click Billet-LUNA-Bridge.lunaaddon after building it with mcp\bridges\luna\Build-Billet-LUNA-Addon.ps1. The SDK is never downloaded again by this installer - it is already on the tower."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
+      Push "SETUP STOPPED (NSIS line 1226, lunaBridgeRetry) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${ElseIf} $AppFailureChoice == "Retry"
       Goto lunaBridgeRetry
@@ -1281,6 +1293,8 @@ Section "After Effects bridge - comps, layers, keyframes, render (COM)" SecAfter
     StrCpy $AppFailureDetail "After Effects bridge files copied, but the install script did not finish (exit code $R1) - After Effects may not be installed. See the ae install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-ae-*.log). Adobe apps are NEVER auto-downloaded - install After Effects from Creative Cloud, then run Billet-MCP-Suite-Setup.exe again with After Effects ticked."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
+      Push "SETUP STOPPED (NSIS line 1284, aeBridgeRetry) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${ElseIf} $AppFailureChoice == "Retry"
       Goto aeBridgeRetry
@@ -1316,6 +1330,8 @@ Section "Photoshop bridge - documents, layers, filters, export, Generative Fill 
     StrCpy $AppFailureDetail "Photoshop bridge files copied, but the install script did not finish (exit code $R1) - Photoshop may not be installed. See the Photoshop install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-photoshop-*.log). Adobe apps are NEVER auto-downloaded - install Photoshop from Creative Cloud, then run Billet-MCP-Suite-Setup.exe again with Photoshop ticked."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
+      Push "SETUP STOPPED (NSIS line 1319, photoshopBridgeRetry) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${ElseIf} $AppFailureChoice == "Retry"
       Goto photoshopBridgeRetry
@@ -1358,6 +1374,8 @@ Section "Pro Tools bridge - session, tracks, transport, stems, bounce (PTSL gRPC
     StrCpy $AppFailureDetail "Pro Tools bridge files copied, but the install script did not finish (exit code $R1) - Pro Tools may not be installed. See the Pro Tools install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-protools-*.log). Pro Tools is NEVER downloaded by this installer. Once installed: free Avid signup + PTSL certificate at developer.avid.com/scripting, then ALWAYS launch Pro Tools as admin (tray: Launch app as admin, or the Start Menu Launch Pro Tools as admin shortcut - WinError 740 otherwise)."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
+      Push "SETUP STOPPED (NSIS line 1361, protoolsBridgeRetry) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${ElseIf} $AppFailureChoice == "Retry"
       Goto protoolsBridgeRetry
@@ -1392,6 +1410,8 @@ Section "Ableton Live bridge - session, transport, clips, tempo, devices (Remote
     StrCpy $AppFailureDetail "Ableton Live bridge files copied, but the install script did not finish (exit code $R1) - Live may not be installed, or the User Library is elsewhere. See the Ableton install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-ableton-*.log). Live is NEVER downloaded by this installer - install it first, then run Billet-MCP-Suite-Setup.exe again with Ableton Live ticked (Live > Preferences > Library shows where the User Library lives)."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
+      Push "SETUP STOPPED (NSIS line 1395, abletonBridgeRetry) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${ElseIf} $AppFailureChoice == "Retry"
       Goto abletonBridgeRetry
@@ -1429,6 +1449,8 @@ Section "FL Studio bridge - transport, patterns, mixer, Piano Roll, render (devi
     StrCpy $AppFailureDetail "FL Studio bridge files copied, but the install script did not finish (exit code $R1) - FL Studio may not be installed, or the user-data folder could not be written. See the FL install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-fl-*.log). FL Studio is NEVER downloaded by this installer - install it first (FL Studio > Options > File settings shows where the user-data folder lives), then run Billet-MCP-Suite-Setup.exe again with FL Studio ticked."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
+      Push "SETUP STOPPED (NSIS line 1432, flBridgeRetry) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${ElseIf} $AppFailureChoice == "Retry"
       Goto flBridgeRetry
@@ -1467,6 +1489,8 @@ Section "Premiere Pro bridge - project, timeline, clips, export (CEP panel)" Sec
     StrCpy $AppFailureDetail "Premiere Pro bridge files copied, but the install script did not finish (exit code $R1) - Premiere Pro may not be installed, or the extensions folder could not be written. See the Premiere install log in $LOCALAPPDATA\Billet Audio Works\MCP\logs\ (install-premiere-*.log). Adobe apps are NEVER auto-downloaded - install Premiere Pro from Creative Cloud, then run Billet-MCP-Suite-Setup.exe again with Premiere Pro ticked."
     Call AskAppBridgeFailure
     ${If} $AppFailureChoice == "Abort"
+      Push "SETUP STOPPED (NSIS line 1470, premiereBridgeRetry) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${ElseIf} $AppFailureChoice == "Retry"
       Goto premiereBridgeRetry
@@ -1655,6 +1679,8 @@ Function BridgePortPage
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
+    Push "SETUP STOPPED (NSIS line 1658, BridgePortPage) - see the lines above in this log."
+    Call AppendPreLaunchLog
     Abort
   ${EndIf}
   ; v1.3.8: dialog background back to NSIS default (light) - no dark SetCtlColors.
@@ -1676,7 +1702,9 @@ Function BridgePortPageLeave
   Call CheckBridgePort
   Pop $R1
   ${If} $R1 != ""
-    MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "That bridge port cannot be used.$\r$\n$\r$\n$R1$\r$\n$\r$\nPick another port, or keep the default 8000."
+    MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "That bridge port cannot be used.$\r$\n$\r$\n$R1$\r$\n$\r$\nPick another port, or keep the default 8000." /SD IDOK
+    Push "SETUP STOPPED (NSIS line 1680, BridgePortPageLeave) - see the lines above in this log."
+    Call AppendPreLaunchLog
     Abort
   ${EndIf}
   StrCpy $BilletBridgePort $R0
@@ -1774,6 +1802,8 @@ Function SkinPage
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
+    Push "SETUP STOPPED (NSIS line 1777, SkinPage) - see the lines above in this log."
+    Call AppendPreLaunchLog
     Abort
   ${EndIf}
   ; v1.3.6 live-test fix (2026-12-10, Fast: "cant see the text"): the four
@@ -2002,7 +2032,7 @@ Function RunBridgeSetup
       ${If} ${Silent}
         Goto pollTimeoutDone
       ${EndIf}
-      MessageBox MB_ICONSTOP|MB_RETRYCANCEL|MB_TOPMOST|MB_SETFOREGROUND "The Billet installer stopped responding (no finish after 30 minutes).$\r$\n$\r$\nIt has been stopped. Retry runs it again, Cancel stops Setup. Read the log at:$\r$\n$PreLaunchLogPath" IDRETRY pollRetry IDCANCEL pollTimeoutDone
+      MessageBox MB_ICONSTOP|MB_RETRYCANCEL|MB_TOPMOST|MB_SETFOREGROUND "The Billet installer stopped responding (no finish after 30 minutes).$\r$\n$\r$\nIt has been stopped. Retry runs it again, Cancel stops Setup. Read the log at:$\r$\n$PreLaunchLogPath" /SD IDCANCEL IDRETRY pollRetry IDCANCEL pollTimeoutDone
       pollRetry:
         Delete "$INSTDIR\logs\install-done.txt"
         Delete "$INSTDIR\logs\install-pid.txt"
@@ -2108,6 +2138,8 @@ Function RunBridgeSetup
       Push "Install cancelled by you - stopped cleanly, no error. Log: $PreLaunchLogPath"
       Call AppendPreLaunchLog
       DetailPrint "Install cancelled by you."
+      Push "SETUP STOPPED (NSIS line 2111, pollCancelled) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
   pollAfter:
   ; v1.3.2: the exit code lives in the named var $BilletExitCode now,
@@ -2143,12 +2175,14 @@ Function RunBridgeSetup
     ${If} ${Silent}
       DetailPrint "Silent mode: installer finished with exit code [$BilletExitCode] length $R0 - no pop-up shown, no Notepad opened. See the log at $LatestLogPath."
     ${ElseIf} $BilletExitCode == "timeout"
-      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The Billet installer stopped responding (no finish after 30 minutes).$\r$\n$\r$\nPowerShell was still running, so it was stopped. Read the log at:$\r$\n$LatestLogPath$\r$\n$\r$\nThat log file ALWAYS exists now - Setup.exe writes it before PowerShell starts, so even a PowerShell launch failure leaves a record. The log will now open in Notepad by itself so you do not have to go find it. Fix what it says, then run Billet-MCP-Suite-Setup.exe again. It is safe to re-run. If you clicked Cancel instead, a file called install-cancelled.txt is in the same logs folder."
+      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The Billet installer stopped responding (no finish after 30 minutes).$\r$\n$\r$\nPowerShell was still running, so it was stopped. Read the log at:$\r$\n$LatestLogPath$\r$\n$\r$\nThat log file ALWAYS exists now - Setup.exe writes it before PowerShell starts, so even a PowerShell launch failure leaves a record. The log will now open in Notepad by itself so you do not have to go find it. Fix what it says, then run Billet-MCP-Suite-Setup.exe again. It is safe to re-run. If you clicked Cancel instead, a file called install-cancelled.txt is in the same logs folder." /SD IDOK
       Call OpenInstallLog
     ${Else}
-      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The Billet installer stopped (exit code [$BilletExitCode], length $R0).$\r$\n$\r$\nThis now only happens if you chose Abort at a failed step, or a failure you chose not to continue past. Setup will stop now instead of pretending it worked. Read the log at:$\r$\n$LatestLogPath$\r$\n$\r$\nThat log file ALWAYS exists now - Setup.exe writes it before PowerShell starts, so even a PowerShell launch failure leaves a record. The log will now open in Notepad by itself so you do not have to go find it. Fix what it says, then run Billet-MCP-Suite-Setup.exe again. It is safe to re-run. If you clicked Cancel instead, a file called install-cancelled.txt is in the same logs folder."
+      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The Billet installer stopped (exit code [$BilletExitCode], length $R0).$\r$\n$\r$\nThis now only happens if you chose Abort at a failed step, or a failure you chose not to continue past. Setup will stop now instead of pretending it worked. Read the log at:$\r$\n$LatestLogPath$\r$\n$\r$\nThat log file ALWAYS exists now - Setup.exe writes it before PowerShell starts, so even a PowerShell launch failure leaves a record. The log will now open in Notepad by itself so you do not have to go find it. Fix what it says, then run Billet-MCP-Suite-Setup.exe again. It is safe to re-run. If you clicked Cancel instead, a file called install-cancelled.txt is in the same logs folder." /SD IDOK
       Call OpenInstallLog
     ${EndIf}
+    Push "SETUP STOPPED (NSIS line 2152, ) - see the lines above in this log."
+    Call AppendPreLaunchLog
     Abort
   ${EndIf}
   ; v1.3.8 NOTIFY-ON-STOP (Fast hard rule): if something stopped, stalled
@@ -2159,7 +2193,7 @@ Function RunBridgeSetup
   ${If} $BilletPidGateGaveUp == "1"
     DetailPrint "PowerShell was still running 60 seconds after it said it finished - Setup continued anyway with the result it reported."
     ${IfNot} ${Silent}
-      MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "PowerShell was still running 60 seconds after it said it had finished.$\r$\n$\r$\nSetup continued anyway with the result PowerShell reported (exit code $BilletExitCode). Nothing for you to do - but if the tray or server does not start, read the install log at $LatestLogPath and run this Setup.exe again. It is safe to re-run."
+      MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "PowerShell was still running 60 seconds after it said it had finished.$\r$\n$\r$\nSetup continued anyway with the result PowerShell reported (exit code $BilletExitCode). Nothing for you to do - but if the tray or server does not start, read the install log at $LatestLogPath and run this Setup.exe again. It is safe to re-run." /SD IDOK
     ${EndIf}
   ${EndIf}
   Call ShowSkippedStepsBox
@@ -2167,7 +2201,9 @@ Function RunBridgeSetup
   ; (The old "0 +3" form here was INVERTED - it showed the failure box
   ; when the file EXISTS. Label jump, unambiguous.)
   IfFileExists "$INSTDIR\Billet-MCP-Pro-Tray.ps1" trayPs1Ok2 0
-    MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The installer finished but the tray app file is missing from $INSTDIR.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again."
+    MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The installer finished but the tray app file is missing from $INSTDIR.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." /SD IDOK
+    Push "SETUP STOPPED (NSIS line 2171, ) - see the lines above in this log."
+    Call AppendPreLaunchLog
     Abort
   trayPs1Ok2:
 
@@ -2205,15 +2241,19 @@ Function VerifyInstall
   verifyFilesMissing:
     Call GetLatestLogPath
     ${IfNot} ${Silent}
-      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the installer file is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." IDABORT verifyFilesAbort IDRETRY verifyFilesMissing
+      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the installer file is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." /SD IDIGNORE IDABORT verifyFilesAbort IDRETRY verifyFilesMissing
       ; Fall-through = Ignore (this makensis build only takes TWO return
       ; checks on MessageBox): continue with a logged warning.
       DetailPrint "WARNING: continuing without Install-Billet-MCP-Pro.ps1 in $INSTDIR (you chose Ignore)."
       Goto verifyFilesOk
       verifyFilesAbort:
+        Push "SETUP STOPPED (NSIS line 2214, verifyFilesAbort) - see the lines above in this log."
+        Call AppendPreLaunchLog
         Abort
     ${Else}
       DetailPrint "Silent mode: installer file missing from $INSTDIR - see $LatestLogPath."
+      Push "SETUP STOPPED (NSIS line 2217, verifyFilesAbort) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${EndIf}
   verifyFilesOk:
@@ -2221,14 +2261,18 @@ Function VerifyInstall
   verifyStarterMissing:
     Call GetLatestLogPath
     ${IfNot} ${Silent}
-      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the Desktop starter is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." IDABORT verifyStarterAbort IDRETRY verifyStarterMissing
+      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the Desktop starter is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." /SD IDIGNORE IDABORT verifyStarterAbort IDRETRY verifyStarterMissing
       ; Fall-through = Ignore (see verifyFilesMissing note): continue logged.
       DetailPrint "WARNING: continuing without Start-Billet-MCP-Pro.bat in $INSTDIR (you chose Ignore)."
       Goto verifyStarterOk
       verifyStarterAbort:
+        Push "SETUP STOPPED (NSIS line 2229, verifyStarterAbort) - see the lines above in this log."
+        Call AppendPreLaunchLog
         Abort
     ${Else}
       DetailPrint "Silent mode: Desktop starter missing from $INSTDIR - see $LatestLogPath."
+      Push "SETUP STOPPED (NSIS line 2232, verifyStarterAbort) - see the lines above in this log."
+      Call AppendPreLaunchLog
       Abort
     ${EndIf}
   verifyStarterOk:
@@ -2242,13 +2286,17 @@ Function VerifyInstall
     verifyOverlayMissing:
       Call GetLatestLogPath
       ${IfNot} ${Silent}
-        MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the Billet Overlay files are missing from $INSTDIR\overlay (Billet Overlay section was ticked).$\r$\n$\r$\nAbort = stop the install now. Retry = check for the files again. Ignore = continue anyway (the tray 'Floating tachometer' entry will say it is not installed).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." IDABORT verifyOverlayAbort IDRETRY verifyOverlayMissing
+        MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the Billet Overlay files are missing from $INSTDIR\overlay (Billet Overlay section was ticked).$\r$\n$\r$\nAbort = stop the install now. Retry = check for the files again. Ignore = continue anyway (the tray 'Floating tachometer' entry will say it is not installed).$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-MCP-Suite-Setup.exe again." /SD IDIGNORE IDABORT verifyOverlayAbort IDRETRY verifyOverlayMissing
         DetailPrint "WARNING: continuing without the Billet Overlay files in $INSTDIR\overlay (you chose Ignore) - the tray Floating tachometer entry will say it is not installed."
         Goto verifyOverlayOk
         verifyOverlayAbort:
+          Push "SETUP STOPPED (NSIS line 2249, verifyOverlayAbort) - see the lines above in this log."
+          Call AppendPreLaunchLog
           Abort
       ${Else}
         DetailPrint "Silent mode: Billet Overlay files missing from $INSTDIR\overlay - see $LatestLogPath."
+        Push "SETUP STOPPED (NSIS line 2252, verifyOverlayAbort) - see the lines above in this log."
+        Call AppendPreLaunchLog
         Abort
       ${EndIf}
     verifyOverlayOk:
@@ -2258,7 +2306,7 @@ Function VerifyInstall
   ; Fixed token file (only expected when the Fixed token option is on).
   ${If} ${SectionIsSelected} ${SecFixedToken}
     IfFileExists "$LOCALAPPDATA\davinci-resolve-mcp\.mcp-token" verifyTokenOk 0
-      MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The fixed token file was NOT created ($LOCALAPPDATA\davinci-resolve-mcp\.mcp-token).$\r$\n$\r$\nThe tray will still work, but Muse will need a fresh token each start instead of connecting automatically. Check the install log at $LatestLogPath, or use Regenerate Token in the tray menu."
+      MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The fixed token file was NOT created ($LOCALAPPDATA\davinci-resolve-mcp\.mcp-token).$\r$\n$\r$\nThe tray will still work, but Muse will need a fresh token each start instead of connecting automatically. Check the install log at $LatestLogPath, or use Regenerate Token in the tray menu." /SD IDOK
       Goto verifyTokenDone
     verifyTokenOk:
     DetailPrint "Verified: fixed token file exists."
@@ -2273,7 +2321,7 @@ Function VerifyInstall
     ${If} $R2 == "0"
       DetailPrint "Verified: server is responding on port $BilletBridgePort."
     ${Else}
-      MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The server is NOT responding on port $BilletBridgePort yet.$\r$\n$\r$\nIt can take a few seconds to come up - right-click the tray icon > Show Status, then Test Connection. If it stays down, read the install log at:$\r$\n$LatestLogPath"
+      MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The server is NOT responding on port $BilletBridgePort yet.$\r$\n$\r$\nIt can take a few seconds to come up - right-click the tray icon > Show Status, then Test Connection. If it stays down, read the install log at:$\r$\n$LatestLogPath" /SD IDOK
     ${EndIf}
   ${Else}
     DetailPrint "Server not started yet (you unticked Start Now) - start it from the Billet MCP Suite Tray shortcut."

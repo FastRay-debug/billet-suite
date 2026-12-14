@@ -280,7 +280,7 @@ Function ShowSkippedStepsBox
   ${If} ${Silent}
     Goto skippedDone
   ${EndIf}
-  MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The install finished, but some steps were skipped:$\r$\n$\r$\n$EditorSkippedList$\r$\nWhat to do: read the install log at $LatestLogPath - it names the real error and the official download link for each skipped step. Or run this Setup.exe again - it is safe to re-run, and the skipped steps will be tried again."
+  MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The install finished, but some steps were skipped:$\r$\n$\r$\n$EditorSkippedList$\r$\nWhat to do: read the install log at $LatestLogPath - it names the real error and the official download link for each skipped step. Or run this Setup.exe again - it is safe to re-run, and the skipped steps will be tried again." /SD IDOK
   skippedDone:
 FunctionEnd
 
@@ -468,7 +468,7 @@ FunctionEnd
 Function OnClickStartUninstall
   IfFileExists "$INSTDIR\uninstall.exe" uninstallFound 0
   IfFileExists "$LOCALAPPDATA\Billet Audio Works\Editor\uninstall.exe" uninstallFoundLocal 0
-  MessageBox MB_ICONINFORMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "Billet Quick Editor is not installed yet (no uninstall.exe found in $INSTDIR). Nothing to uninstall - use Install to install it."
+  MessageBox MB_ICONINFORMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "Billet Quick Editor is not installed yet (no uninstall.exe found in $INSTDIR). Nothing to uninstall - use Install to install it." /SD IDOK
   Return
   uninstallFoundLocal:
     ExecWait '"$LOCALAPPDATA\Billet Audio Works\Editor\uninstall.exe"'
@@ -635,7 +635,7 @@ Section "Billet Quick Editor (required)" SecEditor
   IfFileExists "$INSTDIR\BilletQuickEditor.ps1" editorOk 0
     Call GetLatestLogPath
     ${IfNot} ${Silent}
-      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the editor file is missing from $INSTDIR.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-Quick-Editor-Setup.exe again."
+      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the editor file is missing from $INSTDIR.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-Quick-Editor-Setup.exe again." /SD IDOK
     ${Else}
       DetailPrint "Silent mode: editor file is missing from $INSTDIR - no pop-up shown, see $LatestLogPath."
     ${EndIf}
@@ -842,7 +842,7 @@ Section "Run Billet Quick Editor installer (final step)" SecRunSetup
   ; Abort) - nobody is there to ask.
     Call GetLatestLogPath
     ${IfNot} ${Silent}
-      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the editor file is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-Quick-Editor-Setup.exe again." IDABORT runAbort IDRETRY runMissing
+      MessageBox MB_ICONSTOP|MB_ABORTRETRYIGNORE|MB_TOPMOST|MB_SETFOREGROUND "Install failed: the editor file is missing from $INSTDIR.$\r$\n$\r$\nAbort = stop the install now. Retry = check for the file again. Ignore = continue anyway.$\r$\n$\r$\nCheck the install log at $LatestLogPath and run Billet-Quick-Editor-Setup.exe again." /SD IDIGNORE IDABORT runAbort IDRETRY runMissing
       ; Fall-through = Ignore (this makensis build only takes TWO return
       ; checks on MessageBox, so Ignore is the fall-through path):
       ; continue with a logged warning.
@@ -1156,7 +1156,7 @@ Function RunEditorSetup
         StrCpy $EditorExitCode "1"
         Goto pollTimeoutDone
       ${EndIf}
-      MessageBox MB_ICONSTOP|MB_RETRYCANCEL|MB_TOPMOST|MB_SETFOREGROUND "The Billet Quick Editor installer stopped responding (no finish after 30 minutes).$\r$\n$\r$\nIt has been stopped. Retry runs it again, Cancel stops Setup. Read the log at:$\r$\n$PreLaunchLogPath" IDRETRY pollRetry IDCANCEL pollTimeoutDone
+      MessageBox MB_ICONSTOP|MB_RETRYCANCEL|MB_TOPMOST|MB_SETFOREGROUND "The Billet Quick Editor installer stopped responding (no finish after 30 minutes).$\r$\n$\r$\nIt has been stopped. Retry runs it again, Cancel stops Setup. Read the log at:$\r$\n$PreLaunchLogPath" /SD IDCANCEL IDRETRY pollRetry IDCANCEL pollTimeoutDone
       pollRetry:
         Delete "$INSTDIR\logs\install-done.txt"
         Delete "$INSTDIR\logs\install-pid.txt"
@@ -1246,7 +1246,7 @@ Function RunEditorSetup
     ${If} ${Silent}
       DetailPrint "Silent mode: installer finished with exit code [$EditorExitCode] length $R0 - no pop-up shown, no Notepad opened. See the log at $LatestLogPath."
     ${Else}
-      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The Billet Quick Editor installer stopped (exit code [$EditorExitCode], length $R0).$\r$\n$\r$\nThis now only happens if you chose Abort at a failed step, or a failure you chose not to continue past. Setup will stop now instead of pretending it worked. Read the log at:$\r$\n$LatestLogPath$\r$\n$\r$\nThe log will now open in Notepad by itself so you do not have to go find it. Fix what it says, then run Billet-Quick-Editor-Setup.exe again. It is safe to re-run."
+      MessageBox MB_ICONSTOP|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The Billet Quick Editor installer stopped (exit code [$EditorExitCode], length $R0).$\r$\n$\r$\nThis now only happens if you chose Abort at a failed step, or a failure you chose not to continue past. Setup will stop now instead of pretending it worked. Read the log at:$\r$\n$LatestLogPath$\r$\n$\r$\nThe log will now open in Notepad by itself so you do not have to go find it. Fix what it says, then run Billet-Quick-Editor-Setup.exe again. It is safe to re-run." /SD IDOK
       Call OpenInstallLog
     ${EndIf}
     Abort
@@ -1288,6 +1288,7 @@ Section "un.Billet Quick Editor (required)" unSecEditor
   Delete "$INSTDIR\BilletQuickEditor-Engine.py"
   Delete "$INSTDIR\Billet-Kill-Switch.ps1"
   Delete "$INSTDIR\BilletHelp.ps1"
+  Delete "$INSTDIR\BilletShortcuts.ps1"
   ; Take the Defender exclusions back out if this install added them and no other Billet product still needs them.
   IfFileExists "$INSTDIR\Billet-Remove-Exclusions.ps1" 0 +3
     nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\Billet-Remove-Exclusions.ps1" -Uninstalling BilletEditor'
@@ -1339,7 +1340,7 @@ Section "un.Billet Quick Editor (required)" unSecEditor
 SectionEnd
 
 Section "un.Effects + Power Grades library" unSecPresets
-  MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION|MB_TOPMOST|MB_SETFOREGROUND "Also remove the Billet presets from Studio (Fusion templates + LUTs)?$\n$\nChoose No to keep them in Studio. Your Studio projects are never touched either way." IDYES removePresets IDNO keepPresets
+  MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION|MB_TOPMOST|MB_SETFOREGROUND "Also remove the Billet presets from Studio (Fusion templates + LUTs)?$\n$\nChoose No to keep them in Studio. Your Studio projects are never touched either way." /SD IDNO IDYES removePresets IDNO keepPresets
   removePresets:
     RMDir /r "$APPDATA\Blackmagic Design\DaVinci Resolve\Support\Fusion\Templates\Edit\Billet Audio Works"
     Delete "$APPDATA\Blackmagic Design\DaVinci Resolve\Support\LUT\Billet-*.cube"
@@ -1475,7 +1476,7 @@ Function .onInstSuccess
     IfFileExists "$INSTDIR\Billet-Effects-Pack.zip" packOk 0
       Call GetLatestLogPath
       ${IfNot} ${Silent}
-        MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The share pack (Billet-Effects-Pack.zip) was not created. The editor still works, but send the presets folder manually. Log: $LatestLogPath"
+        MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST|MB_SETFOREGROUND "The share pack (Billet-Effects-Pack.zip) was not created. The editor still works, but send the presets folder manually. Log: $LatestLogPath" /SD IDOK
       ${Else}
         DetailPrint "Silent mode: share pack (Billet-Effects-Pack.zip) was not created - no pop-up shown, see $LatestLogPath."
       ${EndIf}
