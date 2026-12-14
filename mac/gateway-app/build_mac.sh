@@ -180,7 +180,9 @@ PLIST="$BUNDLE/Contents/Info.plist"
 
 # Nothing that can hold a credential ships in the app (0.9.0: the 0.8.0 app carried an npm .npmrc).
 LEAKS=$(find "$BUNDLE" \( -name '.npmrc' -o -name '.env' -o -name '.billet-mcp-token' -o -name '*.token' \
-        -o -name '.mcp-token' -o -name 'id_rsa*' -o -name '*.pem' -o -name '*.p12' \) -print)
+        -o -name '.mcp-token' -o -name 'id_rsa*' -o -name '*.p12' \) -print)
+# .pem/.key files: public CA bundles (certifi's cacert.pem) are fine; anything holding a private key is not
+LEAKS="$LEAKS$(find "$BUNDLE" \( -name '*.pem' -o -name '*.key' \) -exec grep -l 'PRIVATE KEY' {} + 2>/dev/null)"
 if [ -n "$LEAKS" ]; then echo "CREDENTIAL-STYLE FILES IN THE APP:"; echo "$LEAKS"; exit 1; fi
 if grep -rIlE '(_authToken|npm_[A-Za-z0-9]{36}|ghp_[A-Za-z0-9]{36}|github_pat_|sk-[A-Za-z0-9]{20,}|tskey-)' "$BUNDLE/Contents/Resources/gateway" 2>/dev/null; then
   echo "TOKEN-LIKE TEXT IN THE SHIPPED GATEWAY FILES (above)"; exit 1
