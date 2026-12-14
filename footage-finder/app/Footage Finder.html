@@ -156,6 +156,7 @@
           <button id="exp916Btn" title="Export a vertical 9:16 version for socials">⬇ 9:16</button>
           <label style="font-size:12px;color:var(--dim)"><input type="checkbox" id="tagChk"> with my tag</label>
           <button id="stillBtn" title="Save the sharpest full-quality frame around this moment (for the books)">📷 Grab still</button>
+          <button id="expDirBtn" title="Choose where exports, stills and Resolve timelines are saved">📁 Export folder</button>
           <button id="proxyBtn" title="Make a light 720p editing copy in a Proxies folder next to the clip">Make proxy</button>
         </span>
         <button id="copyBtn">Copy path</button>
@@ -724,6 +725,15 @@
     $("editTools").style.display = ""; $("resolveBtn").style.display = "";
     $("expBtn").onclick = () => exportClip(false); $("exp916Btn").onclick = () => exportClip(true);
     $("stillBtn").onclick = () => { const r = C[list[current]]; runJob("/api/still", { p: r[0], t: P && P.r === r ? P.pos() : 0 }, "Grab still"); };
+    $("expDirBtn").onclick = async () => {
+      const cur = (await (await fetch("/api/settings", { method: "POST", body: "{}" })).json()).exports;
+      const pick = confirm(`Exports go to:\n${cur}\n\nOK = choose a different folder   ·   Cancel = open this folder`);
+      if (!pick) return fetch("/api/openexports", { method: "POST", body: "{}" });
+      const f = window.pywebview ? await window.pywebview.api.pick_folder() : prompt("Export folder:", cur);
+      if (!f) return;
+      const j = await (await fetch("/api/settings", { method: "POST", body: JSON.stringify({ exports: f }) })).json();
+      toast(j.error ? "Can't use that folder" : "Exports now go to " + j.exports);
+    };
     $("proxyBtn").onclick = () => runJob("/api/proxy", { p: C[list[current]][0] }, "Proxy");
     $("resolveBtn").onclick = () => {
       const items = list.slice(0, 500).map(i => C[i]).map(r => ({ p: r[0], in: (marks[r[0]] || {}).in || 0, out: (marks[r[0]] || {}).out || 0,

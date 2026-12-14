@@ -143,12 +143,22 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(list(JOBS.values())[-30:]).encode(), "application/json")
         if self.path == "/api/showfile":
             f = d.get("f", "")
-            if f.startswith(EXPORTS) or (f.lower() in known_paths()): subprocess.Popen(["explorer", "/select,", f], creationflags=NOWIN)
+            if f.startswith(exports_dir()) or f.startswith(DEFAULT_EXPORTS) or (f.lower() in known_paths()): subprocess.Popen(["explorer", "/select,", f], creationflags=NOWIN)
             return self._send(200, b"{}", "application/json")
         if self.path == "/api/settings":
             st = settings()
             if "tag_audio" in d: st["tag_audio"] = d["tag_audio"]; save_settings(st)
-            return self._send(200, json.dumps({k: st.get(k) for k in ("scan", "tag_audio")}).encode(), "application/json")
+            if "exports" in d:
+                e = (d["exports"] or "").strip()
+                if e:
+                    try: os.makedirs(e, exist_ok=True); st["exports"] = e
+                    except Exception: return self._send(200, b'{"error":"cannot use that folder"}', "application/json")
+                else: st.pop("exports", None)
+                save_settings(st)
+            out = {k: st.get(k) for k in ("scan", "tag_audio")}; out["exports"] = exports_dir()
+            return self._send(200, json.dumps(out).encode(), "application/json")
+        if self.path == "/api/openexports":
+            subprocess.Popen(["explorer", exports_dir()], creationflags=NOWIN); return self._send(200, b"{}", "application/json")
         if self.path == "/api/openfolder":
             path = d.get("p", "")
             if path.lower() in known_paths() and os.path.isdir(os.path.dirname(path)): subprocess.Popen(["explorer", os.path.dirname(path)], creationflags=NOWIN)
@@ -220,7 +230,11 @@ def moves_api(path, d):
     return {}
 
 # ---- editing tools: export clip, grab still, proxy, Send to Resolve (background jobs) ----
-EXPORTS = os.path.join(os.path.expanduser("~"), "Videos", "Footage Finder Exports")
+DEFAULT_EXPORTS = os.path.join(os.path.expanduser("~"), "Videos", "Footage Finder Exports")
+def exports_dir():
+    e = settings().get("exports") or DEFAULT_EXPORTS
+    try: os.makedirs(e, exist_ok=True); return e
+    except Exception: return DEFAULT_EXPORTS
 JOBS = {}; _jid = [0]
 def job(kind, fn):
     _jid[0] += 1; j = {"id": _jid[0], "kind": kind, "state": "running", "msg": "", "out": "", "at": time.strftime("%H:%M:%S")}; JOBS[j["id"]] = j
@@ -246,8 +260,8 @@ def probe(path):
 def do_export(j, d):
     p = d["p"]; a = float(d.get("in") or 0); b = float(d.get("out") or 0); vert = bool(d.get("vertical")); tag = d.get("tag")
     pr = probe(p); b = b if b > a else pr["dur"]
-    sub = "Vertical 9x16" if vert else "Clips"; os.makedirs(os.path.join(EXPORTS, sub), exist_ok=True)
-    out = os.path.join(EXPORTS, sub, f"{safe_name(os.path.splitext(os.path.basename(p))[0])} {int(a)}-{int(b)}s{' 9x16' if vert else ''}.mp4")
+    sub = "Vertical 9x16" if vert else "Clips"; os.makedirs(os.path.join(exports_dir(), sub), exist_ok=True)
+    out = os.path.join(exports_dir(), sub, f"{safe_name(os.path.splitext(os.path.basename(p))[0])} {int(a)}-{int(b)}s{' 9x16' if vert else ''}.mp4")
     args = ["-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", p]
     vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1" if vert else "scale='min(3840,iw)':-2"
     if tag and os.path.exists(tag):
@@ -272,8 +286,8 @@ def do_still(j, d):
         sharp = ImageStat.Stat(im.filter(ImageFilter.FIND_EDGES)).var[0]
         if sharp > best[1]: best = (f, sharp)
     if not best[0]: raise RuntimeError("could not read a frame there")
-    os.makedirs(os.path.join(EXPORTS, "Stills"), exist_ok=True)
-    out = os.path.join(EXPORTS, "Stills", f"{safe_name(os.path.splitext(os.path.basename(p))[0])} at {t:.1f}s.png")
+    os.makedirs(os.path.join(exports_dir(), "Stills"), exist_ok=True)
+    out = os.path.join(exports_dir(), "Stills", f"{safe_name(os.path.splitext(os.path.basename(p))[0])} at {t:.1f}s.png")
     import shutil as _sh; _sh.copy2(best[0], out); _sh.rmtree(tmp, ignore_errors=True); return out
 def do_proxy(j, d):
     p = d["p"]; folder = os.path.join(os.path.dirname(p), "Proxies"); os.makedirs(folder, exist_ok=True)
@@ -303,8 +317,8 @@ def do_resolve(j, d):
     xml = (f'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9"><resources><format id="tl" frameDuration="{fr}" width="1920" height="1080"/>'
            + "".join(res) + f'</resources><library><event name={quoteattr(name)}><project name={quoteattr(name)}><sequence format="tl" duration="{tc(off)}" tcStart="0s">'
            + f'<spine>{"".join(spine)}</spine></sequence></project></event></library></fcpxml>\n')
-    os.makedirs(os.path.join(EXPORTS, "Resolve"), exist_ok=True)
-    out = os.path.join(EXPORTS, "Resolve", name + ".fcpxml"); open(out, "w", encoding="utf-8").write(xml); return out
+    os.makedirs(os.path.join(exports_dir(), "Resolve"), exist_ok=True)
+    out = os.path.join(exports_dir(), "Resolve", name + ".fcpxml"); open(out, "w", encoding="utf-8").write(xml); return out
 
 def rebuild():
     hid = os.path.join(DATA, "hidden folders.txt")
