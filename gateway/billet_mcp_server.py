@@ -4387,6 +4387,11 @@ class Handler(BaseHTTPRequestHandler):
             result = {"ok": False, "error": "tool crashed before returning"}
             try:
                 result = call_tool(self.cfg, name, args)
+            except KeyError as exc:
+                # A missing argument used to kill the request (the caller saw a dropped connection).
+                result = {"ok": False, "error": f"missing argument {exc} for {name} - see tools/list for its inputs"}
+            except Exception as exc:
+                result = {"ok": False, "error": f"{name} failed: {type(exc).__name__}: {exc}"}
             finally:
                 _activity_finish(_job, isinstance(result, dict)
                                  and result.get("ok") is not False)

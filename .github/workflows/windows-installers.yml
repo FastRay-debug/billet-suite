@@ -114,7 +114,7 @@ jobs:
           if (Test-Path $tok) {
             $T = (Get-Content $tok -Raw).Trim()
             try { Invoke-WebRequest -Method Post -Uri http://127.0.0.1:8001/mcp -Body '{}' -ContentType application/json -TimeoutSec 10 | Out-Null; $r.Add('gateway WITHOUT token: answered (BAD)') } catch { $r.Add("gateway WITHOUT token: $($_.Exception.Response.StatusCode.value__)") }
-            $body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ffmpeg_probe","arguments":{"path":"C:\\Windows\\Media\\tada.wav"}}}'
+            $body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ffmpeg_probe","arguments":{"input":"C:\\Windows\\Media\\tada.wav"}}}'
             try { $res = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8001/mcp -Body $body -ContentType application/json -Headers @{Authorization="Bearer $T"} -TimeoutSec 60; $r.Add("gateway tool with token: " + (($res | ConvertTo-Json -Depth 6 -Compress).Substring(0, [Math]::Min(300, ($res | ConvertTo-Json -Depth 6 -Compress).Length)))) } catch { $r.Add("gateway tool with token: $($_.Exception.Message)") }
           }
           $sc = @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Billet Audio Works" -Recurse -Filter *.lnk -ErrorAction SilentlyContinue).Name

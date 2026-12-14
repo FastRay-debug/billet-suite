@@ -2578,6 +2578,7 @@ Section "un.Billet MCP Gateway" unSecBilletMCPPro
   Delete "$INSTDIR\mcp\Billet-Dependencies.ps1"
   RMDir /r "$INSTDIR\mcp\bridges"
   RMDir /r "$INSTDIR\mcp\__pycache__"
+  Delete "$INSTDIR\mcp\activity.json"
   RMDir "$INSTDIR\mcp"
   RMDir "$INSTDIR"
 SectionEnd
