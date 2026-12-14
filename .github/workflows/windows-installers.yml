@@ -26,10 +26,25 @@ jobs:
           set -e
           sudo apt-get -qq update && sudo apt-get -qq install -y nsis >/dev/null
           mkdir -p dl && cd dl
-          curl -fsSL -o ffmpeg-release-essentials.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
-          curl -fsSL -o ffmpeg.sha256 https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256
-          want=$(tr -d ' \r\n' < ffmpeg.sha256 | cut -c1-64); got=$(sha256sum ffmpeg-release-essentials.zip | cut -c1-64)
+          # gyan.dev first (the source Billet-Dependencies.ps1 uses); if it is down, the same builds on gyan's GitHub.
+          ok=0
+          for i in 1 2 3; do
+            if curl -fsSL --retry 3 --retry-delay 10 -o ffmpeg-release-essentials.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip &&
+               curl -fsSL --retry 3 -o ffmpeg.sha256 https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256; then
+              want=$(tr -d ' \r\n' < ffmpeg.sha256 | cut -c1-64); ok=1; src=gyan.dev; break
+            fi
+            sleep 20
+          done
+          if [ $ok = 0 ]; then
+            rel=$(curl -fsSL https://api.github.com/repos/GyanD/codexffmpeg/releases/latest)
+            url=$(echo "$rel" | python3 -c "import json,sys; d=json.load(sys.stdin); a=[x for x in d['assets'] if x['name'].endswith('-essentials_build.zip')][0]; print(a['browser_download_url'])")
+            want=$(echo "$rel" | python3 -c "import json,sys; d=json.load(sys.stdin); a=[x for x in d['assets'] if x['name'].endswith('-essentials_build.zip')][0]; print((a.get('digest') or '').replace('sha256:',''))")
+            curl -fsSL --retry 3 -o ffmpeg-release-essentials.zip "$url"; src="GitHub GyanD/codexffmpeg"
+            [ -n "$want" ] || { echo "no checksum published for the GitHub copy"; exit 1; }
+          fi
+          got=$(sha256sum ffmpeg-release-essentials.zip | cut -c1-64)
           [ "$want" = "$got" ] || { echo "FFmpeg checksum mismatch"; exit 1; }
+          echo "FFmpeg from $src"
           ffver=$(unzip -l ffmpeg-release-essentials.zip | grep -o 'ffmpeg-[0-9.]*-essentials_build' | head -1)
           unzip -p ffmpeg-release-essentials.zip "$ffver/LICENSE" > FFMPEG-LICENSE.txt
           printf '\n\nThis is the FFmpeg "%s" Windows build by gyan.dev (https://www.gyan.dev/ffmpeg/builds/), shipped unmodified.\nSource code: https://ffmpeg.org/download.html\n' "$ffver" >> FFMPEG-LICENSE.txt
