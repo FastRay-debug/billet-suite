@@ -518,16 +518,11 @@ def phone_autostart(on):
     if not PHONE["up"]: subprocess.Popen([sys.executable, "--server"], creationflags=NOWIN)
 def start_phone():
     if PHONE["up"] or not settings().get("phone"): return
-    for host in ("::", "0.0.0.0"):
-        try:
-            cls = type("S6", (ThreadingHTTPServer,), {"address_family": __import__("socket").AF_INET6}) if host == "::" else ThreadingHTTPServer
-            srv = cls((host, PHONE_PORT), PH)
-            if host == "::":
-                try: srv.socket.setsockopt(__import__("socket").IPPROTO_IPV6, __import__("socket").IPV6_V6ONLY, 0)
-                except Exception: pass
-            threading.Thread(target=srv.serve_forever, daemon=True).start(); PHONE["up"] = True; PHONE["err"] = ""; return
-        except OSError as e:
-            PHONE["err"] = "port 8765 is busy (the background Footage Finder server may already be running – that's fine)" if "in use" in str(e).lower() or getattr(e, "winerror", 0) == 10048 else str(e)
+    try:   # IPv4: Tailscale gives the tower a 100.x address; the door checks every caller is on Tailscale
+        srv = ThreadingHTTPServer(("0.0.0.0", PHONE_PORT), PH)
+        threading.Thread(target=srv.serve_forever, daemon=True).start(); PHONE["up"] = True; PHONE["err"] = ""
+    except OSError as e:
+        PHONE["err"] = "port 8765 is busy (the background Footage Finder phone server may already be running - that's fine)" if "in use" in str(e).lower() or getattr(e, "winerror", 0) == 10048 else str(e)
 
 def rebuild():
     hid = os.path.join(DATA, "hidden folders.txt")
