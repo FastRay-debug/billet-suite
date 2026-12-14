@@ -85,7 +85,7 @@ class H(BaseHTTPRequestHandler):
             try: d = json.load(open(SAVED, encoding="utf-8"))
             except Exception: d = None
             return self._send(200, ("window.APP_SAVED=" + json.dumps(d) + ";").encode(), "text/javascript")
-        if p in ("/finder_data.js", "/people.js", "/places.js", "/my_picks.js"):
+        if p in ("/finder_data.js", "/finder_dups.js", "/people.js", "/places.js", "/my_picks.js"):
             f = os.path.join(scan, p[1:])
             return self._file(f, "text/javascript") if os.path.exists(f) else self._send(200, b"", "text/javascript")
         if p.startswith("/thumbs/") or p.startswith("/faces/"):
@@ -129,15 +129,15 @@ class H(BaseHTTPRequestHandler):
         try: d = json.loads(body or b"{}")
         except Exception: return self._send(400, b"bad json")
         if self.path == "/api/save":
-            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names", "tags", "removed", "adult", "places", "flags", "flagdefs", "marks")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+            tmp = SAVED + ".tmp"; json.dump({k: d.get(k, {}) for k in ("picks", "notes", "names", "tags", "removed", "adult", "places", "flags", "flagdefs", "marks", "boards")}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
             os.replace(tmp, SAVED); return self._send(200, b"{}", "application/json")
         if self.path in ("/api/move", "/api/unmove", "/api/moves"):
             return self._send(200, json.dumps(moves_api(self.path, d)).encode(), "application/json")
-        if self.path in ("/api/export", "/api/still", "/api/proxy", "/api/resolve"):
+        if self.path in ("/api/export", "/api/still", "/api/proxy", "/api/resolve", "/api/pack"):
             kind = self.path.rsplit("/", 1)[1]
-            paths = [d.get("p")] if kind != "resolve" else [it.get("p") for it in d.get("items", [])]
+            paths = [d.get("p")] if kind not in ("resolve", "pack") else ([it.get("p") for it in d.get("items", [])] if kind == "resolve" else d.get("paths", []))
             if not all(x and x.lower() in known_paths() for x in paths): return self._send(403, b"not in the catalogue")
-            fn = {"export": do_export, "still": do_still, "proxy": do_proxy, "resolve": do_resolve}[kind]
+            fn = {"export": do_export, "still": do_still, "proxy": do_proxy, "resolve": do_resolve, "pack": do_pack}[kind]
             j = job(kind, lambda jj: fn(jj, d)); return self._send(200, json.dumps(j).encode(), "application/json")
         if self.path == "/api/jobs":
             return self._send(200, json.dumps(list(JOBS.values())[-30:]).encode(), "application/json")
@@ -319,6 +319,48 @@ def do_resolve(j, d):
            + f'<spine>{"".join(spine)}</spine></sequence></project></event></library></fcpxml>\n')
     os.makedirs(os.path.join(exports_dir(), "Resolve"), exist_ok=True)
     out = os.path.join(exports_dir(), "Resolve", name + ".fcpxml"); open(out, "w", encoding="utf-8").write(xml); return out
+
+def do_pack(j, d):
+    # A share pack: the Footage Finder page with only these clips (+ their pictures, faces, notes), and optionally the
+    # videos themselves in a clips\ folder so it plays on any PC. Adult clips never go in.
+    import zipfile
+    scan = settings()["scan"]; paths = set(d.get("paths", []))
+    t = open(os.path.join(scan, "finder_data.js"), encoding="utf-8").read()
+    rows = [r for r in json.loads(t.split("window.CLIPS=", 1)[1].rstrip().rstrip(";")) if r[0] in paths]
+    try: saved = json.load(open(SAVED, encoding="utf-8"))
+    except Exception: saved = {}
+    adult = saved.get("adult", {}); auto = {}
+    try:
+        pj = open(os.path.join(scan, "people.js"), encoding="utf-8").read(); i = pj.index("window.CLIP_ADULT=") + 18; auto = json.loads(pj[i:pj.index(";\n", i)])
+    except Exception: pass
+    rows = [r for r in rows if not (adult[r[0]] if r[0] in adult else r[0] in auto)]
+    keep = {r[0] for r in rows}
+    sub = lambda m: {k: v for k, v in (m or {}).items() if k in keep}
+    out_saved = {"picks": sub(saved.get("picks")), "notes": sub(saved.get("notes")), "names": saved.get("names", {}), "tags": sub(saved.get("tags")),
+                 "places": sub(saved.get("places")), "flags": sub(saved.get("flags")), "flagdefs": saved.get("flagdefs", {}), "marks": sub(saved.get("marks"))}
+    name = safe_name(d.get("name") or "Footage pack"); os.makedirs(os.path.join(exports_dir(), "Share packs"), exist_ok=True)
+    out = os.path.join(exports_dir(), "Share packs", name + ".zip"); tmp = out + ".part"
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        if d.get("clips"):
+            used = set()
+            for k, r in enumerate(rows):
+                j["msg"] = f"copying clip {k + 1}/{len(rows)}"
+                rel = "clips/" + safe_name(os.path.splitext(r[3])[0]) + os.path.splitext(r[3])[1].lower()
+                n = 1
+                while rel in used: rel = f"clips/{safe_name(os.path.splitext(r[3])[0])} ({n}){os.path.splitext(r[3])[1].lower()}"; n += 1
+                used.add(rel)
+                try: z.write(r[0], rel, compress_type=zipfile.ZIP_STORED)
+                except Exception: continue
+                for m in ("picks", "notes", "tags", "places", "flags", "marks"):
+                    if r[0] in out_saved[m]: out_saved[m][rel] = out_saved[m].pop(r[0])
+                r[0] = rel
+        z.writestr("finder_data.js", "window.BUILT=" + json.dumps(time.strftime("%Y-%m-%d %H:%M")) + ";\nwindow.CLIPS=" + json.dumps(rows, ensure_ascii=False) + ";\n")
+        z.writestr("my_picks.js", "window.SAVED=" + json.dumps(out_saved, ensure_ascii=False) + ";\n")
+        z.write(os.path.join(RES, "Footage Finder.html"), "Footage Finder.html")
+        for r in rows:
+            if r[7] and os.path.exists(os.path.join(scan, "thumbs", r[7])): z.write(os.path.join(scan, "thumbs", r[7]), "thumbs/" + r[7])
+        z.writestr("README.txt", f"{name}\r\n\r\nUnzip, then open Footage Finder.html in Chrome or Edge.\r\n{len(rows)} clips. Made with Footage Finder (Billet Audio Works).\r\n")
+    os.replace(tmp, out); return out
 
 def rebuild():
     hid = os.path.join(DATA, "hidden folders.txt")

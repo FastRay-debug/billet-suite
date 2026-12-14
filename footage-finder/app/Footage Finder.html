@@ -99,6 +99,34 @@
   .flags .fl kbd { font-size:10px; padding:0 4px; }
   .card .dots { position:absolute; bottom:52px; right:8px; display:flex; gap:3px; }
   .card .dots i { width:11px; height:11px; border-radius:50%; border:1px solid #0008; }
+  .tl-row { display:flex; gap:12px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .tl-row:hover { background:var(--panel); } .tl-row .lab { width:150px; flex:none; } .tl-row .lab b { display:block; font-size:15px; }
+  .tl-row .lab span { color:var(--dim); font-size:12px; } .tl-row .strip { display:flex; gap:4px; overflow:hidden; flex:1; }
+  .tl-row .strip img { height:54px; aspect-ratio:16/9; object-fit:cover; border-radius:4px; background:#000; }
+  .tl-year { font-size:20px; font-weight:800; padding:14px 10px 4px; color:var(--accent); }
+  .cal { padding:6px 10px 18px; } .cal h3 { margin:8px 0 6px; color:var(--accent); font-size:16px; }
+  .cal .wk { display:inline-grid; grid-template-rows:repeat(7, 12px); grid-auto-flow:column; grid-auto-columns:12px; gap:3px; }
+  .cal .d { width:12px; height:12px; border-radius:2px; background:#1c1e25; cursor:pointer; } .cal .d.on:hover { outline:2px solid #fff; }
+  .cal .legend { color:var(--dim); font-size:12px; margin-top:6px; }
+  #mapBox { height:calc(100vh - 230px); min-height:400px; border-radius:10px; border:1px solid var(--line); }
+  .boards { display:flex; gap:12px; overflow-x:auto; padding-bottom:10px; align-items:flex-start; }
+  .chap { background:var(--panel); border:1px solid var(--line); border-radius:10px; width:240px; flex:none; padding:8px; min-height:120px; }
+  .chap.over { border-color:var(--accent); } .chap h4 { margin:2px 0 8px; display:flex; gap:6px; align-items:center; } .chap h4 input { flex:1; background:transparent; border:0; color:var(--text); font-weight:700; font-size:14px; }
+  .bc { display:flex; gap:6px; align-items:center; background:#101117; border:1px solid var(--line); border-radius:6px; padding:4px; margin-bottom:6px; cursor:grab; font-size:12px; }
+  .bc img { width:64px; aspect-ratio:16/9; object-fit:cover; border-radius:3px; background:#000; } .bc span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .bc b { cursor:pointer; color:var(--dim); }
+  .btop { display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+  .dup { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:10px; display:flex; gap:12px; }
+  .dup img { width:160px; aspect-ratio:16/9; object-fit:cover; border-radius:6px; background:#000; } .dup .cp { font:12px Consolas, monospace; color:var(--dim); margin:3px 0; display:flex; gap:8px; align-items:center; }
+  .dup .cp.main { color:var(--text); }
+  .mem { position:fixed; inset:0; background:#000; z-index:50; display:none; } .mem.open { display:block; }
+  .mem video { width:100%; height:100%; object-fit:contain; } .mem .cap { position:absolute; left:40px; bottom:40px; font-size:28px; font-weight:800; text-shadow:0 2px 10px #000; }
+  .mem .cap span { display:block; font-size:16px; font-weight:500; color:#ddd; } .mem .hint { position:absolute; right:20px; top:16px; color:#888; font-size:12px; }
+  .chip.off { opacity:.35; text-decoration:line-through; background:transparent; }
+  .chip.all { font-weight:700; } .chip.all.open { border-color:var(--accent); }
+  .chip.mini { font-size:11px; padding:3px 8px; color:var(--dim); }
+  .card video.hov { position:absolute; top:0; left:0; width:100%; aspect-ratio:16/9; object-fit:cover; background:#000; pointer-events:none; }
+  .ghead { grid-column:1 / -1; font-size:17px; font-weight:800; color:var(--accent); padding:10px 2px 2px; border-bottom:1px solid var(--line); }
+  .ghead span { color:var(--dim); font-size:12px; font-weight:400; margin-left:8px; }
   .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:#111; padding:8px 14px; border-radius:8px; font-weight:600; display:none; z-index:20; }
   kbd { background:#222; border:1px solid #444; border-radius:4px; padding:0 5px; font-size:11px; }
 </style>
@@ -109,17 +137,27 @@
     <h1>FOOTAGE <b>FINDER</b></h1>
     <input id="q" type="search" placeholder="Search names, folders, places, people…  e.g.  puerto rico   ezzy   2018 drone" autofocus>
     <select id="drive"><option value="">All drives</option><option>E</option><option>C</option><option>D</option></select>
-    <select id="folder"><option value="">All folders</option></select>
+    <select id="folder" style="display:none"><option value="">All folders</option></select>
     <select id="len">
       <option value="0">Any length</option><option value="5">Over 5 s</option><option value="30">Over 30 s</option>
       <option value="120">Over 2 min</option><option value="600">Over 10 min</option>
     </select>
     <select id="sort">
       <option value="new">Newest first</option><option value="old">Oldest first</option>
-      <option value="long">Longest first</option><option value="folder">By folder</option><option value="place">By place</option><option value="name">By name</option>
+      <option value="yearNew">By year (newest)</option><option value="yearOld">By year (oldest)</option>
+      <option value="person">By person</option><option value="crowd">Most people first</option>
+      <option value="place">By place</option><option value="folder">By folder</option><option value="flag">By flag</option>
+      <option value="long">Longest first</option><option value="short">Shortest first</option><option value="big">Biggest files first</option>
+      <option value="name">By file name</option>
     </select>
     <span class="zoomer" title="Picture size (Ctrl + mouse wheel or pinch over the clips)">🔍<input id="gz" type="range" min="120" max="520" step="10"></span>
-    <button id="viewBtn" title="Switch between clips and folders (F)">Folders view</button>
+    <select id="viewSel" title="How to look at your footage">
+      <option value="clips">▦ Clips</option><option value="folders">📁 Folders</option><option value="timeline">📅 Timeline</option>
+      <option value="calendar">🔥 Life calendar</option><option value="map">🗺 Map</option><option value="boards">🧩 Story boards</option><option value="dups">⧉ Duplicates</option>
+    </select>
+    <button id="memBtn" title="Memory lane: plays your best moments full screen with date and place (any key to stop)">✨ Memory lane</button>
+    <button id="packBtn" style="display:none" title="Make a zip of just the clips shown now (adult clips are always left out)">📦 Share pack</button>
+    <button id="viewBtn" style="display:none" title="Switch between clips and folders (F)">Folders view</button>
     <button id="picksBtn" title="Show only your picks (P)">★ Picks (<span id="pc">0</span>)</button>
     <select id="person"><option value="">All people</option></select>
     <select id="place"><option value="">All places</option></select>
@@ -135,6 +173,7 @@
     <button id="shareBtn" title="Save your picks, notes and people names to a file that travels with the Finder">Save for sharing</button>
   </div>
   <div class="chips" id="years"></div>
+  <div class="chips" id="folders"></div>
   <div class="stat" id="stat"></div>
 </header>
 <main>
@@ -164,6 +203,7 @@
         <select id="bookSel">
           <option>Life story</option><option>Racing &amp; studio book</option><option>Umi &amp; Kyo storybook</option><option>Coloring book</option><option>Promo clips</option>
         </select>
+        <select id="boardSel" title="Add this clip to a story board chapter"><option value="">🧩 Add to board…</option></select>
         <button id="adultMark" title="Hide as adult content (H). Undo any time.">🔞 Mark as adult</button>
         <button id="removeBtn" title="Hide this clip from the library. The file stays on your drive; undo any time.">🗑 Remove from library</button>
         <button id="closeBtn">Close (Esc)</button>
@@ -181,6 +221,7 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="mem" id="mem"><video id="memV" muted autoplay playsinline></video><div class="cap" id="memCap"></div><div class="hint">Memory lane · any key or click to stop · M sound on/off</div></div>
 <div class="hist" id="hist"><div class="hhead"><b>History</b><span>Click a line to undo back to just before it. Files on your drives are never deleted.</span>
   <button id="undoBtn">↶ Undo</button><button id="redoBtn">↷ Redo</button><button id="histClose">✕</button></div><div id="histList"></div></div>
 <script src="app.js" onerror="0"></script>
@@ -188,6 +229,7 @@
 <script src="finder_data.js"></script>
 <script src="people.js" onerror="0"></script>
 <script src="places.js" onerror="0"></script>
+<script src="finder_dups.js" onerror="0"></script>
 <script src="my_picks.js" onerror="0"></script>
 <script>
 (function () {
@@ -202,13 +244,13 @@
   // This browser's own saves win once it has any; a fresh browser (Lala's) starts from the shared my_picks.js.
   const APP = window.APP || null;                 // set when running inside the Windows app
   const AS = window.APP_SAVED || null;            // the app's saved.json
-  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names", ff_tags: "tags", ff_removed: "removed", ff_adult: "adult", ff_places: "places", ff_flags: "flags", ff_flagdefs: "flagdefs", ff_marks: "marks" };
+  const AKEY = { ff_picks: "picks", ff_notes: "notes", ff_people_names: "names", ff_tags: "tags", ff_removed: "removed", ff_adult: "adult", ff_places: "places", ff_flags: "flags", ff_flagdefs: "flagdefs", ff_marks: "marks", ff_boards: "boards" };
   const mine = (k, saved) => {
     if (APP) return Object.assign({}, AS ? (AS[AKEY[k]] || {}) : (saved || {}));
     try { if (localStorage.getItem(k) !== null) return store.get(k, {}); } catch (e) {} return Object.assign({}, saved || {}); };
   let saveT;
   if (APP) { const s0 = store.set; store.set = (k, v) => { if (!AKEY[k]) return s0(k, v); clearTimeout(saveT);
-    saveT = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks }) }).catch(() => toast("Could not save – is Footage Finder still open?")), 300); }; }
+    saveT = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards } }) }).catch(() => toast("Could not save – is Footage Finder still open?")), 300); }; }
   let picks = mine("ff_picks", SAVED.picks);          // path -> book
   let notes = mine("ff_notes", SAVED.notes);          // path -> text
   let names = mine("ff_people_names", SAVED.names);   // face group id -> name
@@ -218,6 +260,7 @@
   let moved = {};                                      // path -> new path (files moved to the hidden folder, app only)
   let removed = mine("ff_removed", SAVED.removed);
   let marks = mine("ff_marks", SAVED.marks);          // path -> {in, out} seconds
+  let boards = (() => { const d = mine("ff_boards", SAVED.boards); return Array.isArray(d.list) ? d.list : []; })(); let curBoard = 0;
   // clip flags: several kinds, as many per clip as you like; keys 1-9 in the player
   const DEFAULT_FLAGS = [["best", "Best moment", "#ffc94a"], ["viral", "Viral clip", "#ff7a1a"], ["book", "Book still", "#4aa8ff"],
     ["film", "Feature film", "#a879ff"], ["mv", "Music video", "#ff5ab4"], ["funny", "Funny", "#3ddc84"], ["family", "Family", "#2ed6c4"],
@@ -240,7 +283,7 @@
   const top = r => r[2].split("\\")[0] || "(top level)";
   const fmtLen = s => !s ? "–" : s < 60 ? Math.round(s) + "s" : s < 3600 ? Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0") : (s / 3600).toFixed(1) + " h";
   const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(0) + " MB";
-  const fileUrl = p => window.APP ? "/video?p=" + encodeURIComponent(p) : "file:///" + p.replace(/\\/g, "/").split("/").map((x, i) => i === 0 ? x : encodeURIComponent(x)).join("/");
+  const fileUrl = p => window.APP ? "/video?p=" + encodeURIComponent(p) : /^clips\//.test(p) ? p.split("/").map(encodeURIComponent).join("/") : "file:///" + p.replace(/\\/g, "/").split("/").map((x, i) => i === 0 ? x : encodeURIComponent(x)).join("/");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const hayOf = r => (r[0] + " " + r[9] + " " + (notes[r[0]] || "") + " " + who(r).join(" ") + " " + (CT[r[0]] || []).join(" ") + " " + placeOf(r[0]) + " " + (flags[r[0]] || []).map(f => (flagDefs.find(x => x.id === f) || {}).name || "").join(" ")).toLowerCase();
   let hay = C.map(hayOf);
@@ -257,8 +300,30 @@
     const o = document.createElement("option"); o.value = k; o.textContent = k.slice(2) + " (" + k[0] + ":) – " + fc[k]; $("folder").appendChild(o);
   });
   const yrs = Object.keys(yc).sort();
-  $("years").innerHTML = '<button class="chip on" data-y="">All years</button>' + yrs.map(y => `<button class="chip" data-y="${y}">${y} <span style="opacity:.6">${yc[y]}</span></button>`).join("");
-  $("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.year = b.dataset.y; [...$("years").children].forEach(x => x.classList.toggle("on", x === b)); apply(); };
+  // Year and folder switches: "All years" / "All folders" opens the row; every chip is an on/off switch that takes it
+  // out of view right away (click again to bring it back). Remembered between sessions.
+  const offY = new Set(store.get("ff_off_years", [])), offF = new Set(store.get("ff_off_folders", []));
+  let openY = store.get("ff_open_years", true), openF = store.get("ff_open_folders", false);
+  const fkeys = Object.keys(fc).sort((a, b) => fc[b] - fc[a]);
+  function drawChips() {
+    $("years").innerHTML = `<button class="chip all${openY ? " open" : ""}${offY.size ? "" : " on"}" data-ya="1">All years ${openY ? "▾" : "▸"}${offY.size ? ` <span style="opacity:.7">(${offY.size} off)</span>` : ""}</button>` +
+      (openY ? yrs.map(y => `<button class="chip${offY.has(y) ? " off" : " on"}" data-y="${y}">${y} <span style="opacity:.6">${yc[y]}</span></button>`).join("") +
+        `<button class="chip mini" data-yall="on">all on</button><button class="chip mini" data-yall="off">all off</button>` : "");
+    $("folders").innerHTML = `<button class="chip all${openF ? " open" : ""}${offF.size ? "" : " on"}" data-fa="1">All folders ${openF ? "▾" : "▸"}${offF.size ? ` <span style="opacity:.7">(${offF.size} off)</span>` : ""}</button>` +
+      (openF ? fkeys.map(k => `<button class="chip${offF.has(k) ? " off" : " on"}" data-f="${esc(k)}" title="${k[0]}: drive">${esc(k.slice(2))} <span style="opacity:.6">${fc[k]}</span></button>`).join("") +
+        `<button class="chip mini" data-fall="on">all on</button><button class="chip mini" data-fall="off">all off</button>` : "");
+  }
+  $("years").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.ya) { openY = !openY; store.set("ff_open_years", openY); }
+    else if (b.dataset.yall) { if (b.dataset.yall === "on") offY.clear(); else yrs.forEach(y => offY.add(y)); }
+    else { const y = b.dataset.y; offY.has(y) ? offY.delete(y) : offY.add(y); }
+    store.set("ff_off_years", [...offY]); drawChips(); apply(); };
+  $("folders").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.fa) { openF = !openF; store.set("ff_open_folders", openF); }
+    else if (b.dataset.fall) { if (b.dataset.fall === "on") offF.clear(); else fkeys.forEach(k => offF.add(k)); }
+    else { const k = b.dataset.f; offF.has(k) ? offF.delete(k) : offF.add(k); }
+    store.set("ff_off_folders", [...offF]); drawChips(); apply(); };
+  drawChips();
 
   function apply() {
     const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -268,6 +333,7 @@
       if (S.drive && r[1] !== S.drive) continue;
       if (S.folder && (r[1] + ":" + top(r)) !== S.folder) continue;
       if (S.year && r[9] !== S.year) continue;
+      if (offY.has(r[9]) || offF.has(r[1] + ":" + top(r))) continue;
       if (S.len && r[6] < S.len) continue;
       if (S.view === "adult") { if (!isAdult(r[0])) continue; }
       else if (isAdult(r[0])) continue;
@@ -282,8 +348,13 @@
     }
     const by = { new: (a, b) => C[b][5].localeCompare(C[a][5]), old: (a, b) => C[a][5].localeCompare(C[b][5]), long: (a, b) => C[b][6] - C[a][6],
                  folder: (a, b) => (C[a][2] + C[a][3]).localeCompare(C[b][2] + C[b][3]),
-                 place: (a, b) => (placeOf(C[a][0]) || "~").localeCompare(placeOf(C[b][0]) || "~") || C[a][5].localeCompare(C[b][5]), name: (a, b) => C[a][3].localeCompare(C[b][3]) };
-    list.sort(by[S.sort]);
+                 place: (a, b) => (placeOf(C[a][0]) || "~").localeCompare(placeOf(C[b][0]) || "~") || C[a][5].localeCompare(C[b][5]), name: (a, b) => C[a][3].localeCompare(C[b][3]),
+                 yearNew: (a, b) => yr(C[b]).localeCompare(yr(C[a])) || C[b][5].localeCompare(C[a][5]), yearOld: (a, b) => yr(C[a]).localeCompare(yr(C[b])) || C[a][5].localeCompare(C[b][5]),
+                 person: (a, b) => firstWho(C[a]).localeCompare(firstWho(C[b])) || C[a][5].localeCompare(C[b][5]),
+                 crowd: (a, b) => who(C[b]).length - who(C[a]).length || C[b][5].localeCompare(C[a][5]),
+                 flag: (a, b) => flagRank(C[a]) - flagRank(C[b]) || C[b][5].localeCompare(C[a][5]),
+                 short: (a, b) => (C[a][6] || 1e9) - (C[b][6] || 1e9), big: (a, b) => C[b][4] - C[a][4] };
+    list.sort(by[S.sort] || by.new); lastGroup = null;
     const hrs = list.reduce((t, i) => t + C[i][6], 0) / 3600;
     $("stat").textContent = `${list.length.toLocaleString()} of ${C.length.toLocaleString()} clips · ${hrs.toFixed(0)} hours of footage · index built ${window.BUILT || "?"} · duplicates folded in`;
     $("grid").innerHTML = ""; shown = 0;
@@ -293,7 +364,9 @@
         (APP ? `<button id="moveBtn">Move these files to the hidden folder</button> <button id="unmoveBtn">↶ Undo last move</button>` : "") + ` Open a clip and click "Not adult" to bring it back.`;
       if (APP) { $("moveBtn").onclick = moveFiles; $("unmoveBtn").onclick = unmoveFiles; } }
     if (S.view === "removed") $("stat").textContent = `${list.length} removed clip${list.length === 1 ? "" : "s"} – still on your drives. Open one and click Restore, or use History to undo.`;
-    if (S.view === "people") renderPeople(); else if (S.view === "folders") renderFolders(); else { $("grid").className = "grid"; more(); }
+    if (S.view === "people") renderPeople(); else if (S.view === "folders") renderFolders();
+    else if (S.view === "timeline") renderTimeline(); else if (S.view === "calendar") renderCalendar(); else if (S.view === "map") renderMap();
+    else if (S.view === "boards") renderBoards(); else if (S.view === "dups") renderDups(); else { $("grid").className = "grid"; more(); }
   }
 
   function card(i) {
@@ -302,13 +375,25 @@
     return `<div class="card${removed[r[0]] ? " gone" : ""}" data-i="${i}">${img}<span class="len">${fmtLen(r[6])}</span>${(flags[r[0]] || []).length ? `<span class="dots">${flags[r[0]].map(f => { const d = flagDefs.find(x => x.id === f); return d ? `<i style="background:${d.color}" title="${esc(d.name)}"></i>` : ""; }).join("")}</span>` : ""}${picks[r[0]] ? '<span class="star">★</span>' : ""}
       <div class="meta"><div class="name" title="${esc(r[3])}">${esc(r[3])}</div><div class="sub" title="${esc(r[2])}">${who(r).length ? "👤 " + esc(who(r).join(", ")) + " · " : ""}${placeOf(r[0]) ? "📍 " + esc(placeOf(r[0])) + " · " : ""}${esc(r[1] + ": " + r[2])} · ${r[5]}</div></div></div>`;
   }
+  // section headers when sorted by year, person, place, folder or flag
+  const yr = r => r[9] === "unknown" ? "0000" : r[9];
+  const firstWho = r => { const w = who(r).slice().sort((a, b) => a.localeCompare(b)); return w.length ? w[0] : "\uffff"; };
+  const flagRank = r => { const f = flags[r[0]] || []; const k = flagDefs.findIndex(d => f.includes(d.id)); return k < 0 ? 999 : k; };
+  const groupOf = r => ({ yearNew: () => r[9] === "unknown" ? "Year unknown" : r[9], yearOld: () => r[9] === "unknown" ? "Year unknown" : r[9],
+    person: () => { const f = firstWho(r); return f === "\uffff" ? "No one named yet" : "👤 " + f; }, place: () => placeOf(r[0]) ? "📍 " + placeOf(r[0]) : "No place yet",
+    folder: () => "📁 " + r[1] + ": " + (r[2] || "(top level)"), flag: () => { const k = flagRank(r); return k === 999 ? "No flag" : "● " + flagDefs[k].name; } })[S.sort];
+  let lastGroup = null;
   function more() {
     if (shown >= list.length) { $("more").textContent = list.length ? "That's everything." : "No clips match. Try fewer words."; return; }
-    $("grid").insertAdjacentHTML("beforeend", list.slice(shown, shown + PAGE).map(card).join(""));
+    const gf = groupOf(C[list[0]]) && ["yearNew", "yearOld", "person", "place", "folder", "flag"].includes(S.sort);
+    $("grid").insertAdjacentHTML("beforeend", list.slice(shown, shown + PAGE).map(i => { let h = "";
+      if (gf) { const g = groupOf(C[i])(); if (g !== lastGroup) { lastGroup = g;
+        const n = list.filter(j => groupOf(C[j])() === g).length; h = `<div class="ghead">${esc(g)} <span>${n} clip${n === 1 ? "" : "s"}</span></div>`; } }
+      return h + card(i); }).join(""));
     shown = Math.min(list.length, shown + PAGE);
     $("more").textContent = `Showing ${shown.toLocaleString()} of ${list.length.toLocaleString()} – scroll for more`;
   }
-  new IntersectionObserver(es => { if (es[0].isIntersecting && S.view === "clips") more(); }, { rootMargin: "800px" }).observe($("more"));
+  new IntersectionObserver(es => { if (es[0].isIntersecting && ["clips", "removed", "adult"].includes(S.view)) more(); }, { rootMargin: "800px" }).observe($("more"));
 
   function renderFolders() {
     $("grid").className = "folders";
@@ -334,17 +419,30 @@
   $("grid").addEventListener("change", e => { const g = e.target.dataset && e.target.dataset.g; if (!g || e.target.tagName !== "INPUT") return;
     const v = e.target.value.trim(); nextLabel = v ? `Named face group ${g}: ${v}` : `Cleared name of face group ${g}`; if (v) names[g] = v; else delete names[g]; store.set("ff_people_names", names);
     e.target.closest(".face").classList.toggle("named", !!v); hay = C.map(hayOf); fillPeople(); toast(v ? "Named: " + v : "Name removed"); });
+  // ---- hover a clip to play it (muted) right in the grid ----
+  let hovT, hovV;
+  const stopHover = () => { clearTimeout(hovT); if (hovV) { hovV.pause(); hovV.removeAttribute("src"); hovV.load(); hovV.remove(); hovV = null; } };
+  $("grid").addEventListener("mouseover", e => {
+    const c = e.target.closest(".card"); if (!c || (hovV && hovV.parentNode === c)) return; stopHover();
+    hovT = setTimeout(() => { const r = C[+c.dataset.i]; if (!r) return; const m = marks[r[0]] || {}; const st = m.in != null ? m.in : Math.min((r[6] || 0) * 0.3, 30);
+      const v = document.createElement("video"); v.className = "hov"; v.muted = true; v.playsInline = true; v.loop = true; hovV = v;
+      v.onerror = () => { if (APP && !v.dataset.c && hovV === v) { v.dataset.c = 1; v.src = "/convert?p=" + encodeURIComponent(r[0]) + "&t=" + st; v.play().catch(() => {}); } };
+      v.onloadedmetadata = () => { if (!v.dataset.c) try { v.currentTime = st; } catch (x) {} v.play().catch(() => {}); };
+      v.src = fileUrl(r[0]); c.appendChild(v); }, 350); });
+  $("grid").addEventListener("mouseleave", stopHover);
+  $("grid").addEventListener("mouseout", e => { const c = e.target.closest(".card"); if (c && !c.contains(e.relatedTarget)) stopHover(); });
   $("grid").onclick = e => {
     const fg = e.target.closest(".crops");
     if (fg) { const g = +fg.dataset.g; const ids = new Set(); C.forEach((r, i) => { if ((CF[r[0]] || []).includes(g)) ids.add(i); });
       S.view = "clips"; $("viewBtn").textContent = "Folders view"; $("peopleBtn").classList.remove("on");
       list = [...ids]; $("grid").className = "grid"; $("grid").innerHTML = ""; shown = 0; $("stat").textContent = `${list.length} clips with face group ${g}${names[g] ? " (" + names[g] + ")" : ""}`; more(); return; }
     const f = e.target.closest(".fold");
-    if (f) { S.folder = f.dataset.f; $("folder").value = S.folder; setView("clips"); return; }
+    if (f) { S.folder = f.dataset.f; offF.delete(S.folder); store.set("ff_off_folders", [...offF]); drawChips(); setView("clips"); toast("Showing one folder – pick a view or clear the search to see all again"); return; }
     const c = e.target.closest(".card"); if (c) open(list.indexOf(+c.dataset.i));
   };
 
   function open(pos) {
+    stopHover();
     if (pos < 0 || pos >= list.length) return;
     current = pos; const r = C[list[pos]];
     $("media").innerHTML = r[7] ? `<img src="thumbs/${r[7]}" style="width:100%;max-width:960px">` : "";
@@ -471,15 +569,15 @@
   $("revealBtn").onclick = () => fetch("/api/reveal", { method: "POST", body: JSON.stringify({ p: C[list[current]][0] }) });
   $("copyBtn").onclick = () => { const p = C[list[current]][0]; (navigator.clipboard ? navigator.clipboard.writeText(p) : Promise.reject()).then(() => toast("Path copied"), () => { prompt("Copy this path:", p); }); };
   // ---- History (undo matrix): every change is recorded; undo/redo any number of steps ----
-  const snap = () => JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks });
+  const snap = () => JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards } });
   let committed = snap(), undoS = [], redoS = [], nextLabel = "";
-  const DATA_KEYS = ["ff_picks", "ff_notes", "ff_people_names", "ff_tags", "ff_removed", "ff_adult", "ff_places", "ff_flags", "ff_flagdefs", "ff_marks"];
+  const DATA_KEYS = ["ff_picks", "ff_notes", "ff_people_names", "ff_tags", "ff_removed", "ff_adult", "ff_places", "ff_flags", "ff_flagdefs", "ff_marks", "ff_boards"];
   const rawSet = store.set;
   store.set = (k, v) => {
     if (DATA_KEYS.includes(k) && !store._restoring) {
       const now = snap();
       if (now !== committed) {
-        const label = nextLabel || ({ ff_picks: "Pick changed", ff_notes: "Note edited", ff_people_names: "Person named", ff_tags: "Name tag changed", ff_removed: "Removed / restored", ff_adult: "Adult mark changed", ff_places: "Place changed", ff_flags: "Flag changed", ff_flagdefs: "Flag types changed", ff_marks: "In/out changed" })[k];
+        const label = nextLabel || ({ ff_picks: "Pick changed", ff_notes: "Note edited", ff_people_names: "Person named", ff_tags: "Name tag changed", ff_removed: "Removed / restored", ff_adult: "Adult mark changed", ff_places: "Place changed", ff_flags: "Flag changed", ff_flagdefs: "Flag types changed", ff_marks: "In/out changed", ff_boards: "Story board changed" })[k];
         const top = undoS[undoS.length - 1];
         const np = k === "ff_notes" ? C[list[current]][0] : "";
         if (np && top && top.note === np && Date.now() - top.ts < 4000) top.ts = Date.now();   // one typing burst = one undo step
@@ -492,11 +590,11 @@
   };
   function restoreState(st) {
     const o = JSON.parse(st); picks = o.picks; notes = o.notes; names = o.names; tags = o.tags || {}; removed = o.removed || {};
-    store._restoring = true; store.set("ff_adult", o.adult || {}); store.set("ff_places", o.places || {}); store.set("ff_flags", flags); store.set("ff_flagdefs", { list: flagDefs }); store.set("ff_marks", marks);
+    store._restoring = true; store.set("ff_adult", o.adult || {}); store.set("ff_places", o.places || {}); store.set("ff_flags", flags); store.set("ff_flagdefs", { list: flagDefs }); store.set("ff_marks", marks); store.set("ff_boards", { list: boards });
     store.set("ff_picks", picks); store.set("ff_notes", notes); store.set("ff_people_names", names); store.set("ff_tags", tags); store.set("ff_removed", removed);
     store._restoring = false; committed = snap();
     hay = C.map(hayOf); fillPeople(); fillPlaces(); fillFlags(); $("pc").textContent = Object.keys(picks).length;
-    adultM = o.adult || {}; placesM = o.places || {}; flags = o.flags || {}; marks = o.marks || {}; flagDefs = (o.flagdefs && o.flagdefs.list) || DEFAULT_FLAGS;
+    adultM = o.adult || {}; placesM = o.places || {}; flags = o.flags || {}; marks = o.marks || {}; boards = (o.boards && o.boards.list) || []; flagDefs = (o.flagdefs && o.flagdefs.list) || DEFAULT_FLAGS;
     const keepOpen = $("modal").classList.contains("open") ? C[list[current]] : null;
     apply(); if (keepOpen) { const k = list.indexOf(C.indexOf(keepOpen)); if (k >= 0) { current = k; drawWho(keepOpen); drawPlace(keepOpen); drawFlags(keepOpen); drawFolder(keepOpen); setAdultBtn(keepOpen); $("pickBtn").textContent = picks[keepOpen[0]] ? "★ Picked: " + picks[keepOpen[0]] + " (click to remove)" : "☆ Pick for a book"; $("noteBox").value = notes[keepOpen[0]] || ""; setRemoveBtn(keepOpen); } else close(); }
     drawHist();
@@ -532,7 +630,7 @@
     const pos = current; apply(); if (list.length) open(Math.min(pos, list.length - 1)); else close();
   }
   $("adultMark").onclick = toggleAdult;
-  $("adultBtn").onclick = () => setView(S.view === "adult" ? "clips" : "adult");
+  $("adultBtn").onclick = async () => { if (S.view === "adult") return setView("clips"); if (await pinGate()) setView("adult"); };
   async function moveFiles() {
     const paths = list.map(i => C[i][0]).filter(p => !moved[p]);
     if (!paths.length) return toast("Nothing left to move");
@@ -568,6 +666,163 @@
     nextLabel = `Place "${v}" for folder ${r[2]} (${same.length} clips)`; same.forEach(x => { placesM[x[0]] = v; });
     store.set("ff_places", placesM); hay = C.map(hayOf); fillPlaces(); apply(); toast(`📍 ${v} → ${same.length} clips`); });
   $("place").onchange = e => { S.place = e.target.value; apply(); };
+  // ======================= PHASE 2: views & organizing =======================
+  const dateOf = r => r[5] && r[5].slice(0, 4) === r[9] ? r[5] : (r[9] !== "unknown" ? r[9] + "-??-??" : "????-??-??");
+  const thumbsOf = (ids, n) => { const t = ids.filter(i => C[i][7]); const k = Math.min(n, t.length); return Array.from({ length: k }, (_, j) => t[Math.floor(j * t.length / k)]); };
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function showList(ids, label) { S.view = "clips"; $("viewSel").value = "clips"; list = ids; $("grid").className = "grid"; $("grid").innerHTML = ""; shown = 0;
+    $("stat").textContent = `${ids.length} clips · ${label} · ${(ids.reduce((t, i) => t + (C[i][6] || 0), 0) / 3600).toFixed(1)} h`; more(); }
+
+  // Timeline: every year and month, newest first
+  function renderTimeline() {
+    $("grid").className = ""; const g = {};
+    list.forEach(i => { const k = dateOf(C[i]).slice(0, 7); (g[k] = g[k] || []).push(i); });
+    let html = "", lastY = "";
+    Object.keys(g).sort().reverse().forEach(k => { const [y, m] = k.split("-"); if (y !== lastY) { html += `<div class="tl-year">${y}</div>`; lastY = y; }
+      const ids = g[k], hrs = ids.reduce((t, i) => t + (C[i][6] || 0), 0) / 3600;
+      html += `<div class="tl-row" data-k="${k}"><div class="lab"><b>${m === "??" ? "Month unknown" : MONTHS[+m - 1]}</b><span>${ids.length} clips · ${hrs.toFixed(1)} h</span></div>
+        <div class="strip">${thumbsOf(ids, 10).map(i => `<img loading="lazy" src="thumbs/${C[i][7]}">`).join("")}</div></div>`; });
+    $("grid").innerHTML = html || "<p>No clips.</p>"; $("more").textContent = "Click a month to see its clips.";
+  }
+  // Life calendar: one square per day, brighter = more footage; click a day to relive it
+  function renderCalendar() {
+    $("grid").className = "cal"; const day = {};
+    list.forEach(i => { const d = dateOf(C[i]); if (!d.includes("?")) (day[d] = day[d] || []).push(i); });
+    const years = [...new Set(Object.keys(day).map(d => d.slice(0, 4)))].sort().reverse();
+    const max = Math.max(1, ...Object.values(day).map(ids => ids.reduce((t, i) => t + (C[i][6] || 0), 0)));
+    let html = "";
+    years.forEach(y => { const start = new Date(+y, 0, 1); let cells = "";
+      for (let k = 0; k < start.getDay(); k++) cells += `<div class="d" style="visibility:hidden"></div>`;
+      for (let dt = new Date(start); dt.getFullYear() === +y; dt.setDate(dt.getDate() + 1)) {
+        const key = `${y}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; const ids = day[key];
+        if (!ids) { cells += `<div class="d"></div>`; continue; }
+        const sec = ids.reduce((t, i) => t + (C[i][6] || 0), 0); const a = 0.25 + 0.75 * Math.sqrt(sec / max);
+        cells += `<div class="d on" data-day="${key}" style="background:rgba(255,122,26,${a.toFixed(2)})" title="${key}: ${ids.length} clips, ${fmtLen(sec)}"></div>`; }
+      const n = Object.keys(day).filter(d => d.startsWith(y)).length;
+      html += `<h3>${y} <span style="color:var(--dim);font-size:12px;font-weight:400">${n} days with footage</span></h3><div class="wk">${cells}</div>`; });
+    $("grid").innerHTML = (html || "<p>No dated clips.</p>") + `<div class="legend">Brighter = more footage that day. Click a day to relive it: every clip from that day plays in a row.</div>`;
+    $("grid").calDays = day; $("more").textContent = "";
+  }
+  // Map: clips with a GPS spot (the map pictures need internet)
+  let mapObj = null;
+  function renderMap() {
+    $("grid").className = ""; $("grid").innerHTML = `<div id="mapBox"></div>`; $("more").textContent = "";
+    const pts = {}; list.forEach(i => { const g = GPS[C[i][0]]; if (!g) return; const k = g.lat.toFixed(2) + "," + g.lon.toFixed(2); (pts[k] = pts[k] || { g, ids: [] }).ids.push(i); });
+    const go = () => { if (mapObj) { mapObj.remove(); mapObj = null; } mapObj = L.map("mapBox").setView([33.75, -84.39], 4);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(mapObj);
+      const b = [];
+      Object.values(pts).forEach(({ g, ids }) => { b.push([g.lat, g.lon]);
+        L.circleMarker([g.lat, g.lon], { radius: Math.min(22, 5 + Math.sqrt(ids.length) * 2), color: "#ff7a1a", fillColor: "#ff7a1a", fillOpacity: .6 }).addTo(mapObj)
+          .bindTooltip(`${esc(placeOf(C[ids[0]][0]) || g.place)} · ${ids.length} clips`).on("click", () => showList(ids, "📍 " + (placeOf(C[ids[0]][0]) || g.place))); });
+      if (b.length) mapObj.fitBounds(b, { padding: [30, 30], maxZoom: 12 });
+      $("stat").textContent = `${Object.values(pts).reduce((t, x) => t + x.ids.length, 0)} of ${list.length} clips have a GPS spot · click a dot to see its clips`; };
+    if (window.L) return go();
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
+    const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload = go;
+    sc.onerror = () => { const m = $("mapBox"); if (m) m.innerHTML = `<p style="padding:20px">The map needs an internet connection. Places still work in the 📍 filter.</p>`; }; document.head.appendChild(sc);
+  }
+  // Story boards: chapters of clips in order, for the books and the film
+  const saveBoards = label => { nextLabel = label; store.set("ff_boards", { list: boards }); fillBoardSel(); };
+  function fillBoardSel() {
+    $("boardSel").innerHTML = '<option value="">🧩 Add to board…</option>' + boards.map((b, bi) => b.chapters.map((c, ci) => `<option value="${bi}:${ci}">${esc(b.name)} › ${esc(c.name)}</option>`).join("")).join("") + '<option value="new">＋ New board…</option>';
+  }
+  $("boardSel").onchange = e => { let v = e.target.value; e.target.value = ""; const r = C[list[current]]; if (!v || !r) return;
+    if (v === "new") { const n = prompt("Name for the new story board (e.g. Life story book, Feature film):"); if (!n) return;
+      boards.push({ name: n, chapters: [{ name: "Chapter 1", clips: [] }] }); v = `${boards.length - 1}:0`; }
+    const [bi, ci] = v.split(":").map(Number); const ch = boards[bi].chapters[ci];
+    if (!ch.clips.includes(r[0])) ch.clips.push(r[0]); saveBoards(`Added ${r[3]} to ${boards[bi].name} › ${ch.name}`); toast(`🧩 ${boards[bi].name} › ${ch.name}`); };
+  function renderBoards() {
+    $("grid").className = ""; $("more").textContent = "Drag clips to reorder or move them between chapters. Add clips from the player (🧩 Add to board).";
+    if (!boards.length) { $("grid").innerHTML = `<div class="btop"><button id="bNew">＋ New story board</button></div><p>No boards yet. Make one for the life story book, the racing book, or the film.</p>`; return; }
+    curBoard = Math.min(curBoard, boards.length - 1); const b = boards[curBoard]; const ix = Object.fromEntries(C.map((r, i) => [r[0], i]));
+    $("grid").innerHTML = `<div class="btop"><select id="bPick">${boards.map((x, i) => `<option value="${i}"${i === curBoard ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
+      <button id="bNew">＋ New board</button><button id="bChap">＋ Chapter</button><button id="bRen">Rename</button>
+      ${APP ? `<button id="bResolve">🎬 Board to Resolve</button>` : ""}<button id="bCsv">Export order (CSV)</button><button id="bPlay">▶ Play board</button><button id="bDel">Delete board</button></div>
+      <div class="boards">${b.chapters.map((c, ci) => `<div class="chap" data-ci="${ci}"><h4><input data-cn="${ci}" value="${esc(c.name)}"><b data-dc="${ci}" title="Delete chapter" style="cursor:pointer">✕</b></h4>
+        ${c.clips.map((p, k) => { const i = ix[p]; const r = C[i]; return `<div class="bc" draggable="true" data-ci="${ci}" data-k="${k}" data-i="${i ?? ""}">${r && r[7] ? `<img src="thumbs/${r[7]}">` : ""}<span title="${esc(p)}">${esc(r ? r[3] : p.split(/[\\/]/).pop())}</span><b data-rm="${ci}:${k}">✕</b></div>`; }).join("")}
+        <div style="color:var(--dim);font-size:11.5px">${c.clips.length} clips · ${fmtLen(c.clips.reduce((t, p) => t + ((C[ix[p]] || [])[6] || 0), 0))}</div></div>`).join("")}</div>`;
+    const g = $("grid");
+    g.querySelectorAll(".bc").forEach(el => el.ondragstart = ev => ev.dataTransfer.setData("text", el.dataset.ci + ":" + el.dataset.k));
+    g.querySelectorAll(".chap").forEach(ch => { ch.ondragover = ev => { ev.preventDefault(); ch.classList.add("over"); }; ch.ondragleave = () => ch.classList.remove("over");
+      ch.ondrop = ev => { ev.preventDefault(); ch.classList.remove("over"); const [fc, fk] = ev.dataTransfer.getData("text").split(":").map(Number); const bb = boards[curBoard];
+        const p = bb.chapters[fc].clips.splice(fk, 1)[0]; const tc = +ch.dataset.ci; const tgt = ev.target.closest(".bc");
+        let at = tgt && +tgt.dataset.ci === tc ? +tgt.dataset.k : bb.chapters[tc].clips.length; if (fc === tc && tgt && fk < at) at = Math.max(0, at);
+        bb.chapters[tc].clips.splice(at, 0, p); saveBoards(`Moved a clip in ${bb.name}`); renderBoards(); }; });
+  }
+  $("grid").addEventListener("click", e => {
+    if (S.view === "timeline") { const row = e.target.closest(".tl-row"); if (row) { const k = row.dataset.k; showList(list.filter(i => dateOf(C[i]).slice(0, 7) === k), k); } return; }
+    if (S.view === "calendar") { const d = e.target.closest(".d.on"); if (d) { const ids = $("grid").calDays[d.dataset.day]; showList(ids, "🔥 " + d.dataset.day); playAll = true; open(0); toast(`Reliving ${d.dataset.day}: ${ids.length} clips in a row`); } return; }
+    if (S.view === "dups") { const b = e.target.closest("[data-show]"); if (b && APP) fetch("/api/showfile", { method: "POST", body: JSON.stringify({ f: b.dataset.show }) }); const o = e.target.closest("[data-open]"); if (o) { showList([+o.dataset.open], "duplicate"); open(0); } return; }
+    if (S.view !== "boards") return; const id = e.target.id, b = boards[curBoard];
+    if (id === "bNew") { const n = prompt("Name for the new story board:"); if (!n) return; boards.push({ name: n, chapters: [{ name: "Chapter 1", clips: [] }] }); curBoard = boards.length - 1; saveBoards("New board " + n); renderBoards(); }
+    else if (!b) return;
+    else if (id === "bChap") { b.chapters.push({ name: "Chapter " + (b.chapters.length + 1), clips: [] }); saveBoards("New chapter in " + b.name); renderBoards(); }
+    else if (id === "bRen") { const n = prompt("Board name:", b.name); if (n) { b.name = n; saveBoards("Renamed board"); renderBoards(); } }
+    else if (id === "bDel") { if (confirm(`Delete the board "${b.name}"? (Undo brings it back. Clips are not touched.)`)) { boards.splice(curBoard, 1); curBoard = 0; saveBoards("Deleted board " + b.name); renderBoards(); } }
+    else if (id === "bCsv") { const rows = [["Chapter", "Order", "File", "Length", "Date", "Place", "Notes", "Path"]]; const ix = Object.fromEntries(C.map((r, i) => [r[0], i]));
+      b.chapters.forEach(c => c.clips.forEach((p, k) => { const r = C[ix[p]] || [p, "", "", p, 0, "", 0]; rows.push([c.name, k + 1, r[3], fmtLen(r[6]), r[5], placeOf(p), notes[p] || "", p]); }));
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map(x => x.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n")], { type: "text/csv" })); a.download = b.name + ".csv"; a.click(); }
+    else if (id === "bResolve") { const items = []; b.chapters.forEach(c => c.clips.forEach((p, k) => items.push({ p, in: (marks[p] || {}).in || 0, out: (marks[p] || {}).out || 0, note: (k === 0 ? "CHAPTER: " + c.name + " · " : "") + (notes[p] || "") })));
+      if (items.length) runJob("/api/resolve", { name: b.name, items }, "Resolve timeline"); }
+    else if (id === "bPlay") { const ix = Object.fromEntries(C.map((r, i) => [r[0], i])); const ids = b.chapters.flatMap(c => c.clips).map(p => ix[p]).filter(i => i !== undefined); if (ids.length) { showList(ids, "🧩 " + b.name); playAll = true; open(0); } }
+    else if (e.target.dataset.rm) { const [ci, k] = e.target.dataset.rm.split(":").map(Number); b.chapters[ci].clips.splice(k, 1); saveBoards("Took a clip off " + b.name); renderBoards(); }
+    else if (e.target.dataset.dc) { const ci = +e.target.dataset.dc; if (confirm(`Delete chapter "${b.chapters[ci].name}"?`)) { b.chapters.splice(ci, 1); if (!b.chapters.length) b.chapters.push({ name: "Chapter 1", clips: [] }); saveBoards("Deleted a chapter"); renderBoards(); } }
+    else { const bc = e.target.closest(".bc"); if (bc && bc.dataset.i !== "") { showList([+bc.dataset.i], b.name); open(0); } }
+  });
+  $("grid").addEventListener("change", e => { if (S.view !== "boards") return;
+    if (e.target.id === "bPick") { curBoard = +e.target.value; renderBoards(); }
+    else if (e.target.dataset.cn !== undefined) { boards[curBoard].chapters[+e.target.dataset.cn].name = e.target.value.trim() || "Chapter"; saveBoards("Renamed a chapter"); } });
+  // Duplicates: where every copy lives
+  function renderDups() {
+    $("grid").className = ""; const D = window.DUPS || {};
+    const ids = list.filter(i => D[C[i][0]]).sort((a, b) => D[C[b][0]].length - D[C[a][0]].length);
+    const fmtB = b => b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : (b / 1e6).toFixed(0) + " MB";
+    const extra = ids.reduce((t, i) => t + D[C[i][0]].reduce((s2, x) => s2 + x[1], 0), 0);
+    $("stat").textContent = `${ids.length} clips have copies elsewhere · the extra copies use ${fmtB(extra)} · nothing here deletes anything`;
+    $("grid").innerHTML = ids.slice(0, 400).map(i => { const r = C[i];
+      return `<div class="dup">${r[7] ? `<img src="thumbs/${r[7]}" data-open="${i}" style="cursor:pointer">` : ""}<div style="flex:1;min-width:0"><b>${esc(r[3])}</b> · ${fmtLen(r[6])}
+        <div class="cp main">★ ${esc(r[0])} · ${fmtB(r[4])} ${APP ? `<button data-show="${esc(r[0])}">Show</button>` : ""}</div>
+        ${D[r[0]].map(([p, b]) => `<div class="cp">⧉ ${esc(p)} · ${fmtB(b)} ${APP ? `<button data-show="${esc(p)}">Show</button>` : ""}</div>`).join("")}</div></div>`; }).join("") || "<p>No duplicates in this view.</p>";
+    $("more").textContent = ids.length > 400 ? "Showing the 400 with the most copies." : "Identical copies (same content). ★ = the one the library uses. Copies on another drive are your backups – keep those.";
+  }
+  // Play-all (life calendar days, boards): the next clip starts when one ends
+  let playAll = false;
+  document.addEventListener("ended", e => { if (playAll && e.target.closest && e.target.closest("#media")) { if (current < list.length - 1) open(current + 1); else { playAll = false; toast("That's everything from here"); } } }, true);
+  // Memory lane: best moments full screen with date and place
+  let memOn = false, memT;
+  function memNext() {
+    if (!memOn) return;
+    const pool = list.filter(i => (flags[C[i][0]] || []).includes("best") || picks[C[i][0]]); const src = pool.length ? pool : list;
+    const r = C[src[Math.floor(Math.random() * src.length)]]; if (!r) return stopMem();
+    const v = $("memV"); const m = marks[r[0]] || {}; const st = m.in != null ? m.in : Math.max(0, (r[6] || 0) * 0.3); const len = m.out != null ? m.out - st : 15;
+    v.onerror = () => { if (APP && !v.dataset.c) { v.dataset.c = 1; v.src = "/convert?p=" + encodeURIComponent(r[0]) + "&t=" + st; v.play().catch(() => {}); } else memNext(); };
+    v.dataset.c = ""; v.src = fileUrl(r[0]); v.onloadedmetadata = () => { if (!v.dataset.c) v.currentTime = st; v.play().catch(() => {}); };
+    const d = dateOf(r); $("memCap").innerHTML = `${d.includes("?") ? r[9] : new Date(d + "T12:00").toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}<span>${esc([placeOf(r[0]), who(r).join(", ")].filter(Boolean).join(" · "))}</span>`;
+    clearTimeout(memT); memT = setTimeout(memNext, Math.max(4, Math.min(20, len)) * 1000);
+  }
+  function stopMem() { memOn = false; clearTimeout(memT); $("memV").pause(); $("memV").removeAttribute("src"); $("mem").classList.remove("open"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  $("memBtn").onclick = () => { if (!list.length) return toast("No clips shown"); memOn = true; $("mem").classList.add("open"); if ($("mem").requestFullscreen) $("mem").requestFullscreen().catch(() => {}); memNext(); };
+  $("mem").onclick = stopMem;
+  document.addEventListener("keydown", e => { if (!memOn) return; e.preventDefault(); e.stopPropagation(); if (e.key === "m" || e.key === "M") { $("memV").muted = !$("memV").muted; return; } stopMem(); }, true);
+  // Share packs (app): zip of what's shown now; adult clips never go in
+  if (APP) { $("packBtn").style.display = "";
+    $("packBtn").onclick = async () => {
+      const ids = list.filter(i => !isAdult(C[i][0])); if (!ids.length) return toast("No clips shown");
+      const label = prompt(`Share pack of the ${ids.length} clips shown now (adult clips are always left out).\nName:`, S.person || S.place || (S.flag && (flagDefs.find(x => x.id === S.flag) || {}).name) || "Footage pack");
+      if (label === null) return;
+      const withClips = confirm(`Put copies of the videos themselves in the zip?\n\nOK = yes, include the videos (${(ids.reduce((t, i) => t + (C[i][4] || 0), 0) / 1e9).toFixed(1)} GB) so it plays anywhere\nCancel = just the finder page, pictures and notes (small)`);
+      runJob("/api/pack", { name: label, paths: ids.map(i => C[i][0]), clips: withClips }, "Share pack"); }; }
+  // PIN lock for the Hidden (adult) view
+  async function sha(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ff-pin:" + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+  let pinOk = false;
+  async function pinGate() {
+    if (pinOk) return true; let h = null; try { h = localStorage.getItem("ff_pin"); } catch (e) {}
+    if (!h) { const a = prompt("Set a PIN for the Hidden (adult) clips. You'll need it each time you open them:"); if (!a) return false;
+      const b = prompt("Type the PIN again:"); if (a !== b) { toast("PINs didn't match"); return false; } try { localStorage.setItem("ff_pin", await sha(a)); } catch (e) {} pinOk = true; return true; }
+    const t = prompt("PIN for the Hidden clips:"); if (t && await sha(t) === h) { pinOk = true; return true; } if (t !== null) toast("Wrong PIN"); return false;
+  }
+  fillBoardSel();
+
   // ---- whole-folder actions from the player ----
   const folderClips = r => C.filter(x => x[1] === r[1] && x[2] === r[2]);
   function drawFolder(r) {
@@ -587,7 +842,7 @@
   }
   $("mFolder").addEventListener("click", e => {
     const r = C[list[current]]; if (!r) return; const id = e.target.id;
-    if (id === "fShow") { close(); S.view = "clips"; S.folder = r[1] + ":" + top(r); $("folder").value = S.folder; $("q").value = r[2]; S.q = r[2]; setView("clips"); }
+    if (id === "fShow") { close(); S.view = "clips"; offF.delete(r[1] + ":" + top(r)); store.set("ff_off_folders", [...offF]); drawChips(); $("q").value = r[2]; S.q = r[2]; setView("clips"); }
     else if (id === "fOpen") fetch("/api/openfolder", { method: "POST", body: JSON.stringify({ p: r[0] }) });
     else if (id === "fAdult") { const all = folderClips(r); const allAd = all.every(x => isAdult(x[0]));
       if (!confirm(`${allAd ? "Bring back" : "Hide as adult"} all ${all.length} clips in "${r[2]}"? (Undo any time. Files stay where they are.)`)) return;
@@ -684,7 +939,7 @@
     if (e.key === "p" || e.key === "P") $("picksBtn").click();
   });
 
-  function setView(v) { S.view = v; $("viewBtn").textContent = v === "folders" ? "Clips view" : "Folders view"; $("viewBtn").classList.toggle("on", v === "folders"); $("peopleBtn").classList.toggle("on", v === "people"); $("removedBtn").classList.toggle("on", v === "removed"); $("adultBtn").classList.toggle("on", v === "adult"); apply(); }
+  function setView(v) { S.view = v; if ([...$("viewSel").options].some(o => o.value === v)) $("viewSel").value = v; else $("viewSel").value = "clips"; $("viewBtn").textContent = v === "folders" ? "Clips view" : "Folders view"; $("viewBtn").classList.toggle("on", v === "folders"); $("peopleBtn").classList.toggle("on", v === "people"); $("removedBtn").classList.toggle("on", v === "removed"); $("adultBtn").classList.toggle("on", v === "adult"); apply(); }
   $("peopleBtn").onclick = () => setView(S.view === "people" ? "clips" : "people");
   (() => { const n = {}; Object.values(CT).forEach(v => v.forEach(x => n[x] = (n[x] || 0) + 1));
     const icon = { Dog: "🐶", Cat: "🐱", Bird: "🐦", Horse: "🐴", Motorcycle: "🏍️", Bicycle: "🚲", Skateboard: "🛹", Car: "🚗", Truck: "🚚", Boat: "🚤", Airplane: "✈️" };
@@ -752,11 +1007,12 @@
   }
   $("shareBtn").onclick = () => {
     if (APP) { fetch("/api/share", { method: "POST", body: "{}" }).then(r => r.json()).then(j => toast(j.ok ? "Saved my_picks.js in the scan folder" : "Could not save: " + j.error)); return; }
-    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
+    const js = "window.SAVED=" + JSON.stringify({ picks, notes, names, tags, removed, adult: adultM, places: placesM, flags, flagdefs: { list: flagDefs }, marks, boards: { list: boards }, saved: new Date().toISOString().slice(0, 16) }) + ";\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
     a.download = "my_picks.js"; a.click(); toast("Saved my_picks.js to Downloads – put it next to Footage Finder.html");
   };
   $("viewBtn").onclick = () => setView(S.view === "clips" ? "folders" : "clips");
+  $("viewSel").onchange = e => setView(e.target.value);
   $("picksBtn").onclick = () => { S.picksOnly = !S.picksOnly; $("picksBtn").classList.toggle("on", S.picksOnly); apply(); };
   $("exportBtn").onclick = () => {
     const ks = Object.keys(picks); if (!ks.length) { toast("No picks yet – open a clip and press ☆ Pick"); return; }

@@ -59,6 +59,12 @@ with open(os.path.join(OUT, "finder_data.js"), "w", encoding="utf-8") as f:
     f.write("window.BUILT=" + json.dumps(time.strftime("%Y-%m-%d %H:%M")) + ";\nwindow.CLIPS=")
     json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
     f.write(";\n")
+# where each duplicate copy lives (for the Duplicates view)
+dup_paths = {}
+for p, v in idx.items():
+    if v.get("duplicate_of") and v["duplicate_of"] in idx: dup_paths.setdefault(v["duplicate_of"], []).append([p, v.get("bytes") or 0])
+with open(os.path.join(OUT, "finder_dups.js"), "w", encoding="utf-8") as f:
+    f.write("window.DUPS=" + json.dumps(dup_paths, ensure_ascii=False, separators=(",", ":")) + ";\n")
 html = open(os.path.join(HERE, "Footage Finder.html"), encoding="utf-8").read()
 open(os.path.join(OUT, "Footage Finder.html"), "w", encoding="utf-8").write(html)
 print(f"Proxy copies left out (original still there): {proxy_gone} clips, {proxy_secs/3600:.1f} hours")
@@ -67,9 +73,9 @@ print(f"Footage Finder built: {len(rows)} clips ({sum(dups.values())} duplicates
 # Carry Fast's picks, notes and people names (saved inside Chrome/Edge) into my_picks.js so a shared copy shows them.
 try:
     sys.path.insert(0, HERE); import read_picks
-    merged = {"picks": {}, "notes": {}, "names": {}, "tags": {}, "removed": {}, "adult": {}, "places": {}, "flags": {}, "flagdefs": {}, "marks": {}}
+    merged = {"picks": {}, "notes": {}, "names": {}, "tags": {}, "removed": {}, "adult": {}, "places": {}, "flags": {}, "flagdefs": {}, "marks": {}, "boards": {}}
     for db, rec in read_picks.find_all():
-        for k, kk in (("ff_picks", "picks"), ("ff_notes", "notes"), ("ff_people_names", "names"), ("ff_tags", "tags"), ("ff_removed", "removed"), ("ff_adult", "adult"), ("ff_places", "places"), ("ff_flags", "flags"), ("ff_flagdefs", "flagdefs"), ("ff_marks", "marks")):
+        for k, kk in (("ff_picks", "picks"), ("ff_notes", "notes"), ("ff_people_names", "names"), ("ff_tags", "tags"), ("ff_removed", "removed"), ("ff_adult", "adult"), ("ff_places", "places"), ("ff_flags", "flags"), ("ff_flagdefs", "flagdefs"), ("ff_marks", "marks"), ("ff_boards", "boards")):
             if isinstance(rec.get(k), dict): merged[kk].update(rec[k])
     merged["saved"] = time.strftime("%Y-%m-%d %H:%M")
     with open(os.path.join(OUT, "my_picks.js"), "w", encoding="utf-8") as f:
