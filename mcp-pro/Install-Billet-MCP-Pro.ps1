@@ -1342,11 +1342,11 @@ function Invoke-BridgeSetupAttempt {
         $npxSpec = 'davinci-resolve-mcp@5.14.48'
     }
     if ($InstallRoot) {
-        $cmdLine = 'set "DAVINCI_RESOLVE_MCP_INSTALL_ROOT=' + $InstallRoot + '" && npx -y ' + $npxSpec + ' setup --clients manual'
+        $cmdLine = 'set "DAVINCI_RESOLVE_MCP_INSTALL_ROOT=' + $InstallRoot + '" && npx -y ' + $npxSpec + ' setup --clients manual < NUL'
         Write-Host "    [setup] Install root passed to setup: [$InstallRoot] (brackets show any leading/trailing space - there must be none inside them)" -ForegroundColor DarkGray
         Write-Host "    [setup] DAVINCI_RESOLVE_MCP_INSTALL_ROOT in this PowerShell process: [$env:DAVINCI_RESOLVE_MCP_INSTALL_ROOT] (empty is normal - it is only set inside the cmd child that runs setup)" -ForegroundColor DarkGray
     } else {
-        $cmdLine = 'npx -y ' + $npxSpec + ' setup --clients manual'
+        $cmdLine = 'npx -y ' + $npxSpec + ' setup --clients manual < NUL'
     }
     # v1.2.7 BRIDGE TIMEOUT (Fast: Setup was stuck here with greyed-out
     # Cancel): the old Start-Process -Wait had NO timeout - a hung npx
@@ -2168,10 +2168,26 @@ if ($fixedTokenEnabled) {
         Write-Ok 'A fixed token already exists - reusing it (never regenerated on re-install).'
     } else {
         if (Test-Path $tokenFile) { Write-Warn 'Fixed token file exists but is empty or too short (interrupted write?) - generating a fresh one and saving it.' }
-        New-Item -ItemType Directory -Force -Path $mcpRoot | Out-Null
         $newToken = New-FixedToken
-        Set-Content -Path $tokenFile -Value $newToken -NoNewline -Encoding Ascii
-        Protect-TokenFile -Path $tokenFile
+        if ((Test-Path $serverPy) -and (Test-Path $venvPython)) {
+            New-Item -ItemType Directory -Force -Path $mcpRoot | Out-Null
+            Set-Content -Path $tokenFile -Value $newToken -NoNewline -Encoding Ascii
+            Protect-TokenFile -Path $tokenFile
+        } else {
+            # v1.3.15 FRESH-MACHINE FIX (mini test 2026-12-16): creating
+            # $mcpRoot\.mcp-token here made the bridge folder NON-MANAGED
+            # before setup ran; setup then stalled/refused and the step
+            # was skipped after a 5-minute no-progress kill. On a fresh
+            # machine the token now waits in the logs backup and is
+            # restored into the managed folder after setup (existing
+            # Restore-BridgeTokenBackup paths). Never print the value.
+            $deferDir = $script:installLogsDir; if (-not $deferDir) { $deferDir = $env:TEMP }
+            New-Item -ItemType Directory -Force -Path $deferDir | Out-Null
+            $deferFile = Join-Path $deferDir '.mcp-token.bak'
+            Set-Content -Path $deferFile -Value $newToken -NoNewline -Encoding Ascii
+            $script:BridgeTokenBackup = $deferFile
+            Write-Host '    [deferred] Bridge not installed yet - fixed token held safely in the logs backup and restored after bridge setup, so setup sees a clean folder.' -ForegroundColor Yellow
+        }
         Write-Ok 'Fixed token created and saved on this machine only. Send it to Muse ONCE (from the tray status window) - after that Muse connects automatically and you do not need to send it again.'
         Write-Host '    (The token itself is never printed here. Find it in the tray status window, with the Copy Token button.)' -ForegroundColor Yellow
     }
@@ -2390,12 +2406,15 @@ if ($alreadyInstalled -or $serverResponding) {
     #       with the token Fast already sent.
     # npm EPERM cleanup warnings in bridge-setup.log are NOT fatal and
     # are ignored - only the exit code and the server files matter.
-    $script:BridgeTokenBackup = $null
+    # v1.3.15: do NOT null BridgeTokenBackup here - on a fresh machine it
+    # already points at the deferred fixed token (step 5b); nulling it
+    # lost the token restore (fresh test 2026-12-16, token file missing).
+    if (-not $script:BridgeTokenBackup) { $script:BridgeTokenBackup = $null }
     $script:BridgeOldFolder = $null
     $logsDir0 = $script:installLogsDir; if (-not $logsDir0) { $logsDir0 = $env:TEMP }
     if ((Test-Path $mcpRoot) -and -not ((Test-Path $serverPy) -and (Test-Path $venvPython))) {
         Write-Warn "Partial bridge folder found at $mcpRoot (server.py / venv Python missing) - setup would refuse it as non-managed. Backing up the fixed token first, then repairing."
-        $script:BridgeTokenBackup = Backup-BridgeToken -TokenFile $tokenFile -LogsDir $logsDir0
+        $tokBak0 = Backup-BridgeToken -TokenFile $tokenFile -LogsDir $logsDir0; if ($tokBak0) { $script:BridgeTokenBackup = $tokBak0 }
     }
     $bridgeOk = Invoke-StepWithAsk -Step 'Bridge setup (davinci-resolve-mcp setup)' -DownloadLink 'https://github.com/samuelgursky/davinci-resolve-mcp' -IfContinue 'The bridge server files will be missing, so the tray cannot start a server and Muse cannot connect until you run the bridge setup yourself (open PowerShell and run: npx -y davinci-resolve-mcp setup --clients manual - Studio does not need to be open). Everything else in this install still finishes.' -Action {
         $npxCmd = Get-Command 'npx' -ErrorAction SilentlyContinue
@@ -2403,7 +2422,28 @@ if ($alreadyInstalled -or $serverResponding) {
         $logsDir = $script:installLogsDir; if (-not $logsDir) { $logsDir = $env:TEMP }
         $script:BridgeSetupLog = Join-Path $logsDir 'bridge-setup.log'
         Write-Host '    Bridge setup output is captured to bridge-setup.log (npx output never reaches the transcript in PS 5.1, so it is captured to a file and printed here).' -ForegroundColor DarkGray
-        # Attempt (a): existing folder as the install root.
+        # v1.3.15 FRESH-MACHINE FIX: a partial/non-managed folder (token
+        # and/or tray files only, no server.py+venv) is moved aside
+        # BEFORE the first setup attempt. Attempting setup into it
+        # first is what stalled 5 minutes on the mini (2026-12-16).
+        # Nothing is deleted; token backup above is restored after.
+        if ((Test-Path $mcpRoot) -and -not ((Test-Path $serverPy) -and (Test-Path $venvPython))) {
+            $existing = @(Get-ChildItem -LiteralPath $mcpRoot -Force -ErrorAction SilentlyContinue)
+            if ($existing.Count -gt 0) {
+                if (-not $script:BridgeTokenBackup) { $script:BridgeTokenBackup = Backup-BridgeToken -TokenFile $tokenFile -LogsDir $logsDir }
+                $stamp0 = Get-Date -Format 'yyyyMMddHHmmss'
+                $old0 = "$mcpRoot.old-$stamp0"
+                try {
+                    Rename-Item -Path $mcpRoot -NewName (Split-Path $old0 -Leaf) -ErrorAction Stop
+                    $script:BridgeOldFolder = $old0
+                    Write-Host "    [OK] Partial bridge folder moved aside to $old0 before setup (nothing deleted; tray files are reinstalled after setup)." -ForegroundColor Green
+                } catch {
+                    throw "Could not move the partial bridge folder $mcpRoot aside ($($_.Exception.Message)). Rename it yourself, then re-run this installer. Nothing was deleted. Full setup output: $script:BridgeSetupLog"
+                }
+            }
+            try { New-Item -ItemType Directory -Force -Path $mcpRoot | Out-Null } catch { }
+        }
+        # Attempt (a): clean/existing managed folder as the install root.
         $attempt = Invoke-BridgeSetupAttempt -InstallRoot $mcpRoot -LogsDir $logsDir -BridgeSetupLog $script:BridgeSetupLog -ServerPy $serverPy -VenvPython $venvPython
         $setupLines = $attempt.Lines
         $exitDisplay = Get-ExitCodeDisplay -Code $attempt.ExitCode -Blank $attempt.ExitCodeBlank
@@ -2620,6 +2660,11 @@ if ($script:BridgeCheckDeferred) {
 }
 
 # --- 8. Create Desktop\Start-Billet-MCP-Pro.bat -----------------------------------------
+# v1.3.15: if bridge setup was skipped/failed, still restore the deferred
+# fixed token so the tray/server have it once setup is finished later.
+if ($fixedTokenEnabled -and -not (Test-Path $tokenFile) -and $script:BridgeTokenBackup -and (Test-Path $script:BridgeTokenBackup)) {
+    try { New-Item -ItemType Directory -Force -Path $mcpRoot | Out-Null; Copy-Item -Path $script:BridgeTokenBackup -Destination $tokenFile -Force -ErrorAction Stop; Write-Ok 'Fixed token restored from backup.' } catch { Write-Warn "Could not restore fixed token ($($_.Exception.Message)) - backup kept in the logs folder." }
+}
 Write-Step 'Creating Desktop starter: Start-Billet-MCP-Pro.bat'
 # NOTE: the paths below are resolved on THIS machine at install time.
 # The venv Python (not the system Python) is required - the system Python is

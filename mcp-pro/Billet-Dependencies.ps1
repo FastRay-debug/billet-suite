@@ -488,6 +488,17 @@ function Install-BilletDependency {
             $p = Start-Process -FilePath $outFile -ArgumentList $entry.InstallerArgs -PassThru
         }
         if (-not $p.WaitForExit(600000)) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { }; Write-DepLog "$name installer timed out after 10 minutes (killed)." 'FAIL'; $p = [pscustomobject]@{ ExitCode = -1 } }
+        # v1.3.15: exit 1618 = another installer is already running
+        # (seen on the mini fresh test, .NET 8). Wait and retry ONCE,
+        # logged - never block the whole install on it.
+        if (($null -ne $p.ExitCode) -and ($p.ExitCode -eq 1618)) {
+            Write-DepLog "$name installer exited 1618 (another installer is running) - waiting 60 s and retrying once." 'WARN'
+            Start-Sleep -Seconds 60
+            if ($entry.InstallerType -eq 'msi') { $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList '/i', "`"$outFile`"", '/qn', '/norestart' -PassThru }
+            else { $p = Start-Process -FilePath $outFile -ArgumentList $entry.InstallerArgs -PassThru }
+            if (-not $p.WaitForExit(600000)) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { }; Write-DepLog "$name installer retry timed out after 10 minutes (killed)." 'FAIL'; $p = [pscustomobject]@{ ExitCode = -1 } }
+            Write-DepLog "$name installer retry finished with exit code $($p.ExitCode)." 'INFO'
+        }
         if ($null -eq $p.ExitCode) { Write-DepLog "$name installer exit code was blank (Windows did not report one) - not trusting it; the re-check below is the real test." 'WARN' }
         if (($null -ne $p.ExitCode) -and ($p.ExitCode -ne 0) -and ($p.ExitCode -ne 3010)) {
             Write-DepLog "$name installer exited with code $($p.ExitCode). Try running this installer as administrator." 'FAIL'

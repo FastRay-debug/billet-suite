@@ -227,6 +227,16 @@ function Start-HiddenPs([string]$file, [string[]]$ExtraArgs) {
         if (-not (Test-Path $psi)) { $psi = 'powershell.exe' }
         $argList = @('-STA','-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File',"`"$file`"")
         if ($ExtraArgs) { $argList += $ExtraArgs }
+        # v1.3.15: launch DETACHED via WMI Win32_Process.Create so the
+        # service is not a child of the installer / SSH session and
+        # survives both exiting (mini silent test 2026-12-16: async
+        # start died, only Remote came up). Fall back to Start-Process.
+        $cmd = '"' + $psi + '" ' + ($argList -join ' ')
+        try {
+            $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd } -ErrorAction Stop
+            if ($r.ReturnValue -eq 0 -and $r.ProcessId) { Log "Started detached: $file (PID $($r.ProcessId))"; return $true }
+            Log "Detached start returned $($r.ReturnValue) for $file - falling back to Start-Process."
+        } catch { Log "Detached start failed for $file ($($_.Exception.Message)) - falling back to Start-Process." }
         $p = Start-Process -FilePath $psi -ArgumentList $argList -WindowStyle Hidden -PassThru -ErrorAction Stop
         Log "Started: $file (PID $($p.Id))"
         return $true
@@ -272,7 +282,7 @@ function Restart-IfOutdated {
         return ($stopped -and -not (Test-Port $Port))
     } catch { Log "$Name`: version check skipped ($($_.Exception.Message))."; return $false }
 }
-Log '--- Start-After-Install v1.3.12 ---'
+Log '--- Start-After-Install v1.3.15 ---'
 Log "StartRemote=$StartRemote StartServer=$StartServer Silent=$Silent InstallDir=$installDir"
 if ($Silent) { Log 'Silent mode: finish page never showed, so this is the silent start (same ON defaults as interactive, /NoStart to skip).' }
 if ($StartRemote) {
@@ -305,7 +315,7 @@ if ($StartServer) {
     $tray = Join-Path $installDir 'Billet-MCP-Pro-Tray.ps1'
     if (Test-Path $tray) {
         if (Test-Port $script:BridgePort) { Log "Bridge: already answering on port $($script:BridgePort) - using it, not starting a second copy." }
-        else { Start-HiddenPs $tray @() | Out-Null; Log "Bridge: tray started (it starts the Billet MCP Suite server on port $($script:BridgePort) in the background)." }
+        else { Start-HiddenPs $tray @() | Out-Null; Log "Bridge: tray started (it starts the Billet MCP Suite server on port $($script:BridgePort) in the background)."; if (Wait-ForPort -Port $script:BridgePort -TimeoutSeconds 60) { Log "Bridge: answering on port $($script:BridgePort) after start." } else { Log "Bridge: tray started but port $($script:BridgePort) is NOT answering after 60 s - check the tray status window / tray-server.log." } }
     } else { Log "Bridge: tray not installed (Billet-MCP-Pro-Tray.ps1 missing) - skipped, nothing started for port $($script:BridgePort)." }
 }
 Log '--- Start-After-Install done (exit 0, never fails the install) ---'

@@ -1,5 +1,20 @@
 # Billet MCP Suite Setup - Changelog
 
+## v1.3.15 (2026-12-16)
+
+**Fix: fresh-machine bridge setup** (mini PC test)
+- The fixed token no longer creates the bridge folder before setup runs. That folder looked
+  "non-managed" to setup, which stalled and the bridge step was skipped. The token now waits
+  safely and is restored after setup.
+- A partial bridge folder is moved aside (never deleted) before the first setup attempt, and
+  setup can no longer hang waiting for keyboard input.
+
+**Fix: silent install starts the server**
+- `Setup.exe /S` now waits for the server start and launches services detached, so the gateway,
+  Remote Control and tray stay up after Setup exits. `/NoStart` still skips both.
+
+**Fix: dependency installer busy (1618)** retries once after 60 seconds instead of failing.
+
 ## v1.3.14 (2026-12-14)
 
 **New name: Billet MCP Suite** (was Billet MCP Pro)
